@@ -1,0 +1,267 @@
+# SEWAAN — MANIFEST TEST_ID (D-H1, FASE 1, 6 Des 2026)
+#
+# Daftar LENGKAP test_id yang diharapkan dari suite lokal. Gerbang
+# gate_exact_inventory (gates.sh) membandingkan tabel hasil tiap suite
+# dengan daftar ini SECARA EKSAX:
+#   (a) setiap test_id di sini HARUS ada tepat satu baris LOLOS di tabel
+#       hasil (tidak boleh hilang, tidak boleh GAGAL, tidak boleh duplikat);
+#   (b) tidak boleh ada test_id di tabel hasil yang TIDAK ada di sini
+#       (menangkap tes baru yang belum didaftarkan);
+#   (c) tabel hasil kosong -> GAGAL (kontrol anti-vacuous).
+# Gerbang lantai lama (mis. ">= 98" untuk keamanan) SUDAH DIHAPUS karena
+# lantai longgar menyembunyikan penghapusan tes diam-diam (D-H1).
+#
+# FORMAT: satu baris per tes: "<suite> <test_id>" (suite satu kata;
+# test_id boleh mengandung spasi, mis. "UJI 4a"). Baris "#" dan baris
+# kosong diabaikan. URUTAN: suite lalu test_id (sort).
+#
+# PROSEDUR MENAMBAH / MENGHAPUS TES (WAJIB, jangan dilewat):
+#   1. Ubah file tes (tambah/hapus DO block + insert hasil).
+#   2. Perbarui file ini DI SAAT YANG SAMA (tambah/hapus baris test_id).
+#   3. Perbarui angka "tepat N" di gerbang runner HANYA bila gerbang itu
+#      masih memakai gate_nonempty exact (saat ini semua gerbang suite
+#      memakai gate_exact_inventory terhadap manifest ini — tidak ada
+#      angka yang perlu diubah di runner, manifest-lah angkanya).
+#   4. Jalankan test_gate_proof.sh (Bukti 4 menguji gerbang inventaris
+#      terhadap manifest sintetis) + full suite.
+#   5. Bila gerbang inventaris menolak setelah perubahanmu, JANGAN
+#      menaikkan angka di runner — periksa dulu: tes hilang? tes baru
+#      belum didaftarkan? manifest kedaluwarsa?
+#
+# CARA MANIFEST INI DIBANGUN (dapat direproduksi): ekstrak dari file tes
+# dengan tiga pola insert hasil:
+#   values ('ID', 'LOLOS'|'GAGAL' ...)  |  select 'ID', case when ...
+#   |  values ('ID', case when ... then 'LOLOS' else 'GAGAL' end, ...)
+# Pola ketiga ditemukan saat pembangunan (S-A3-schema). Bila suatu hari
+# ada pola insert keempat, ekstraktor harus diperbarui — gerbang akan
+# menangkapnya sebagai "ID ekstra di tabel hasil".
+#
+# HITUNGAN (6 Des 2026, FASE 1): functional 26 | rls 8 | security 155
+# (121 lama + 34 S-GRANT C-H1) | rpc 13 | cfm 15 (A-H1) | eh1 6 (E-H1)
+# TOTAL 223. Tes Deno (100+) dan Bukti gate-proof (13+) TIDAK masuk
+# manifest ini (mereka bukan baris tabel hasil SQL; dicakup gerbangnya
+# masing-masing: `deno test` exit code + test_gate_proof.sh).
+#
+functional F-VIEW-SVC
+functional UJI 2a
+functional UJI 2b
+functional UJI 2c
+functional UJI 2d
+functional UJI 2e
+functional UJI 2f
+functional UJI 2g
+functional UJI 2h
+functional UJI 3
+functional UJI 4-CTRL
+functional UJI 4a
+functional UJI 4b
+functional UJI 4c
+functional UJI 5
+functional UJI 5-CTRL
+functional UJI 5-POS
+functional UJI 6
+functional UJI 7a
+functional UJI 7b
+functional UJI 7b-CTRL
+functional UJI 7b2
+functional UJI 7c
+functional UJI 7c-CTRL
+functional UJI 8
+functional UJI 9
+rls RLS 1
+rls RLS 1b
+rls RLS 2
+rls RLS 2a
+rls RLS 2b
+rls RLS 3
+rls RLS 3-CTRL
+rls RLS 3-CTRL2
+security S-A2
+security S-A2-trigger-ctx
+security S-A3
+security S-A3-all
+security S-A3-schema
+security S-A3b
+security S-B2-local-session-user
+security S-C1-force
+security S-C1-verified-filter
+security S-C1x-a
+security S-C1x-b
+security S-D-price-a
+security S-D-price-b
+security S-D-price-c
+security S-D-price-d
+security S-D-price-e
+security S-D2-cfg-fee-dec
+security S-D2-cfg-fee-empty
+security S-D2-cfg-rate-abc
+security S-D2-cfg-rate-dec
+security S-D2-cfg-rate-insert
+security S-D2-cfg-rate-neg
+security S-D2-cfg-rate-over
+security S-D2-col-comm
+security S-D2-col-fee
+security S-D2-col-partner
+security S-D2-col-price
+security S-D2-col-total
+security S-D2-fee-bad
+security S-D2-fee-ok
+security S-D2-rate-bad
+security S-D2-restore
+security S-D2-restore-final
+security S-D2-sync
+security S-D2-upd-auth
+security S-D2-upd-svc
+security S-D3-storage-a
+security S-D3-storage-b
+security S-D3-storage-c
+security S-D3-storage-d
+security S-F2
+security S-F2-flag
+security S-F3
+security S-F3-flag
+security S-F4
+security S-GEN
+security S-GEN-grant
+security S-GEN-grant-restore
+security S-GEN-rpc-anon
+security S-GEN-rpc-auth
+security S-GEN-rpc-svc
+security S-GEN2
+security S-GRANT-01
+security S-GRANT-02
+security S-GRANT-03
+security S-GRANT-04
+security S-GRANT-05
+security S-GRANT-06
+security S-GRANT-07
+security S-GRANT-08
+security S-GRANT-09
+security S-GRANT-10
+security S-GRANT-11
+security S-GRANT-12
+security S-GRANT-13
+security S-GRANT-14
+security S-GRANT-15
+security S-GRANT-16
+security S-GRANT-17
+security S-GRANT-18
+security S-GRANT-19
+security S-GRANT-20
+security S-GRANT-21
+security S-GRANT-22
+security S-GRANT-23
+security S-GRANT-24
+security S-GRANT-25
+security S-GRANT-26
+security S-GRANT-27
+security S-GRANT-28
+security S-GRANT-29
+security S-GRANT-30
+security S-GRANT-31
+security S-GRANT-32
+security S-GRANT-33
+security S-GRANT-34
+security S-R0a
+security S-R0b
+security S-R0c
+security S-R0d
+security S-R0e
+security S-R0f
+security S-R0g
+security S-R0g2
+security S-RLS
+security S-RPR1
+security S-RPR1-exec
+security S-RPR2-del
+security S-RPR2-ins
+security S-RPR2-upd
+security S-RPR2a
+security S-RPR2b
+security S-RPR2c
+security S-RPR3
+security S-RPR4a
+security S-RPR4b
+security S-RPR5
+security S-RPR5-move
+security S-RPR5-restore
+security S1
+security S10
+security S11
+security S12
+security S13
+security S14
+security S14a
+security S14b
+security S15a
+security S15b
+security S15c
+security S1b
+security S1c
+security S2
+security S2b
+security S3
+security S4
+security S5
+security S6a
+security S6b
+security S7a
+security S7b
+security S8a
+security S8b
+security S8c
+security S8d
+security S8e
+security S8f
+security S8g
+security S9-admin-a
+security S9-admin-b
+security S9-admin-c
+security S9a
+security S9b
+security S9c
+security S9d3
+security S9e
+security S9f
+security S9g
+security S9h
+security S9i-amount
+security S9i-status
+security S9j
+security S9k
+security S9m
+security S9m-def
+rpc R-RPC-00
+rpc R-RPC-01
+rpc R-RPC-02
+rpc R-RPC-03
+rpc R-RPC-04
+rpc R-RPC-05
+rpc R-RPC-06
+rpc R-RPC-07
+rpc R-RPC-08
+rpc R-RPC-09
+rpc R-RPC-10
+rpc R-RPC-11
+rpc R-RPC-12
+cfm R-CFM-00
+cfm R-CFM-01
+cfm R-CFM-02
+cfm R-CFM-03
+cfm R-CFM-04
+cfm R-CFM-05
+cfm R-CFM-06
+cfm R-CFM-07
+cfm R-CFM-08
+cfm R-CFM-09
+cfm R-CFM-10
+cfm R-CFM-11
+cfm R-CFM-12
+cfm R-CFM-13
+cfm R-CFM-14
+eh1 S-EH1-1
+eh1 S-EH1-2
+eh1 S-EH1-3
+eh1 S-EH1-4
+eh1 S-EH1-5
+eh1 S-EH1-6
