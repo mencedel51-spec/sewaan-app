@@ -1,0 +1,54 @@
+# SEWAAN — .gitignore
+# JANGAN PERNAH commit: .env, keystore, file kunci, dan hasil build.
+
+# Secrets & kredensial
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+key.properties
+google-services.json
+GoogleService-Info.plist
+*.pem
+*.p12
+*.mobileprovision
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+.pub-cache/
+.pub/
+# pubspec.lock SENGAJA TIDAK di-ignore: di-commit untuk build yang
+# reproducible (versi dependensi terkunci).
+coverage/
+
+# Supabase lokal
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# Android / iOS
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/local.properties
+android/.gradle/
+*.apk
+*.aab
+*.ipa
+ios/Pods/
+ios/.symlinks/
+
+# Web build
+build/web/
+
+# Sistem
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

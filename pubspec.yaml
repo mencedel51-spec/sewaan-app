@@ -1,0 +1,51 @@
+name: sewaan
+description: "SEWAAN — Satu aplikasi, semua kebutuhan. Marketplace jasa on-demand Indonesia (Android + Web)."
+publish_to: "none"
+version: 0.3.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: "3.50.2"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # --- Backend: Supabase (Free tier) — DIKUNCI ^2.9.x (Phase 1 §2.1) ---
+  # JANGAN naik ke v3 tanpa mengikuti MIGRATION.md resmi + mencatat
+  # keputusan di laporan fase berjalan.
+  supabase_flutter: ^2.9.0
+
+  # --- State & routing ---
+  flutter_riverpod: ^2.6.1
+  go_router: ^15.0.0
+
+  # --- Penyimpanan aman (token, bukan secret) ---
+  flutter_secure_storage: ^9.2.4
+
+  # --- Peta Rp0: OpenStreetMap + flutter_map (Zero Budget) ---
+  # Google Maps BELUM AKTIF (butuh akun billing) — JANGAN tambahkan
+  # google_maps_flutter sampai Riki menyetujui biaya.
+  flutter_map: ^8.3.2
+  latlong2: ^0.9.0
+
+  # --- Notifikasi Rp0: lokal + in-app (Zero Budget) ---
+  # FCM / firebase_messaging BELUM AKTIF — JANGAN tambahkan firebase_*
+  # sampai Riki menyetujui project Firebase.
+  flutter_local_notifications: ^17.0.0
+
+  # --- Utilitas ---
+  intl: ^0.20.2
+  cached_network_image: ^3.4.1
+  image_picker: ^1.1.2
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo/logo-sewaan-final.jpg

@@ -1,0 +1,54 @@
+# SEWAAN — Supabase config (lokal)
+# Jalankan: supabase start  (butuh Docker di mesin pengembang)
+# Tanpa Docker, pakai Supabase Cloud (project free) + `supabase db push`.
+# JANGAN menulis secret apa pun di file ini.
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.pooler]
+enabled = true
+port = 6543
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 100
+
+[auth]
+enabled = true
+port = 9999
+site_url = "http://localhost:3000"
+# Email + password adalah metode utama (Rp0, tanpa SMS/OTP).
+enable_signup = true
+# OTP/SMS BELUM AKTIF (butuh penyedia SMS berbayar) — lihat Zero Budget Policy §5.
+[auth.email]
+enable_confirmations = true
+enable_signup = true
+template = ""
+double_confirm_changes = true
+secure_password_change = true
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[edge_runtime]
+enabled = true
+port = 54321
+policy = "per_worker"
+inspector_port = 8083
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://localhost:54321"
+
+[inbucket]
+enabled = true
+port = 54324

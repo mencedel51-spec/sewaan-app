@@ -1,0 +1,14 @@
+# SEWAAN — Analisis statis Dart (flutter_lints, ketat tapi wajar).
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    prefer_single_quotes: true
+    prefer_const_constructors: true
+    avoid_print: true
+    # Jangan pakai secret hardcode — ditangkap juga oleh validasi statis.
+    no_leading_underscores_for_local_identifiers: false
+
+analyzer:
+  exclude:
+    - build/**
