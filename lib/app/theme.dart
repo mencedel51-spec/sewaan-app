@@ -120,7 +120,7 @@ class SewaanTheme {
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
           borderSide: const BorderSide(color: SewaanColors.emerald, width: 2)),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: SewaanColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(

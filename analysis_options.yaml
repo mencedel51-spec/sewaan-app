@@ -12,3 +12,4 @@ linter:
 analyzer:
   exclude:
     - build/**
+    - android/**
