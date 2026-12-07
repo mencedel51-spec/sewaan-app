@@ -2,7 +2,7 @@
 class SewaanConstants {
   static const appName = 'SEWAAN';
   static const tagline = 'Satu aplikasi, semua kebutuhan.';
-  static const logoAsset = 'assets/logo/logo-sewaan-final.jpg';
+  static const logoAsset = 'assets/logo/logo-sewaan-icon.png';
 
   // Peta Rp0: OpenStreetMap (Zero Budget). JANGAN hardcode URL tile di
   // tempat lain — ganti di sini bila penyedia tile berubah.

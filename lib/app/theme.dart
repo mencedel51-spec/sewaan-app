@@ -131,14 +131,80 @@ class SewaanTheme {
   }
 
   static ThemeData get dark {
-    return light.copyWith(
+    const textTheme = TextTheme(
+      headlineMedium: TextStyle(
+        fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
+      titleLarge: TextStyle(
+        fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+      titleMedium: TextStyle(
+        fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white),
+      bodyLarge: TextStyle(fontSize: 17, height: 1.5, color: Color(0xFFE8EDEA)),
+      bodyMedium: TextStyle(fontSize: 16, height: 1.5, color: Color(0xFFE8EDEA)),
+      labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+    );
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
       colorScheme: const ColorScheme.dark(
         primary: SewaanColors.mint,
         secondary: SewaanColors.mint,
         surface: Color(0xFF1E2E38),
+        error: SewaanColors.danger,
+        onPrimary: Color(0xFF122019),
         onSurface: Colors.white,
       ),
       scaffoldBackgroundColor: const Color(0xFF122019),
+      textTheme: textTheme,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: SewaanColors.emerald,
+        foregroundColor: Colors.white,
+        centerTitle: false,
+        titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: SewaanColors.emerald,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius)),
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
+          foregroundColor: SewaanColors.mint,
+          side: const BorderSide(color: SewaanColors.mint, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius)),
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: const Color(0xFF1E2E38),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        labelStyle: const TextStyle(color: Color(0xFFB9C8C0)),
+        hintStyle: const TextStyle(color: Color(0xFF7E938A)),
+        floatingLabelStyle: const TextStyle(color: SewaanColors.mint),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          borderSide: const BorderSide(color: Color(0xFF2E4250))),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          borderSide: const BorderSide(color: Color(0xFF2E4250))),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          borderSide: const BorderSide(color: SewaanColors.mint, width: 2)),
+      ),
+      cardTheme: CardThemeData(
+        color: const Color(0xFF1E2E38),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(SewaanSizes.cardRadius),
+          side: const BorderSide(color: Color(0xFF2E4250))),
+      ),
     );
   }
 }

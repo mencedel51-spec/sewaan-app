@@ -30,7 +30,7 @@ enable_signup = true
 [auth.email]
 enable_confirmations = true
 enable_signup = true
-template = ""
+
 double_confirm_changes = true
 secure_password_change = true
 
@@ -48,7 +48,6 @@ inspector_port = 8083
 enabled = true
 port = 54323
 api_url = "http://localhost:54321"
-
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
