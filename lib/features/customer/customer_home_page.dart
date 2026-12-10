@@ -125,13 +125,11 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: HomeDisplayBanner(
-              settings: _display,
-              onButtonPressed: () => context.push('/customer/cari'),
-            ),
-          ),
+          // Banner hero Beranda DIHAPUS (perintah Riki 10 Des 17:59 WIB):
+          // kotak hijau tua berisi tagline + tombol "Ayu jiihh..,
+          // sewa sekarang!" dihapus supaya isi menu di bawahnya naik.
+          // Modul Pengaturan Tampilan di Admin tetap ada; pengaturan
+          // pengumuman masih dipakai di bawah ini.
           if (_display.hasAnnouncement)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
