@@ -12,6 +12,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
@@ -21,8 +22,10 @@ import '../../core/sewa_label.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../../widgets/loading.dart';
+import '../booking/booking_location.dart';
 import '../booking/booking_timeline.dart';
 import '../booking/order_help.dart';
+import '../maps/sewaan_map.dart';
 import 'partner_orders_page.dart';
 import 'partner_today_schedule.dart';
 
@@ -142,13 +145,16 @@ class _PartnerBookingDetailPageState
     _reload();
   }
 
-  /// Tujuan navigasi untuk pesanan ini: alamat tertulis (bookings tidak
-  /// punya kolom koordinat; Google Maps yang melakukan geocoding).
+  /// Tujuan navigasi untuk pesanan ini: koordinat pin bila pelanggan
+  /// menandainya di checkout (migrasi 0021 — lebih akurat daripada
+  /// alamat tertulis), alamat tertulis bila tidak ada pin.
   /// null bila tidak ada alamat.
-  String? _navigationDestination(Booking booking) {
-    final address = booking.addressSnapshot.trim();
-    return address.isEmpty ? null : address;
-  }
+  String? _navigationDestination(Booking booking) =>
+      navigationDestination(
+        latitude: booking.latitude,
+        longitude: booking.longitude,
+        address: booking.addressSnapshot,
+      );
 
   Future<void> _openNavigation(Booking booking) async {
     final destination = _navigationDestination(booking);
@@ -285,6 +291,35 @@ class _PartnerBookingDetailPageState
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+            // Pin lokasi rumah (Phase 15, migrasi 0021): peta kecil
+            // hanya untuk mitra pemilik pesanan ini. Bila pelanggan
+            // tidak menandai pin, bagian ini tidak tampil.
+            if (booking.hasPin) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Pin Lokasi Rumah',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 200,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SewaanMap(
+                    center: LatLng(booking.latitude!, booking.longitude!),
+                    markers: [
+                      homeMarker(
+                        point: LatLng(
+                          booking.latitude!,
+                          booking.longitude!,
+                        ),
+                        label: 'Rumah pelanggan',
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],

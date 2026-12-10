@@ -8,12 +8,18 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../app/constants.dart';
 import 'live_location_service.dart';
 import 'sewaan_map.dart';
 
-/// Pusat peta awal (Yogyakarta) bila GPS belum tersedia. Titik ini hanya
-/// tampilan awal; lokasi layanan yang disimpan adalah pin yang dipilih mitra.
-const LatLng sewanMapCenter = LatLng(-7.7956, 110.3695);
+/// Pusat peta awal: Kampung Sewan, Neglasari, Tangerang (konstanta
+/// aplikasi). Dulu Yogyakarta — salah untuk pengguna Sewan; titik ini
+/// hanya tampilan awal, lokasi yang disimpan adalah pin yang dipilih.
+/// (Dibetulkan di ronde pin lokasi checkout, Phase 15.)
+const LatLng sewanMapCenter = LatLng(
+  SewaanConstants.defaultLat,
+  SewaanConstants.defaultLng,
+);
 
 class ServiceLocationPicker extends StatefulWidget {
   const ServiceLocationPicker({
@@ -21,11 +27,22 @@ class ServiceLocationPicker extends StatefulWidget {
     this.initialLat,
     this.initialLng,
     this.onChanged,
+    this.title = 'Lokasi layanan',
+    this.subtitle =
+        'Tandai titik layanan Anda di peta, atau gunakan lokasi Anda saat ini.',
+    this.privacyNote =
+        'Privasi: pelanggan hanya melihat pin perkiraan dan jarak, bukan alamat persis Anda. Alamat lengkap baru terlihat setelah ada pesanan.',
   });
 
   final double? initialLat;
   final double? initialLng;
   final ValueChanged<LatLng>? onChanged;
+
+  /// Judul bagian (default teks mitra). Pemakaian pelanggan
+  /// (pin lokasi rumah di checkout) mengisi teks sendiri.
+  final String title;
+  final String subtitle;
+  final String privacyNote;
 
   @override
   State<ServiceLocationPicker> createState() => _ServiceLocationPickerState();
@@ -85,14 +102,12 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Lokasi layanan',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        Text(
+          widget.title,
+          style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Tandai titik layanan Anda di peta, atau gunakan lokasi Anda saat ini.',
-        ),
+        Text(widget.subtitle),
         const SizedBox(height: 8),
         SizedBox(
           height: 220,
@@ -138,9 +153,9 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
           Text(_error!, style: const TextStyle(color: Colors.red)),
         ],
         const SizedBox(height: 8),
-        const Text(
-          'Privasi: pelanggan hanya melihat pin perkiraan dan jarak, bukan alamat persis Anda. Alamat lengkap baru terlihat setelah ada pesanan.',
-          style: TextStyle(fontSize: 12, color: Colors.black54),
+        Text(
+          widget.privacyNote,
+          style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
       ],
     );

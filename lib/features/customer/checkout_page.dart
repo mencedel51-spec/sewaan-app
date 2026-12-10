@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 
 import '../../core/money.dart';
@@ -12,6 +13,7 @@ import '../../data/repositories/booking_repository.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
 import '../booking/booking_detail_page.dart';
+import '../maps/service_location_picker.dart';
 import '../payment/qris_payment_page.dart';
 
 /// Phase 5: checkout for one partner offer.
@@ -50,6 +52,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   List<SavedAddress> _savedAddresses = <SavedAddress>[];
   SavedAddress? _selectedSavedAddress;
   bool _loadingAddresses = false;
+  // Pin lokasi rumah di peta (Phase 15, opsional): diisi dari alamat
+  // tersimpan bila ada pinnya, atau dari ketukan pelanggan di peta.
+  double? _pinLat;
+  double? _pinLng;
 
   @override
   void initState() {
@@ -117,6 +123,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _selectedSavedAddress = address;
       _addressController.text = fill.address;
       _landmarkController.text = fill.landmark ?? '';
+      // Pin ikut alamat tersimpan (null bila alamat itu tidak punya pin).
+      _pinLat = fill.lat;
+      _pinLng = fill.lng;
     });
   }
 
@@ -125,6 +134,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _selectedSavedAddress = null;
       _addressController.clear();
       _landmarkController.clear();
+      // Alamat baru = mulai dari pin kosong; pelanggan menandai sendiri.
+      _pinLat = null;
+      _pinLng = null;
     });
   }
 
@@ -160,6 +172,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
       partnerServiceId: widget.partnerServiceId,
       address: _addressController.text.trim(),
         addressId: _selectedSavedAddress?.id,
+      latitude: _pinLat,
+      longitude: _pinLng,
       scheduledAt: _scheduledAt,
       notes: _notesController.text.trim().isEmpty
           ? null
@@ -364,6 +378,31 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     border: OutlineInputBorder(),
                   ),
                   maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                // Pin lokasi rumah (Phase 15, opsional): pelanggan
+                // menandai titik rumah di peta; pin tersimpan bersama
+                // pesanan dan hanya terlihat mitra pemilik pesanan.
+                // ValueKey memaksa picker dibangun ulang dengan pin awal
+                // yang benar saat pelanggan ganti alamat tersimpan.
+                Text(
+                  'Pin Lokasi Rumah (opsional)',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                ServiceLocationPicker(
+                  key: ValueKey(_selectedSavedAddress?.id ?? 'baru'),
+                  initialLat: _pinLat,
+                  initialLng: _pinLng,
+                  title: 'Tandai titik rumah Anda',
+                  subtitle:
+                      'Ketuk peta untuk menandai titik rumah Anda, atau gunakan lokasi Anda saat ini. Pin ini membantu mitra menemukan rumah Anda.',
+                  privacyNote:
+                      'Privasi: pin ini hanya terlihat oleh mitra pemilik pesanan ini (dan admin).',
+                  onChanged: (LatLng point) => setState(() {
+                    _pinLat = point.latitude;
+                    _pinLng = point.longitude;
+                  }),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

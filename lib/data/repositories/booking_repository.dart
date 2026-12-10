@@ -91,6 +91,8 @@ class BookingRepository {
     String? notes,
     String? landmark,
     String? addressId,
+    double? latitude,
+    double? longitude,
     String paymentMethod = 'cash',
     int quantity = 1,
   }) async {
@@ -179,6 +181,11 @@ class BookingRepository {
               'landmark': landmark.trim(),
             if (addressId != null && addressId.isNotEmpty)
               'address_id': addressId,
+            // Pin lokasi checkout (migrasi 0021): hanya bila pelanggan
+            // menandai titik di peta. Tanpa kolom ini di cloud, insert
+            // menolak — jalankan push migrasi 0021 dulu (lihat laporan).
+            if (latitude != null) 'latitude': latitude,
+            if (longitude != null) 'longitude': longitude,
           })
           .select()
           .single();

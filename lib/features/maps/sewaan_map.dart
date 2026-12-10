@@ -59,3 +59,14 @@ Marker partnerMarker({required LatLng point, required String label}) {
     child: const Icon(Icons.location_on, color: Color(0xFF006B4F), size: 44),
   );
 }
+
+/// Pin rumah pelanggan: ikon rumah emerald (untuk peta pin lokasi di
+/// detail pesanan mitra).
+Marker homeMarker({required LatLng point, required String label}) {
+  return Marker(
+    point: point,
+    width: 48,
+    height: 48,
+    child: const Icon(Icons.home, color: Color(0xFF006B4F), size: 44),
+  );
+}
