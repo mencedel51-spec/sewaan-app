@@ -89,8 +89,15 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     final color = SewaanColors.forBookingStatus(_booking.status);
     return Scaffold(
       appBar: AppBar(title: Text(_booking.bookingCode)),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
+      // Phase 27: halaman BISA digulir. Dulu Column biasa tanpa scroll
+      // + Spacer() di bawah — di HP layar kecil isinya lebih tinggi
+      // dari viewport, tombol "Batalkan Pesanan" terdorong keluar
+      // layar dan tidak bisa dicapai sama sekali. Sekarang
+      // SingleChildScrollView dengan padding bawah yang cukup;
+      // Spacer diganti jarak tetap (Spacer tidak valid di dalam
+      // scroll view tak berbatas).
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -235,7 +242,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
               const SizedBox(height: 16),
               Text(_error!, style: const TextStyle(color: Colors.red)),
             ],
-            const Spacer(),
+            const SizedBox(height: 24),
             // Tombol aksi tampil sesuai status + peran (Phase 8 melengkapi).
             if (_booking.status == 'pending' || _booking.status == 'accepted')
               PrimaryButton(
