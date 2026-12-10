@@ -51,6 +51,7 @@ import '../features/complaints/complaint_page.dart';
 import '../features/complaints/emergency_page.dart';
 import '../features/customer/search_page.dart';
 import '../features/notification/notification_list_page.dart';
+import '../features/partner/incoming_order_page.dart';
 import '../features/partner/partner_booking_detail_page.dart';
 import '../features/partner/partner_orders_page.dart';
 import '../features/partner/partner_profile_page.dart';
@@ -232,6 +233,16 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pesanan/:id',
             builder: (_, state) => PartnerBookingDetailPage(
+              bookingId: state.pathParameters['id']!,
+            ),
+          ),
+          // Layar "pesanan masuk" gaya ojol (Phase 31): dibuka dari
+          // notifikasi orderan baru — badan notifikasi, tombol
+          // TERIMA/TOLAK, dan full-screen intent saat HP terkunci.
+          // Kartu hijau + hitung mundur + tombol besar TOLAK/TERIMA.
+          GoRoute(
+            path: 'pesanan-masuk/:id',
+            builder: (_, state) => IncomingOrderPage(
               bookingId: state.pathParameters['id']!,
             ),
           ),

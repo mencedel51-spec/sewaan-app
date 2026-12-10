@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'dnd_access.dart';
 import 'notification_inbox.dart';
+import 'order_alert_cycle.dart';
 import 'strong_vibration.dart';
 
 /// Notifikasi lokal yang kuat untuk mitra saat ada orderan baru.
@@ -179,6 +180,13 @@ class PartnerOrderNotifier {
   final ValueNotifier<PendingOrderAction?> pendingAction =
       ValueNotifier<PendingOrderAction?>(null);
 
+  /// Phase 31: putaran peringatan TERAKHIR yang dikirim (per pesanan).
+  /// Diisi tiap [showNewOrder] dipanggil — termasuk pengulangan tiap
+  /// 30 detik. Layar "pesanan masuk" mendengarkan ini dan mereset
+  /// hitung mundurnya ke 30 tiap putaran baru dimulai.
+  final ValueNotifier<AlertCycleEvent?> lastAlertCycle =
+      ValueNotifier<AlertCycleEvent?>(null);
+
   /// Ambil + kosongkan aksi yang menunggu (sekali pakai).
   PendingOrderAction? consumePendingAction() {
     final action = pendingAction.value;
@@ -223,6 +231,10 @@ class PartnerOrderNotifier {
   /// (aksi TERIMA/TOLAK) dan ID notifikasi yang stabil.
   /// Selalu diikuti getar langsung (Phase 29) — getar channel saja
   /// ditekan mode senyap.
+  /// Phase 31: badan notifikasi membawa "Sisa 30 detik" (teks statis
+  /// per putaran — lihat order_alert_cycle.dart soal kenapa bukan
+  /// detak per detik), dan tiap pemanggilan menandai putaran baru
+  /// supaya layar "pesanan masuk" mereset hitung mundurnya.
   Future<void> showNewOrder({
     required String bookingId,
     required String code,
@@ -232,9 +244,13 @@ class PartnerOrderNotifier {
     await _plugin.show(
       notificationIdForBooking(bookingId),
       'Orderan baru: $code',
-      'Total $totalLabel \u2014 ketuk untuk melihat pesanan.',
+      newOrderBody(totalLabel: totalLabel),
       NotificationDetails(android: newOrderDetails),
       payload: orderActionPayload(bookingId),
+    );
+    lastAlertCycle.value = AlertCycleEvent(
+      bookingId: bookingId,
+      startedAt: DateTime.now(),
     );
     // Getar langsung menembus senyap; gagal getar tidak boleh
     // menggagalkan notifikasi (sudah tampil di atas).

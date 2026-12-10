@@ -22,6 +22,7 @@ import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
 import '../notification/notification_bell.dart';
 import '../../data/repositories/partner_repository.dart';
+import 'incoming_order_page.dart';
 import '../chat/chat_service.dart';
 import '../auth/auth_provider.dart';
 import '../../data/models/display_settings.dart';
@@ -102,10 +103,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   /// - TERIMA: coba transisi langsung dari notifikasi. Berhasil ->
   ///   batalkan notifikasi + beri tahu + buka detail. Gagal (mis.
   ///   gate QRIS: pelanggan belum klaim bayar / offline) -> buka
-  ///   detail, mitra mengetuk Terima manual di sana (pesan gagal
-  ///   ditampilkan jujur, bukan sukses palsu).
-  /// - TOLAK / ketuk badan: buka detail. TOLAK butuh alasan di dialog
-  ///   (Phase 25) yang tidak bisa diketik dari notifikasi.
+  ///   layar "pesanan masuk" (Phase 31): mitra melihat kartu
+  ///   orderan + hitung mundur dan bisa mengetuk TERIMA lagi di
+  ///   sana; pesan gagal ditampilkan jujur, bukan sukses palsu.
+  /// - TOLAK / ketuk badan: buka layar "pesanan masuk" (Phase 31).
+  ///   TOLAK butuh alasan di dialog (Phase 25) yang tidak bisa
+  ///   diketik dari notifikasi — dialog itu ada di layar pesanan
+  ///   masuk, dan detail lengkap tinggal satu ketukan dari sana.
   Future<void> _handleNotificationAction(PendingOrderAction action) async {
     if (action.kind == OrderActionKind.accept) {
       final result = await _repo.transitionBooking(
@@ -120,16 +124,16 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Pesanan diterima.')),
         );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message ?? 'Pesanan gagal diterima.'),
-          ),
-        );
+        if (!mounted) return;
+        context.push('/partner/pesanan/${action.bookingId}');
+        return;
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message ?? 'Pesanan gagal diterima.')),
+      );
     }
     if (!mounted) return;
-    context.push('/partner/pesanan/${action.bookingId}');
+    context.push(incomingOrderRoute(action.bookingId));
   }
 
   Future<void> _loadDndStatus() async {
