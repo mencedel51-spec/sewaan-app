@@ -30,6 +30,12 @@ class Booking {
   final String? notes;
   final DateTime createdAt;
 
+  /// Waktu pesanan menjadi 'completed' (diisi transition_booking,
+  /// migrasi 0003; null untuk pesanan yang belum selesai). Dipakai
+  /// pengingat penilaian (Phase 20) — BUKAN updated_at, supaya
+  /// perubahan baris lain tidak menggeser pengingat.
+  final DateTime? completedAt;
+
   const Booking({
     required this.id,
     required this.bookingCode,
@@ -51,6 +57,7 @@ class Booking {
     this.paymentMethod,
     this.notes,
     required this.createdAt,
+    this.completedAt,
   });
 
   /// Label status Bahasa Indonesia (selalu tampil bersama warna).
@@ -91,5 +98,8 @@ class Booking {
     paymentMethod: json['payment_method'] as String?,
     notes: json['notes'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
+    completedAt: json['completed_at'] == null
+        ? null
+        : DateTime.parse(json['completed_at'] as String),
   );
 }

@@ -132,4 +132,18 @@ class CustomerOrderNotifier {
       const NotificationDetails(android: details),
     );
   }
+
+  /// Pengingat penilaian (Phase 20): SATU kali per pesanan, lembut —
+  /// kanal yang sama (tanpa bunyi/getar keras). Pemanggil WAJIB sudah
+  /// menandai pengingat sebagai terkirim SEBELUM memanggil ini.
+  Future<void> showRatingReminder({required String code}) async {
+    if (!_ready) return;
+    await _plugin.show(
+      'rating-reminder-$code'.hashCode.abs(),
+      'Boleh minta penilaiannya?',
+      'Pesanan $code sudah selesai. Penilaianmu membantu mitra '
+      'dipercaya warga Sewan.',
+      const NotificationDetails(android: details),
+    );
+  }
 }
