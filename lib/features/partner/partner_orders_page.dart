@@ -18,6 +18,7 @@ import '../maps/partner_live_sharing_tile.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
+import '../booking/order_help.dart';
 
 const Map<String, String> bookingStatusLabels = {
   'pending': 'Baru',
@@ -244,6 +245,17 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                       onPressed: () => context.push('/booking/${b['id']}'),
                       child: const Text('Detail'),
                     ),
+                    // Tombol Butuh Bantuan (Phase 11): satu ketukan
+                    // membuka Chat Bantuan ke admin. Hanya di pesanan
+                    // AKTIF; pesanan selesai/batal memakai Pengaduan.
+                    if (shouldShowHelpButton(status))
+                      OutlinedButton.icon(
+                        onPressed: () => context.push(
+                          helpChatRouteFor(isPartner: true),
+                        ),
+                        icon: const Icon(Icons.support_agent),
+                        label: const Text('Butuh Bantuan'),
+                      ),
                     if (status == 'pending') ...[
                       FilledButton(
                         onPressed: () => _transition(b, 'accepted'),

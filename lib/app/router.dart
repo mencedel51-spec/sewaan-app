@@ -176,6 +176,18 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             path: 'pesanan',
             builder: (_, _) => const PartnerOrdersPage(),
           ),
+          // Chat Bantuan mitra (Phase 11, kind 'support_partner',
+          // migrasi 0019). Rute ini HARUS di atas '/partner/chat':
+          // go_router mencocokkan rute berurutan, dan anak
+          // ':conversationId' di bawah 'chat' akan menangkap 'bantuan'
+          // sebagai id percakapan bila rute ini diletakkan sesudahnya.
+          GoRoute(
+            path: 'chat/bantuan',
+            builder: (_, _) => const ChatThreadPage(
+              openPartnerSupport: true,
+              senderRole: 'partner',
+            ),
+          ),
           // Chat in-app mitra (daftar percakapan + thread balasan).
           GoRoute(
             path: 'chat',

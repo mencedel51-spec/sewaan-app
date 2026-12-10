@@ -2,6 +2,7 @@
 // Status diubah HANYA lewat transition_booking() — tombol di sini
 // memanggil BookingRepository.transition(), bukan update langsung.
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
@@ -9,6 +10,7 @@ import '../../app/app_flavor.dart';
 import '../../core/errors.dart';
 import '../../data/models/booking.dart';
 import 'booking_timeline.dart';
+import 'order_help.dart';
 import '../maps/live_tracking_section.dart';
 import '../../data/repositories/booking_repository.dart';
 import '../../widgets/primary_button.dart';
@@ -200,6 +202,33 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
               ),
             const SizedBox(height: 16),
             BookingActions(booking: _booking),
+            // Tombol Butuh Bantuan (Phase 11): satu ketukan membuka Chat
+            // Bantuan ke admin. Hanya di pesanan AKTIF; pesanan selesai
+            // atau batal memakai Pengaduan. Rute mengikuti peran:
+            // pelanggan -> /customer/chat/bantuan, mitra ->
+            // /partner/chat/bantuan (thread support_partner, migrasi 0019).
+            if (shouldShowHelpButton(_booking.status)) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push(
+                    helpChatRouteFor(
+                      isPartner: AppFlavorConfig.isPartner,
+                    ),
+                  ),
+                  icon: const Icon(Icons.support_agent),
+                  label: const Text(
+                    'Butuh Bantuan',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (_error != null) ...[
               const SizedBox(height: 16),
               Text(_error!, style: const TextStyle(color: Colors.red)),

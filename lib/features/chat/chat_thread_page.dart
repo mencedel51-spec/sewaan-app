@@ -2,6 +2,8 @@
 //
 // Dipakai tiga sisi:
 //   * Konsumen -> Bantuan (admin): openSupport=true, senderRole='customer'.
+//   * Mitra -> Bantuan (admin): openPartnerSupport=true,
+//     senderRole='partner' (Phase 11, kind 'support_partner').
 //   * Konsumen -> mitra: conversationId dari ChatService, senderRole='customer'.
 //   * Mitra -> konsumen: conversationId, senderRole='partner'.
 //   * Admin -> konsumen (Bantuan): conversationId, senderRole='admin'.
@@ -22,16 +24,22 @@ class ChatThreadPage extends StatefulWidget {
     required this.senderRole,
     this.conversationId,
     this.openSupport = false,
+    this.openPartnerSupport = false,
   });
 
   /// 'customer' | 'partner' | 'admin' (peran pengirim pesan ini).
   final String senderRole;
 
-  /// Id percakapan yang dibuka. Diabaikan bila [openSupport] true.
+  /// Id percakapan yang dibuka. Diabaikan bila [openSupport] atau
+  /// [openPartnerSupport] true.
   final String? conversationId;
 
   /// Buka (atau buat) percakapan Bantuan milik konsumen yang login.
   final bool openSupport;
+
+  /// Buka (atau buat) percakapan Bantuan milik MITRA yang login
+  /// (Phase 11, kind 'support_partner', migrasi 0019).
+  final bool openPartnerSupport;
 
   @override
   State<ChatThreadPage> createState() => _ChatThreadPageState();
@@ -62,7 +70,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       _error = null;
     });
     try {
-      final id = widget.openSupport
+      final id = widget.openPartnerSupport
+          ? await ChatService.openPartnerSupportConversation()
+          : widget.openSupport
           ? await ChatService.openSupportConversation()
           : widget.conversationId!;
       final conversation = await ChatService.fetchConversation(id);
@@ -182,7 +192,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                             padding: const EdgeInsets.all(24),
                             child: Text(
                               _title == 'Bantuan'
-                                  ? 'Halo, orang Sewan! Ada yang bisa kami bantu?'
+                                  ? widget.senderRole == 'partner'
+                                        ? 'Halo, mitra Sewan! Ada yang bisa kami bantu?'
+                                        : 'Halo, orang Sewan! Ada yang bisa kami bantu?'
                                   : 'Belum ada pesan. Tulis pesan pertama Anda di bawah.',
                               textAlign: TextAlign.center,
                             ),

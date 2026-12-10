@@ -118,6 +118,51 @@ class ChatService {
     }
   }
 
+  /// Buka (atau buat bila belum ada) percakapan Bantuan milik MITRA
+  /// yang sedang login (Phase 11, migrasi 0019, kind 'support_partner').
+  /// Satu mitra = satu percakapan Bantuan. Baris memakai customer_id =
+  /// id pengguna mitra itu sendiri dan partner_id = id yang sama, supaya
+  /// kebijakan RLS yang sudah ada (insert/select/pesan) mengizinkan mitra
+  /// tanpa perubahan kebijakan; admin membaca/membalas lewat is_admin().
+  /// Thread ini terpisah dari thread 'support' milik akun yang sama bila
+  /// akun itu juga berperan sebagai pelanggan.
+  static Future<String> openPartnerSupportConversation() async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final existing = await _db
+        .from('conversations')
+        .select('id')
+        .eq('kind', 'support_partner')
+        .eq('partner_id', uid)
+        .maybeSingle();
+    if (existing != null) return existing['id'] as String;
+    try {
+      final inserted = await _db
+          .from('conversations')
+          .insert({
+            'kind': 'support_partner',
+            'customer_id': uid,
+            'partner_id': uid,
+            'booking_id': null,
+          })
+          .select('id')
+          .single();
+      return inserted['id'] as String;
+    } on PostgrestException catch (e) {
+      // Balapan: percakapan dibuat bersamaan (unique index). Ambil yang ada.
+      if (e.code == '23505') {
+        final retry = await _db
+            .from('conversations')
+            .select('id')
+            .eq('kind', 'support_partner')
+            .eq('partner_id', uid)
+            .single();
+        return retry['id'] as String;
+      }
+      rethrow;
+    }
+  }
+
   /// Buka (atau buat) chat mitra untuk satu pesanan. [bookingId] adalah id
   /// bookings; mitra diambil dari bookings.partner_id -> partner_profiles
   /// -> user_id (partner_id di conversations adalah id pengguna mitra).
@@ -227,7 +272,8 @@ class ChatService {
   }) async {
     final uid = _uid;
     if (uid == null) throw Exception('Anda belum login.');
-    // Admin melihat SEMUA percakapan support; mitra hanya percakapan
+    // Admin melihat SEMUA percakapan Bantuan: 'support' (pelanggan)
+    // dan 'support_partner' (mitra, Phase 11); mitra hanya percakapan
     // partner miliknya (partner_id = id pengguna mitra yang login).
     final List<Map<String, dynamic>> convRows;
     if (forAdmin) {
@@ -237,7 +283,7 @@ class ChatService {
             .select(
               'id, kind, customer_id, partner_id, booking_id, created_at, last_message_at',
             )
-            .eq('kind', 'support')
+            .inFilter('kind', const ['support', 'support_partner'])
             .order('last_message_at', ascending: false, nullsFirst: false)
             .order('created_at', ascending: false),
       );
@@ -343,7 +389,9 @@ class ChatService {
     final customerId = row['customer_id'] as String;
     final partnerId = row['partner_id'] as String?;
     String title;
-    if (kind == 'support') {
+    // Bantuan (pelanggan maupun mitra): pemilik thread melihat
+    // 'Bantuan'; admin melihat nama pemiliknya.
+    if (kind == 'support' || kind == 'support_partner') {
       if (customerId == uid) {
         title = 'Bantuan';
       } else {
