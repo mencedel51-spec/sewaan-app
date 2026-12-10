@@ -22,8 +22,18 @@ import '../features/customer/orders_list_page.dart';
 import '../features/customer/partner_detail_page.dart';
 import '../features/customer/service_detail_page.dart';
 import '../features/customer/service_list_page.dart';
+import '../features/kontrakan/kontrakan_detail_page.dart';
+import '../features/kontrakan/kontrakan_guide_customer_page.dart';
+import '../features/kontrakan/kontrakan_list_page.dart';
+import '../features/kontrakan/kontrakan_my_orders_page.dart';
+import '../features/kontrakan/kontrakan_payment_page.dart';
+import '../features/kontrakan/kontrakan_guide_partner_page.dart';
+import '../features/kontrakan/kontrakan_listing_form_page.dart';
+import '../features/kontrakan/kontrakan_my_listings_page.dart';
+import '../features/kontrakan/kontrakan_partner_orders_page.dart';
 import '../features/partner/partner_home_page.dart';
 import '../features/admin/admin_dashboard_page.dart';
+import '../features/admin/admin_kontrakan_page.dart';
 import '../features/admin/category_order_page.dart';
 import '../features/admin/partner_approval_page.dart';
 import '../features/admin/admin_users_page.dart';
@@ -150,6 +160,33 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(path: 'pesanan', builder: (_, __) => const OrdersListPage()),
+          // Sewa Kontrakan (Phase 16): kategori rental pertama. Rute
+          // statis HARUS di atas 'kontrakan/:id' supaya 'panduan' /
+          // 'pesanan' / 'bayar' tidak tertangkap sebagai id listing.
+          GoRoute(
+            path: 'kontrakan',
+            builder: (_, _) => const KontrakanListPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/panduan',
+            builder: (_, _) => const KontrakanGuideCustomerPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/pesanan',
+            builder: (_, _) => const KontrakanMyOrdersPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/bayar/:orderId',
+            builder: (_, state) => KontrakanPaymentPage(
+              orderId: state.pathParameters['orderId']!,
+            ),
+          ),
+          GoRoute(
+            path: 'kontrakan/:id',
+            builder: (_, state) => KontrakanDetailPage(
+              listingId: state.pathParameters['id']!,
+            ),
+          ),
           GoRoute(
             path: 'profil',
             builder: (_, _) => const CustomerProfilePage(),
@@ -215,6 +252,31 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             path: 'layanan',
             builder: (_, _) => const PartnerServicesPage(),
           ),
+          // Sewa Kontrakan (Phase 16, mitra): listing + panduan + pesanan.
+          // Rute statis di atas 'kontrakan/:id/edit' supaya 'baru' /
+          // 'panduan' / 'pesanan' tidak tertangkap sebagai id listing.
+          GoRoute(
+            path: 'kontrakan',
+            builder: (_, _) => const KontrakanMyListingsPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/panduan',
+            builder: (_, _) => const KontrakanGuidePartnerPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/pesanan',
+            builder: (_, _) => const KontrakanPartnerOrdersPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/baru',
+            builder: (_, _) => const KontrakanListingFormPage(),
+          ),
+          GoRoute(
+            path: 'kontrakan/:id/edit',
+            builder: (_, state) => KontrakanListingFormPage(
+              listingId: state.pathParameters['id']!,
+            ),
+          ),
           GoRoute(path: 'dompet', builder: (_, _) => const PartnerWalletPage()),
           GoRoute(
             path: 'verifikasi',
@@ -264,6 +326,11 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pengaturan-tampilan',
             builder: (_, _) => const AdminDisplaySettingsPage(),
+          ),
+          // Sewa Kontrakan (Phase 16, admin): escrow + listing.
+          GoRoute(
+            path: 'kontrakan',
+            builder: (_, _) => const AdminKontrakanPage(),
           ),
           // Chat Bantuan (admin membaca/membalas percakapan support).
           GoRoute(

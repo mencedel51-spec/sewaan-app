@@ -60,6 +60,11 @@ class AdminDashboardPage extends ConsumerWidget {
         Icons.display_settings,
         'Ubah teks banner, pengumuman, dan gambar banner Beranda.',
       ),
+      (
+        'Kontrakan',
+        Icons.home,
+        'Listing + escrow sewa kontrakan.',
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -158,6 +163,8 @@ class AdminDashboardPage extends ConsumerWidget {
                   context.push('/admin/pendaftaran-mitra');
                 } else if (item.$1 == 'Pengaturan Tampilan') {
                   context.push('/admin/pengaturan-tampilan');
+                } else if (item.$1 == 'Kontrakan') {
+                  context.push('/admin/kontrakan');
                 }
               },
             ),

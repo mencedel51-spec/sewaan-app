@@ -1,0 +1,142 @@
+// SEWAAN MITRA — Pesanan kontrakan untuk listing saya (Phase 16).
+//
+// Tampilan baca saja: pemilik melihat order masuk untuk kontrakan miliknya
+// (kode, harga, alur, status). Perubahan status dilakukan penyewa
+// (survei cocok/tidak cocok, batal) dan admin (konfirmasi bayar, refund,
+// dana diteruskan) — pemilik tidak mengubah status dari sini. Bila ada
+// pertanyaan soal pesanan, pemilik menghubungi penyewa lewat chat atau
+// bantuan admin.
+import 'package:flutter/material.dart';
+
+import '../../core/money.dart';
+import '../../core/result.dart';
+import '../../data/models/kontrakan_order.dart';
+import '../../data/repositories/kontrakan_repository.dart';
+import '../../data/repositories/partner_repository.dart';
+import '../../widgets/loading.dart';
+import 'kontrakan_status.dart';
+
+class KontrakanPartnerOrdersPage extends StatefulWidget {
+  const KontrakanPartnerOrdersPage({super.key});
+
+  @override
+  State<KontrakanPartnerOrdersPage> createState() =>
+      _KontrakanPartnerOrdersPageState();
+}
+
+class _KontrakanPartnerOrdersPageState
+    extends State<KontrakanPartnerOrdersPage> {
+  final _repo = KontrakanRepository();
+  final _partnerRepo = PartnerRepository();
+  late Future<Result<List<KontrakanOrder>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<Result<List<KontrakanOrder>>> _load() async {
+    final profile = await _partnerRepo.myProfile();
+    if (profile.isFail || profile.value == null) {
+      return Fail(profile.message ?? 'Profil mitra tidak ditemukan.');
+    }
+    return _repo.ordersForOwner(profile.value!['id'] as String);
+  }
+
+  Future<void> _reload() async {
+    setState(() => _future = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pesanan Kontrakan')),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: FutureBuilder<Result<List<KontrakanOrder>>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const SewaanLoading(message: 'Memuat pesanan...');
+            }
+            final result = snapshot.data;
+            if (result is Fail<List<KontrakanOrder>>) {
+              return SewaanErrorView(
+                message: result.message,
+                onRetry: _reload,
+              );
+            }
+            final orders = (result as Ok<List<KontrakanOrder>>?)?.value ??
+                const <KontrakanOrder>[];
+            if (orders.isEmpty) {
+              return const SewaanEmptyState(
+                icon: Icons.home,
+                title: 'Belum ada pesanan kontrakan',
+                subtitle:
+                    'Pesanan dari penyewa untuk listing kontrakan Anda akan '
+                    'tampil di sini.',
+              );
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: orders.length,
+              itemBuilder: (context, index) {
+                final order = orders[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.orderCode,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sewa ${formatRupiah(order.rentAmount)} • '
+                          'Biaya layanan ${formatRupiah(order.serviceFee)} • '
+                          'Anda terima ${formatRupiah(order.ownerAmount)}',
+                        ),
+                        Text(
+                          '${kontrakanFlowLabel(order.flow)} • '
+                          '${kontrakanStatusLabel(order.status)}',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (order.status == 'menunggu_survei')
+                          const Text(
+                            'Penyewa akan datang survei. Sepakati waktunya '
+                            'lewat chat, tunjukkan kontrakan apa adanya.',
+                          ),
+                        if (order.status == 'deal')
+                          const Text(
+                            'Deal disepakati. Admin meneruskan dana ke Anda '
+                            'secara manual dipotong biaya layanan.',
+                          ),
+                        if (order.status == 'dana_diteruskan')
+                          const Text(
+                            'Dana sudah diteruskan admin. Sepakati serah '
+                            'terima kunci dengan penyewa.',
+                          ),
+                        if (order.status == 'survei_tidak_cocok')
+                          const Text(
+                            'Penyewa tidak cocok setelah survei. Uang '
+                            'penyewa kembali penuh; Anda tidak dipotong '
+                            'biaya apa pun.',
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

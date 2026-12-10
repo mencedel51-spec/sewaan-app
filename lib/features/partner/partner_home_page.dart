@@ -353,6 +353,20 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
         ),
         _menu(
           context,
+          Icons.home,
+          'Kontrakan Saya',
+          'Pasang & kelola listing kontrakan',
+          '/partner/kontrakan',
+        ),
+        _menu(
+          context,
+          Icons.help_outline,
+          'Panduan Mitra Kontrakan',
+          'Alur, biaya layanan, dan aturan',
+          '/partner/kontrakan/panduan',
+        ),
+        _menu(
+          context,
           Icons.account_balance_wallet,
           'Dompet',
           'Penghasilan, riwayat pesanan, dan pemasukan',

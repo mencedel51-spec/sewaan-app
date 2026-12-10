@@ -205,9 +205,49 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     crossAxisSpacing: 12,
                     childAspectRatio: 0.85,
                   ),
-                  itemCount: categories.length,
+                  // +1: kartu "Sewa Kontrakan" di posisi pertama (Phase 16).
+                  // Kontrakan adalah kategori RENTAL pertama, bukan jasa —
+                  // tidak ada di tabel categories, jadi kartunya dibuat
+                  // langsung di sini, bukan dari database.
+                  itemCount: categories.length + 1,
                   itemBuilder: (context, index) {
-                    final category = categories[index];
+                    if (index == 0) {
+                      return Card(
+                        child: InkWell(
+                          onTap: () => context.push('/customer/kontrakan'),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.home,
+                                  size: 28,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Sewa Kontrakan',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                Text(
+                                  'Bayar dulu lewat aplikasi, survei dulu boleh',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    final category = categories[index - 1];
                     return Card(
                       child: InkWell(
                         onTap: () =>
