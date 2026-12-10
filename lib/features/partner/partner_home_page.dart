@@ -332,6 +332,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
         _chatMenu(context),
         _menu(
           context,
+          Icons.calendar_today,
+          'Jadwal Hari Ini',
+          'Pesanan hari ini, urut jam',
+          '/partner/jadwal-hari-ini',
+        ),
+        _menu(
+          context,
           Icons.inbox,
           'Pesanan',
           'Terima dan kelola pesanan',

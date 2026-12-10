@@ -43,6 +43,7 @@ import '../features/partner/partner_orders_page.dart';
 import '../features/partner/partner_profile_page.dart';
 import '../features/partner/partner_register_page.dart';
 import '../features/partner/partner_services_page.dart';
+import '../features/partner/partner_today_schedule_page.dart';
 import '../features/partner/partner_verification_page.dart';
 import '../features/partner/partner_wallet_page.dart';
 import '../features/review/review_page.dart';
@@ -167,6 +168,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const PartnerRegisterPage(),
           ),
           GoRoute(
+            path: 'jadwal-hari-ini',
+            builder: (_, _) => const PartnerTodaySchedulePage(),
+          ),
+          GoRoute(
             path: 'pesanan',
             builder: (_, _) => const PartnerOrdersPage(),
           ),
@@ -212,13 +217,28 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const PartnerApprovalPage(),
           ),
           GoRoute(path: 'pengguna', builder: (_, _) => const AdminUsersPage()),
-          GoRoute(path: 'kategori', builder: (_, _) => const AdminCategoriesPage()),
+          GoRoute(
+            path: 'kategori',
+            builder: (_, _) => const AdminCategoriesPage(),
+          ),
           GoRoute(path: 'pesanan', builder: (_, _) => const AdminOrdersPage()),
-          GoRoute(path: 'pembayaran', builder: (_, _) => const AdminPaymentsPage()),
-          GoRoute(path: 'pengaduan', builder: (_, _) => const AdminComplaintsPage()),
+          GoRoute(
+            path: 'pembayaran',
+            builder: (_, _) => const AdminPaymentsPage(),
+          ),
+          GoRoute(
+            path: 'pengaduan',
+            builder: (_, _) => const AdminComplaintsPage(),
+          ),
           GoRoute(path: 'laporan', builder: (_, _) => const AdminReportsPage()),
-          GoRoute(path: 'pendaftaran-mitra', builder: (_, _) => const AdminRegistrationPage()),
-        GoRoute(path: 'pengaturan-tampilan', builder: (_, _) => const AdminDisplaySettingsPage()),
+          GoRoute(
+            path: 'pendaftaran-mitra',
+            builder: (_, _) => const AdminRegistrationPage(),
+          ),
+          GoRoute(
+            path: 'pengaturan-tampilan',
+            builder: (_, _) => const AdminDisplaySettingsPage(),
+          ),
           // Chat Bantuan (admin membaca/membalas percakapan support).
           GoRoute(
             path: 'chat-bantuan',

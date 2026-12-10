@@ -149,6 +149,36 @@ class PartnerRepository {
     }
   }
 
+  /// Nama pelanggan untuk pesanan mitra ini.
+  ///
+  /// Membaca `customer_profiles` hanya untuk [customerIds] yang diberikan.
+  /// RLS mengizinkan ini setelah migrasi 0018 (pelanggan yang memesan ke
+  /// mitra yang login). Sebelum migrasi itu di-push, Supabase mengembalikan
+  /// daftar kosong dan layar menampilkan 'Pelanggan' sebagai pengganti.
+  Future<Result<Map<String, String>>> bookedCustomerNames(
+    List<String> customerIds,
+  ) async {
+    if (customerIds.isEmpty) return Result.ok(<String, String>{});
+    try {
+      final rows = await SewaanSupabase.client
+          .from('customer_profiles')
+          .select('user_id, full_name')
+          .inFilter('user_id', customerIds);
+      final names = <String, String>{};
+      for (final row in rows as List<dynamic>) {
+        final map = row as Map<String, dynamic>;
+        final id = map['user_id']?.toString();
+        final name = (map['full_name']?.toString() ?? '').trim();
+        if (id != null && id.isNotEmpty && name.isNotEmpty) {
+          names[id] = name;
+        }
+      }
+      return Result.ok(names);
+    } catch (e) {
+      return Result.fail('Nama pelanggan tidak bisa dimuat: $e');
+    }
+  }
+
   Future<Result<List<Map<String, dynamic>>>> myBookings(
     String partnerId,
   ) async {
@@ -156,7 +186,7 @@ class PartnerRepository {
       final rows = await SewaanSupabase.client
           .from('bookings')
           .select(
-            'id, booking_code, customer_id, status, scheduled_at, '
+            'id, booking_code, customer_id, partner_id, partner_service_id, status, scheduled_at, '
             'total_price, partner_amount, commission_amount, '
             'payment_method, created_at, quantity',
           )
