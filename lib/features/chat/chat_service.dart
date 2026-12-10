@@ -1,0 +1,488 @@
+// SEWAAN - Chat in-app (Bantuan + mitra).
+//
+// SATU sistem chat bersama untuk kedua percakapan:
+//   (1) Bantuan: konsumen <-> admin   (kind = 'support')
+//   (2) Chat mitra: konsumen <-> mitra (kind = 'partner', MENGGANTIKAN
+//       chat WhatsApp; nomor WhatsApp tidak ditampilkan di aplikasi).
+//
+// Pengiriman pesan: polling (Timer ~10 detik di halaman thread + refresh
+// saat dibuka/setelah kirim). Realtime Supabase bisa ditambahkan nanti.
+// Tabel + RLS ada di supabase/migrations/0009_chat.sql. Tabel chat HARUS
+// sudah diterapkan ke cloud (supabase/run-push-0009-chat.sh) sebelum chat
+// berfungsi di APK.
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../app/app_flavor.dart';
+import '../../core/supabase_client.dart';
+
+/// Ringkasan satu percakapan untuk daftar percakapan.
+class ChatConversation {
+  const ChatConversation({
+    required this.id,
+    required this.kind,
+    required this.customerId,
+    required this.partnerId,
+    required this.bookingId,
+    required this.createdAt,
+    required this.lastMessageAt,
+    required this.title,
+    required this.lastMessageBody,
+    required this.unreadCount,
+  });
+
+  final String id;
+  final String kind; // 'support' | 'partner'
+  final String customerId;
+  final String? partnerId;
+  final String? bookingId;
+  final DateTime createdAt;
+  final DateTime? lastMessageAt;
+
+  /// Nama lawan bicara (nama konsumen, atau nama tampil mitra).
+  final String title;
+  final String? lastMessageBody;
+
+  /// Pesan dari lawan bicara yang belum dibaca (read_at IS NULL).
+  final int unreadCount;
+}
+
+/// Satu pesan chat.
+class ChatMessage {
+  const ChatMessage({
+    required this.id,
+    required this.conversationId,
+    required this.senderId,
+    required this.senderRole,
+    required this.body,
+    required this.createdAt,
+    required this.readAt,
+    required this.isMine,
+  });
+
+  final String id;
+  final String conversationId;
+  final String senderId;
+  final String senderRole; // 'customer' | 'partner' | 'admin'
+  final String body;
+  final DateTime createdAt;
+  final DateTime? readAt;
+  final bool isMine;
+}
+
+class ChatService {
+  static SupabaseClient get _db => SewaanSupabase.client;
+  static String? get _uid => SewaanSupabase.userId;
+
+  static DateTime? _parseDate(Object? value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    return DateTime.tryParse(value.toString());
+  }
+
+  /// Buka (atau buat bila belum ada) percakapan Bantuan milik konsumen
+  /// yang sedang login. Satu konsumen = satu percakapan support.
+  static Future<String> openSupportConversation() async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final existing = await _db
+        .from('conversations')
+        .select('id')
+        .eq('kind', 'support')
+        .eq('customer_id', uid)
+        .maybeSingle();
+    if (existing != null) return existing['id'] as String;
+    try {
+      final inserted = await _db
+          .from('conversations')
+          .insert({
+            'kind': 'support',
+            'customer_id': uid,
+            'partner_id': null,
+            'booking_id': null,
+          })
+          .select('id')
+          .single();
+      return inserted['id'] as String;
+    } on PostgrestException catch (e) {
+      // Balapan: percakapan dibuat bersamaan (unique index). Ambil yang ada.
+      if (e.code == '23505') {
+        final retry = await _db
+            .from('conversations')
+            .select('id')
+            .eq('kind', 'support')
+            .eq('customer_id', uid)
+            .single();
+        return retry['id'] as String;
+      }
+      rethrow;
+    }
+  }
+
+  /// Buka (atau buat) chat mitra untuk satu pesanan. [bookingId] adalah id
+  /// bookings; mitra diambil dari bookings.partner_id -> partner_profiles
+  /// -> user_id (partner_id di conversations adalah id pengguna mitra).
+  static Future<String> openPartnerConversationForBooking(
+    String bookingId,
+  ) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final booking = await _db
+        .from('bookings')
+        .select('partner_id')
+        .eq('id', bookingId)
+        .maybeSingle();
+    final partnerProfileId = booking?['partner_id'] as String?;
+    if (partnerProfileId == null) {
+      throw Exception('Mitra pesanan ini tidak ditemukan.');
+    }
+    final partnerUserId = await _partnerUserId(partnerProfileId);
+    return _openPartnerConversation(
+      uid: uid,
+      partnerUserId: partnerUserId,
+      bookingId: bookingId,
+    );
+  }
+
+  /// Buka (atau buat) chat mitra dari kartu/layanan mitra, tanpa pesanan.
+  /// [partnerProfileId] adalah id partner_profiles.
+  static Future<String> openPartnerConversationForPartner(
+    String partnerProfileId,
+  ) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final partnerUserId = await _partnerUserId(partnerProfileId);
+    return _openPartnerConversation(
+      uid: uid,
+      partnerUserId: partnerUserId,
+      bookingId: null,
+    );
+  }
+
+  static Future<String> _partnerUserId(String partnerProfileId) async {
+    final profile = await _db
+        .from('partner_profiles')
+        .select('user_id')
+        .eq('id', partnerProfileId)
+        .maybeSingle();
+    final userId = profile?['user_id'] as String?;
+    if (userId == null) throw Exception('Mitra ini tidak ditemukan.');
+    return userId;
+  }
+
+  static Future<String> _openPartnerConversation({
+    required String uid,
+    required String partnerUserId,
+    required String? bookingId,
+  }) async {
+    var query = _db
+        .from('conversations')
+        .select('id')
+        .eq('kind', 'partner')
+        .eq('customer_id', uid)
+        .eq('partner_id', partnerUserId);
+    if (bookingId == null) {
+      query = query.isFilter('booking_id', null);
+    } else {
+      query = query.eq('booking_id', bookingId);
+    }
+    final existing = await query.maybeSingle();
+    if (existing != null) return existing['id'] as String;
+    try {
+      final inserted = await _db
+          .from('conversations')
+          .insert({
+            'kind': 'partner',
+            'customer_id': uid,
+            'partner_id': partnerUserId,
+            'booking_id': bookingId,
+          })
+          .select('id')
+          .single();
+      return inserted['id'] as String;
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') {
+        var retryQuery = _db
+            .from('conversations')
+            .select('id')
+            .eq('kind', 'partner')
+            .eq('customer_id', uid)
+            .eq('partner_id', partnerUserId);
+        if (bookingId == null) {
+          retryQuery = retryQuery.isFilter('booking_id', null);
+        } else {
+          retryQuery = retryQuery.eq('booking_id', bookingId);
+        }
+        final retry = await retryQuery.single();
+        return retry['id'] as String;
+      }
+      rethrow;
+    }
+  }
+
+  /// Daftar percakapan untuk mitra yang login (kind='partner') atau admin
+  /// (kind='support'). Diurutkan pesan terakhir dulu. Setiap baris membawa
+  /// nama lawan bicara, pratinjau pesan terakhir, dan jumlah belum dibaca.
+  static Future<List<ChatConversation>> listConversations({
+    required bool forAdmin,
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    // Admin melihat SEMUA percakapan support; mitra hanya percakapan
+    // partner miliknya (partner_id = id pengguna mitra yang login).
+    final List<Map<String, dynamic>> convRows;
+    if (forAdmin) {
+      convRows = List<Map<String, dynamic>>.from(
+        await _db
+            .from('conversations')
+            .select(
+              'id, kind, customer_id, partner_id, booking_id, created_at, last_message_at',
+            )
+            .eq('kind', 'support')
+            .order('last_message_at', ascending: false, nullsFirst: false)
+            .order('created_at', ascending: false),
+      );
+    } else {
+      convRows = List<Map<String, dynamic>>.from(
+        await _db
+            .from('conversations')
+            .select(
+              'id, kind, customer_id, partner_id, booking_id, created_at, last_message_at',
+            )
+            .eq('kind', 'partner')
+            .eq('partner_id', uid)
+            .order('last_message_at', ascending: false, nullsFirst: false)
+            .order('created_at', ascending: false),
+      );
+    }
+    if (convRows.isEmpty) return const [];
+
+    final ids = convRows.map((r) => r['id'] as String).toList();
+    // Lawan bicara di kedua daftar ini selalu konsumen: admin membalas
+    // konsumen, mitra membalas konsumen. (Nama usaha mitra hanya dipakai
+    // sebagai judul thread di sisi konsumen, lihat fetchConversation.)
+    final customerIds = convRows
+        .map((r) => r['customer_id'] as String)
+        .toSet()
+        .toList();
+
+    final users = <String, String>{};
+    if (customerIds.isNotEmpty) {
+      final userRows = await _db
+          .from('users')
+          .select('id, full_name')
+          .inFilter('id', customerIds);
+      for (final row in userRows as List) {
+        final map = row as Map<String, dynamic>;
+        users[map['id'] as String] =
+            (map['full_name'] as String?) ?? 'Pelanggan';
+      }
+    }
+    // Pesan terakhir + jumlah belum dibaca per percakapan (satu query).
+    final lastBody = <String, String>{};
+    final unread = <String, int>{};
+    // Peran saya di daftar ini: admin bila forAdmin, mitra bila flavor
+    // partner, konsumen bila flavor consumer. Satu UID bisa memegang dua
+    // peran, jadi "pesan lawan" dinilai dari sender_role, bukan UID.
+    final myRole = forAdmin
+        ? 'admin'
+        : (AppFlavorConfig.isPartner ? 'partner' : 'customer');
+    final messageRows = await _db
+        .from('chat_messages')
+        .select(
+          'conversation_id, body, created_at, sender_id, sender_role, read_at',
+        )
+        .inFilter('conversation_id', ids)
+        .order('created_at', ascending: false);
+    for (final row in messageRows as List) {
+      final map = row as Map<String, dynamic>;
+      final convId = map['conversation_id'] as String;
+      lastBody.putIfAbsent(convId, () => (map['body'] as String?) ?? '');
+      final senderRole = map['sender_role'] as String?;
+      final fromOther = senderRole != null && senderRole.isNotEmpty
+          ? senderRole != myRole
+          : map['sender_id'] != uid;
+      if (fromOther && map['read_at'] == null) {
+        unread[convId] = (unread[convId] ?? 0) + 1;
+      }
+    }
+
+    return convRows.map((row) {
+      final convId = row['id'] as String;
+      final customerId = row['customer_id'] as String;
+      final partnerId = row['partner_id'] as String?;
+      final title = users[customerId] ?? 'Pelanggan';
+      return ChatConversation(
+        id: convId,
+        kind: row['kind'] as String,
+        customerId: customerId,
+        partnerId: partnerId,
+        bookingId: row['booking_id'] as String?,
+        createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
+        lastMessageAt: _parseDate(row['last_message_at']),
+        title: title,
+        lastMessageBody: lastBody[convId],
+        unreadCount: unread[convId] ?? 0,
+      );
+    }).toList();
+  }
+
+  /// Judul thread untuk pengguna yang sedang login: nama lawan bicara.
+  /// Konsumen di chat Bantuan melihat 'Bantuan'; admin/mitra melihat nama
+  /// konsumen; konsumen di chat mitra melihat nama tampil mitra.
+  static Future<ChatConversation> fetchConversation(String id) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final row = await _db
+        .from('conversations')
+        .select(
+          'id, kind, customer_id, partner_id, booking_id, created_at, last_message_at',
+        )
+        .eq('id', id)
+        .single();
+    final kind = row['kind'] as String;
+    final customerId = row['customer_id'] as String;
+    final partnerId = row['partner_id'] as String?;
+    String title;
+    if (kind == 'support') {
+      if (customerId == uid) {
+        title = 'Bantuan';
+      } else {
+        title = await _userName(customerId, fallback: 'Pelanggan');
+      }
+    } else {
+      if (partnerId == uid) {
+        title = await _userName(customerId, fallback: 'Pelanggan');
+      } else {
+        title = await _partnerDisplayName(partnerId, fallback: 'Mitra');
+      }
+    }
+    return ChatConversation(
+      id: row['id'] as String,
+      kind: kind,
+      customerId: customerId,
+      partnerId: partnerId,
+      bookingId: row['booking_id'] as String?,
+      createdAt: _parseDate(row['created_at']) ?? DateTime.now(),
+      lastMessageAt: _parseDate(row['last_message_at']),
+      title: title,
+      lastMessageBody: null,
+      unreadCount: 0,
+    );
+  }
+
+  static Future<String> _userName(
+    String userId, {
+    required String fallback,
+  }) async {
+    final row = await _db
+        .from('users')
+        .select('full_name')
+        .eq('id', userId)
+        .maybeSingle();
+    return (row?['full_name'] as String?) ?? fallback;
+  }
+
+  static Future<String> _partnerDisplayName(
+    String? partnerUserId, {
+    required String fallback,
+  }) async {
+    if (partnerUserId == null) return fallback;
+    final row = await _db
+        .from('partner_profiles')
+        .select('display_name')
+        .eq('user_id', partnerUserId)
+        .maybeSingle();
+    return (row?['display_name'] as String?) ?? fallback;
+  }
+
+    /// Total pesan belum dibaca di semua percakapan (untuk badge di
+    /// beranda admin/mitra). "Belum dibaca" dinilai dari peran pengirim
+    /// (lihat listConversations), bukan dari UID.
+    static Future<int> totalUnread({required bool forAdmin}) async {
+      final items = await listConversations(forAdmin: forAdmin);
+      var total = 0;
+      for (final item in items) {
+        total += item.unreadCount;
+      }
+      return total;
+    }
+
+  /// Semua pesan satu percakapan, terlama dulu.
+  static Future<List<ChatMessage>> getMessages(
+    String conversationId, {
+    String? myRole,
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final rows = await _db
+        .from('chat_messages')
+        .select(
+          'id, conversation_id, sender_id, sender_role, body, created_at, read_at',
+        )
+        .eq('conversation_id', conversationId)
+        .order('created_at', ascending: true);
+    return (rows as List).map((row) {
+      final map = row as Map<String, dynamic>;
+        // "Pesan saya" dinilai dari peran pengirim, bukan UID: satu UID
+        // bisa memegang dua peran (pemilik yang juga mitra). Bila
+        // sender_role tersedia, bandingkan dengan peran saya di thread
+        // ini (myRole); bila tidak tersedia, jatuh kembali ke UID.
+        final role = (map['sender_role'] as String?) ?? '';
+        final isMine = role.isNotEmpty
+            ? (myRole != null && myRole.isNotEmpty
+                ? role == myRole
+                : map['sender_id'] == uid)
+            : map['sender_id'] == uid;
+      return ChatMessage(
+        id: map['id'] as String,
+        conversationId: map['conversation_id'] as String,
+        senderId: map['sender_id'] as String,
+        senderRole: map['sender_role'] as String,
+        body: (map['body'] as String?) ?? '',
+        createdAt: _parseDate(map['created_at']) ?? DateTime.now(),
+        readAt: _parseDate(map['read_at']),
+        isMine: isMine,
+      );
+    }).toList();
+  }
+
+  /// Kirim satu pesan sebagai peran [senderRole] ('customer'/'partner'/'admin').
+  static Future<void> sendMessage({
+    required String conversationId,
+    required String senderRole,
+    required String body,
+  }) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final text = body.trim();
+    if (text.isEmpty) throw Exception('Pesan masih kosong.');
+    await _db.from('chat_messages').insert({
+      'conversation_id': conversationId,
+      'sender_id': uid,
+      'sender_role': senderRole,
+      'body': text,
+    });
+  }
+
+    /// Tandai semua pesan lawan bicara di percakapan ini sebagai dibaca.
+    /// "Lawan bicara" dinilai dari peran ([myRole]) bila diberikan, bukan
+    /// dari UID -- satu UID bisa memegang dua peran (pemilik yang juga
+    /// mitra), sehingga pesan peran lawan dengan UID yang sama pun ikut
+    /// tertandai dibaca saat dibaca di thread ini.
+    static Future<void> markAsRead(
+      String conversationId, {
+      String? myRole,
+    }) async {
+      final uid = _uid;
+      if (uid == null) return;
+      final builder = _db
+          .from('chat_messages')
+          .update({'read_at': DateTime.now().toIso8601String()})
+          .eq('conversation_id', conversationId);
+      if (myRole != null && myRole.isNotEmpty) {
+        await builder.neq('sender_role', myRole).isFilter('read_at', null);
+      } else {
+        await builder.neq('sender_id', uid).isFilter('read_at', null);
+      }
+    }
+}

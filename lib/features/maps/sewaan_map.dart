@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+
 import '../../app/constants.dart';
 import 'map_config.dart';
 
@@ -13,16 +14,19 @@ class SewaanMap extends StatelessWidget {
     this.markers = const [],
     this.zoom = SewaanMapConfig.initialZoom,
     this.onTap,
+    this.mapController,
   });
 
   final LatLng center;
   final List<Marker> markers;
   final double zoom;
   final void Function(LatLng point)? onTap;
+  final MapController? mapController;
 
   @override
   Widget build(BuildContext context) {
     return FlutterMap(
+      mapController: mapController,
       options: MapOptions(
         initialCenter: center,
         initialZoom: zoom,
@@ -38,10 +42,7 @@ class SewaanMap extends StatelessWidget {
         MarkerLayer(markers: markers),
         RichAttributionWidget(
           attributions: [
-            TextSourceAttribution(
-              SewaanConstants.osmAttribution,
-              onTap: () {},
-            ),
+            TextSourceAttribution(SewaanConstants.osmAttribution, onTap: () {}),
           ],
         ),
       ],

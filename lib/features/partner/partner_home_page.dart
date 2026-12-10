@@ -1,39 +1,468 @@
-// SEWAAN — Beranda mitra (scaffold Phase 3; isi penuh Phase 6).
-// Mitra: atur profil/jasa/harga/area, status online/offline,
-// terima/tolak order, selesaikan pekerjaan, lihat pendapatan.
+// SEWAAN MITRA - Partner home (dashboard).
+//
+// Replaces the Phase 5 TODO stub. Shows the partner's verification
+// status, today's orders and earnings from the SAME Supabase backend as
+// the consumer app. Honest empty states: with 0 orders / 0 services in
+// the cloud the dashboard says so instead of inventing data.
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-class PartnerHomePage extends StatelessWidget {
+import '../../app/theme.dart';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/money.dart';
+import '../../core/partner_order_notifier.dart';
+import '../../core/result.dart';
+import '../../data/repositories/partner_repository.dart';
+import '../chat/chat_service.dart';
+import '../auth/auth_provider.dart';
+import '../../data/models/display_settings.dart';
+import '../../data/repositories/display_settings_repository.dart';
+import '../../widgets/home_display_banner.dart';
+
+class PartnerHomePage extends ConsumerStatefulWidget {
   const PartnerHomePage({super.key});
 
   @override
+  ConsumerState<PartnerHomePage> createState() => _PartnerHomePageState();
+}
+
+class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
+  final _repo = PartnerRepository();
+  late Future<Result<Map<String, dynamic>?>> _profile;
+  Timer? _pollTimer;
+  final Set<String> _knownPendingIds = {};
+  bool _pollSeeded = false;
+  String? _pollPartnerId;
+  late Future<Result<List<Map<String, dynamic>>>> _orders;
+  final _displayRepo = DisplaySettingsRepository();
+  DisplaySettings _display = DisplaySettings.defaults;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDisplay();
+    _profile = _repo.myProfile();
+    _orders = _repo.myBookings('__none__');
+    _profile.then((result) {
+      if (!mounted) return;
+      if (result is Ok<Map<String, dynamic>?> && result.value != null) {
+        _startPolling(result.value!['id'] as String);
+      }
+    });
+  }
+
+  Future<void> _loadDisplay() async {
+    final cached = await _displayRepo.loadCached();
+    if (cached != null && mounted) {
+      setState(() => _display = cached);
+    }
+    final fresh = await _displayRepo.fetchFresh();
+    if (mounted) {
+      setState(() => _display = fresh);
+    }
+  }
+
+  Future<void> _reload() async {
+    await _loadDisplay();
+    final profile = await _repo.myProfile();
+    setState(() {
+      _profile = Future.value(profile);
+      if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
+        _orders = _repo.myBookings(profile.value!['id'] as String);
+        _startPolling(profile.value!['id'] as String);
+      }
+    });
+  }
+
+  void _startPolling(String partnerId) {
+    if (_pollPartnerId == partnerId && _pollTimer != null) return;
+    _pollTimer?.cancel();
+    _pollPartnerId = partnerId;
+    _pollSeeded = false;
+    _knownPendingIds.clear();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _pollNewOrders(partnerId),
+    );
+    // Seed langsung saat halaman dibuka, bukan 30 detik kemudian: pesanan
+    // yang masuk di jeda itu sebelumnya ikut ter-seed dan tidak pernah
+    // memicu notifikasi. Seed di sini hanya menelan pesanan yang sudah
+    // pending sebelum halaman dibuka; pesanan baru setelahnya tetap
+    // memicu notifikasi di polling berikutnya.
+    unawaited(_pollNewOrders(partnerId));
+  }
+
+  Future<void> _pollNewOrders(String partnerId) async {
+    final result = await _repo.myBookings(partnerId);
+    if (!mounted) return;
+    if (result is! Ok<List<Map<String, dynamic>>>) return;
+    final orders = result.value;
+    final pendingIds = orders
+        .where((b) => b['status'] == 'pending')
+        .map((b) => b['id'] as String)
+        .toSet();
+    if (!_pollSeeded) {
+      _pollSeeded = true;
+      _knownPendingIds.addAll(pendingIds);
+      return;
+    }
+    final fresh = pendingIds.difference(_knownPendingIds);
+    if (fresh.isEmpty) {
+      _knownPendingIds.addAll(pendingIds);
+      return;
+    }
+    for (final id in fresh) {
+      final order = orders.firstWhere((b) => b['id'] == id);
+      await PartnerOrderNotifier.instance.showNewOrder(
+        code: (order['booking_code'] as String?) ?? 'Orderan baru',
+        totalLabel: formatRupiah((order['total_price'] as num?)?.toInt() ?? 0),
+      );
+    }
+    _knownPendingIds.addAll(pendingIds);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Orderan baru masuk: ${fresh.length} pesanan menunggu.'),
+      ),
+    );
+    setState(() {
+      _orders = Future.value(result);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final auth = ref.watch(authStateProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Mitra SEWAAN')),
-      body: const Padding(
-        padding: EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: AppBar(
+        title: const Text('SEWAAN MITRA'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Muat ulang',
+            onPressed: _reload,
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Keluar',
+            onPressed: () async {
+              await ref.read(authServiceProvider).signOut();
+            },
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _reload,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            Text('Selamat datang, Mitra!',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
-            Text('Di sini Anda mengatur jasa, harga, area layanan, dan '
-                'menerima pesanan. Modul mitra diisi penuh di Phase 6.'),
-            SizedBox(height: 24),
-            // TODO Phase 6: saklar online/offline, daftar order masuk,
-            // kartu pendapatan, tombol atur jasa & harga.
-            Card(
-              child: ListTile(
-                leading: Icon(Icons.pending_actions),
-                title: Text('Order masuk'),
-                subtitle: Text('Belum ada order. Nyalakan status online '
-                    'setelah profil Anda terverifikasi.'),
+            if (_display.hasAnnouncement)
+              AnnouncementBar(text: _display.announcement!),
+            if (!auth.isLoggedIn)
+              _notice(
+                context,
+                'Anda belum masuk.',
+                'Masuk dulu untuk melihat pesanan dan penghasilan mitra.',
+                'Masuk',
+                () => context.push('/auth/login'),
+              )
+            else
+              FutureBuilder<Result<Map<String, dynamic>?>>(
+                future: _profile,
+                builder: (context, snap) {
+                  if (snap.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final result = snap.data;
+                  if (result is Fail<Map<String, dynamic>?>) {
+                    return _notice(
+                      context,
+                      'Belum bisa memuat profil mitra.',
+                      result.message,
+                      'Coba lagi',
+                      _reload,
+                    );
+                  }
+                  final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
+                  if (profile == null) {
+                    return _notice(
+                      context,
+                      'Anda belum terdaftar sebagai mitra.',
+                      'Daftar jadi mitra: isi profil dan unggah KTP. '
+                          'Status Anda "menunggu verifikasi" sampai admin '
+                          'menyetujuinya.',
+                      'Daftar jadi Mitra',
+                      () => context.push('/partner/daftar'),
+                    );
+                  }
+                  return _dashboard(context, profile);
+                },
               ),
-            ),
           ],
         ),
       ),
     );
   }
+
+  Widget _dashboard(BuildContext context, Map<String, dynamic> profile) {
+    final status = (profile['verification_status'] as String?) ?? 'pending';
+    final rating = (profile['rating_avg'] as num?)?.toDouble() ?? 0;
+    final jobs = (profile['total_jobs'] as num?)?.toInt() ?? 0;
+    final isOnline = profile['is_online'] == true;
+    final statusText = switch (status) {
+      'verified' => 'Terverifikasi - Anda bisa menerima pesanan.',
+      'rejected' =>
+        'Verifikasi ditolak - periksa catatan admin di '
+            'halaman Verifikasi.',
+      _ =>
+        'Menunggu verifikasi - profil dan KTP Anda sedang '
+            'diperiksa admin. Layanan dan pesanan aktif setelah disetujui.',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Halo, mitra Sewan! Siap terima pesanan hari ini?',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 4),
+        Text('Rating ${rating.toStringAsFixed(1)}  -  $jobs pekerjaan selesai'),
+        const SizedBox(height: 12),
+        Card(
+          color: status == 'verified'
+              ? Colors.green.shade50
+              : Colors.amber.shade50,
+          child: ListTile(
+            textColor: SewaanColors.onLight,
+
+            iconColor: status == 'verified'
+                ? SewaanColors.emerald
+                : SewaanColors.pendingOnLight,
+
+            leading: Icon(
+              status == 'verified' ? Icons.verified : Icons.hourglass_top,
+            ),
+            title: Text(
+              'Status: $status',
+
+              style: const TextStyle(
+                color: SewaanColors.onLight,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              statusText,
+
+              style: const TextStyle(color: SewaanColors.onLightSoft),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile(
+          title: const Text('Online - siap menerima pesanan'),
+          value: isOnline,
+          onChanged: (v) async {
+            final r = await _repo.updateProfile(profile['id'] as String, {
+              'is_online': v,
+            });
+            if (!context.mounted) return;
+            if (r is Fail<void>) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(r.message)));
+            } else {
+              _reload();
+            }
+          },
+        ),
+        const SizedBox(height: 8),
+        FutureBuilder<Result<List<Map<String, dynamic>>>>(
+          future: _orders,
+          builder: (context, snap) {
+            var today = 0;
+            var earned = 0;
+            final rows = snap.data;
+            if (rows is Ok<List<Map<String, dynamic>>>) {
+              final now = DateTime.now();
+              for (final b in rows.value) {
+                final created = DateTime.tryParse(
+                  (b['created_at'] as String?) ?? '',
+                );
+                if (created != null &&
+                    created.year == now.year &&
+                    created.month == now.month &&
+                    created.day == now.day) {
+                  today++;
+                }
+                if (b['status'] == 'completed') {
+                  earned += (b['partner_amount'] as num?)?.toInt() ?? 0;
+                }
+              }
+            }
+            return Row(
+              children: [
+                Expanded(child: _stat(context, 'Pesanan hari ini', '$today')),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _stat(
+                    context,
+                    'Penghasilan (selesai)',
+                    formatRupiah(earned),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        // Chat in-app (0009_chat.sql) - mitra membalas chat pelanggan.
+        _chatMenu(context),
+        _menu(
+          context,
+          Icons.inbox,
+          'Pesanan',
+          'Terima dan kelola pesanan',
+          '/partner/pesanan',
+        ),
+        _menu(
+          context,
+          Icons.build,
+          'Layanan & Harga',
+          'Atur layanan dan harga Anda',
+          '/partner/layanan',
+        ),
+        _menu(
+          context,
+          Icons.account_balance_wallet,
+          'Dompet',
+          'Penghasilan, riwayat pesanan, dan pemasukan',
+          '/partner/dompet',
+        ),
+        _menu(
+          context,
+          Icons.badge,
+          'Verifikasi (KTP)',
+          'Unggah KTP / foto dan lihat status verifikasi',
+          '/partner/verifikasi',
+        ),
+        _menu(
+          context,
+          Icons.person,
+          'Profil Mitra',
+          'Nama, bio, dan area layanan',
+          '/partner/profil',
+        ),
+      ],
+    );
+  }
+
+  Widget _stat(BuildContext context, String label, String value) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+        ],
+      ),
+    ),
+  );
+
+  // Chat in-app: daftar percakapan dari pelanggan + badge pesan yang
+  // belum dibaca. Dipasang paling atas karena mitra membalas chat dulu
+  // (urutan bangun/uji: sisi mitra dulu, lalu sisi konsumen).
+  Widget _chatMenu(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.chat_bubble_outline),
+        title: const Text('Chat'),
+        subtitle: const Text('Balas pesan pelanggan'),
+        trailing: FutureBuilder<int>(
+          future: ChatService.totalUnread(forAdmin: false),
+          builder: (context, snap) {
+            final unread = snap.data ?? 0;
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (unread > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.error,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '$unread',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onError,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                const Icon(Icons.chevron_right),
+              ],
+            );
+          },
+        ),
+        onTap: () => context.push('/partner/chat'),
+      ),
+    );
+  }
+
+  Widget _menu(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String subtitle,
+    String route,
+  ) => Card(
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.push(route),
+    ),
+  );
+
+  Widget _notice(
+    BuildContext context,
+    String title,
+    String body,
+    String actionLabel,
+    VoidCallback onAction,
+  ) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Text(body),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onAction, child: Text(actionLabel)),
+        ],
+      ),
+    ),
+  );
 }

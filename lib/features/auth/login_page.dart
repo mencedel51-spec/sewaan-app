@@ -48,6 +48,54 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
+  /// Dialog lupa kata sandi: kirim link reset ke email, tanpa halaman baru.
+  Future<void> _showForgotPassword() async {
+    final emailController = TextEditingController(text: _email.text.trim());
+    final email = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Lupa kata sandi'),
+        content: TextField(
+          controller: emailController,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email',
+            hintText: 'nama@email.com',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(context).pop(emailController.text.trim()),
+            child: const Text('Kirim link'),
+          ),
+        ],
+      ),
+    );
+    if (email == null || email.isEmpty || !mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authServiceProvider).resetPassword(email: email);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Link reset kata sandi dikirim ke email Anda.'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = SewaanErrorMessages.from(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -97,9 +145,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   child: const Text('Belum punya akun? Daftar di sini'),
                 ),
                 TextButton(
-                  onPressed: () {
-                    // TODO Phase 4: halaman lupa kata sandi.
-                  },
+                  onPressed: _showForgotPassword,
                   child: const Text('Lupa kata sandi?'),
                 ),
               ],

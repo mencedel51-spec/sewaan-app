@@ -1,6 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lokasi foreground (GPS saat aplikasi dipakai) untuk pelacakan live mitra & lokasi layanan. Tanpa izin background. -->
+<uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Diperlukan agar requestNotificationsPermission() di
+         PartnerOrderNotifier.init() bisa menampilkan dialog izin di
+         Android 13+; tanpa deklarasi ini permintaan izin tidak
+         berpengaruh dan notifikasi orderan baru tidak muncul. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
-        android:label="sewaan"
+        android:label="${appName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

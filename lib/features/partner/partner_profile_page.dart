@@ -1,0 +1,122 @@
+// SEWAAN MITRA - Partner profile.
+//
+// View and edit the partner's own partner_profiles row (display name,
+// bio, online status). Phone number is not stored on partner_profiles:
+// Pelanggan menghubungi mitra lewat chat in-app (0009_chat.sql); nomor WhatsApp tidak ditampilkan di aplikasi.
+// profile (users.phone) - it is shown here read-only when available,
+// and is never invented.
+
+import 'package:flutter/material.dart';
+
+import '../../core/result.dart';
+import '../../data/repositories/partner_repository.dart';
+
+class PartnerProfilePage extends StatefulWidget {
+  const PartnerProfilePage({super.key});
+
+  @override
+  State<PartnerProfilePage> createState() => _PartnerProfilePageState();
+}
+
+class _PartnerProfilePageState extends State<PartnerProfilePage> {
+  final _repo = PartnerRepository();
+  late Future<Result<Map<String, dynamic>?>> _profile;
+  final _name = TextEditingController();
+  final _bio = TextEditingController();
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = _repo.myProfile();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _bio.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil Mitra')),
+      body: FutureBuilder<Result<Map<String, dynamic>?>>(
+        future: _profile,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final result = snap.data;
+          if (result is Fail<Map<String, dynamic>?>) {
+            return Center(child: Text(result.message));
+          }
+          final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
+          if (profile == null) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Anda belum terdaftar sebagai mitra.'),
+              ),
+            );
+          }
+          if (!_loaded) {
+            _loaded = true;
+            _name.text = (profile['display_name'] as String?) ?? '';
+            _bio.text = (profile['bio'] as String?) ?? '';
+          }
+          final status =
+              (profile['verification_status'] as String?) ?? 'pending';
+          final rating = (profile['rating_avg'] as num?)?.toDouble() ?? 0;
+          final jobs = (profile['total_jobs'] as num?)?.toInt() ?? 0;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.person),
+                  title: Text((profile['display_name'] as String?) ?? '-'),
+                  subtitle: Text(
+                    'Status: $status  -  Rating ${rating.toStringAsFixed(1)}'
+                    '  -  $jobs pekerjaan',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Nama tampilan'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _bio,
+                maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Bio'),
+              ),
+              const SizedBox(height: 12),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () async {
+                  final r = await _repo.updateProfile(profile['id'] as String, {
+                    'display_name': _name.text.trim(),
+                    'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
+                  });
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        r is Fail<void> ? r.message : 'Profil disimpan.',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Simpan profil'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

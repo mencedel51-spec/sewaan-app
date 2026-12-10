@@ -30,6 +30,21 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions.add("app")
+
+    productFlavors {
+        create("consumer") {
+            dimension = "app"
+            applicationId = "com.example.sewaan"
+            manifestPlaceholders["appName"] = "SEWAAN"
+        }
+        create("partner") {
+            dimension = "app"
+            applicationIdSuffix = ".mitra"
+            manifestPlaceholders["appName"] = "SEWAAN MITRA"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

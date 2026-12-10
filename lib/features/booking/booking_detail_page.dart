@@ -2,11 +2,15 @@
 // Status diubah HANYA lewat transition_booking() — tombol di sini
 // memanggil BookingRepository.transition(), bukan update langsung.
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import '../../app/theme.dart';
+import '../../app/app_flavor.dart';
 import '../../core/errors.dart';
 import '../../data/models/booking.dart';
+import 'booking_timeline.dart';
+import '../maps/live_tracking_section.dart';
 import '../../data/repositories/booking_repository.dart';
-import '../../widgets/loading.dart';
 import '../../widgets/primary_button.dart';
 
 class BookingDetailPage extends StatefulWidget {
@@ -47,6 +51,37 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
     setState(() => _booking = result.value!);
   }
 
+  /// Tujuan navigasi untuk pesanan ini.
+  ///
+  /// Skema bookings TIDAK punya kolom koordinat pelanggan (lat/lng):
+  /// bookings hanya menyimpan `address_snapshot` (teks) dan tidak
+  /// pernah menyimpan `address_id`, jadi koordinat dari tabel
+  /// `addresses` tidak bisa dijangkau dari sebuah pesanan. Tujuan
+  /// navigasi adalah alamat tertulis itu (di-URL-encode); Google Maps
+  /// yang melakukan geocoding-nya. null bila tidak ada alamat.
+  String? get _navigationDestination {
+    final address = _booking.addressSnapshot.trim();
+    return address.isEmpty ? null : address;
+  }
+
+  Uri _navigationUriFor(String destination) => Uri.parse(
+    'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(destination)}',
+  );
+
+  Future<void> _openNavigation() async {
+    final destination = _navigationDestination;
+    if (destination == null) return;
+    final uri = _navigationUriFor(destination);
+    // externalApplication: buka di aplikasi Google Maps bila ada.
+    // Bila tidak ada aplikasi yang menanganinya, fallback ke browser.
+    if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    if (await launchUrl(uri, mode: LaunchMode.platformDefault)) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Tidak dapat membuka Google Maps.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final color = SewaanColors.forBookingStatus(_booking.status);
@@ -65,15 +100,106 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
               ),
               child: Text(
                 _booking.statusLabel,
-                style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 17),
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
               ),
             ),
             const SizedBox(height: 16),
             Text('Alamat: ${_booking.addressSnapshot}'),
             const SizedBox(height: 8),
             Text('Total: Rp${_booking.totalPrice}'),
+            Text('Jumlah: ${_booking.quantity}'),
+            const SizedBox(height: 8),
             const SizedBox(height: 8),
             Text('Jadwal: ${_booking.scheduledAt.toLocal()}'),
+            const SizedBox(height: 16),
+            BookingTimeline(
+              bookingId: _booking.id,
+              currentStatus: _booking.status,
+            ),
+            const SizedBox(height: 16),
+            LiveTrackingSection(
+              bookingId: _booking.id,
+              status: _booking.status,
+            ),
+            // Patokan rumah + Navigasi (khusus MITRA, di bawah peta).
+            if (AppFlavorConfig.isPartner &&
+                (_booking.landmark?.trim().isNotEmpty ?? false))
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDFF5E6),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFF9ED8B0),
+                    width: 1.5,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'PATOKAN RUMAH',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF14532D),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _booking.landmark!.trim(),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        height: 1.35,
+                        color: Color(0xFF14532D),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Alamat: ${_booking.addressSnapshot}',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.4,
+                        color: Color(0xFF14532D),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (AppFlavorConfig.isPartner &&
+                _navigationDestination != null) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 56,
+                child: FilledButton.icon(
+                  onPressed: _openNavigation,
+                  icon: const Icon(Icons.navigation),
+                  label: const Text(
+                    'Navigasi - Buka di Google Maps',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_booking.status == 'completed')
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  'Udah rengse! Makasih sudah pesan di SEWAAN.',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            const SizedBox(height: 16),
+            BookingActions(booking: _booking),
             if (_error != null) ...[
               const SizedBox(height: 16),
               Text(_error!, style: const TextStyle(color: Colors.red)),
@@ -83,7 +209,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             if (_booking.status == 'pending' || _booking.status == 'accepted')
               PrimaryButton(
                 label: 'Batalkan Pesanan',
-                onPressed: () => _transition('cancelled', note: 'Dibatalkan pelanggan'),
+                onPressed: () =>
+                    _transition('cancelled', note: 'Dibatalkan pelanggan'),
                 isLoading: _loading,
               ),
           ],

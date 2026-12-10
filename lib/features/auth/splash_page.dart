@@ -1,8 +1,13 @@
 // SEWAAN — Splash: tampilkan logo resmi, lalu arahkan sesuai peran.
-// Logo: assets/logo/logo-sewaan-final.jpg (FINAL — jangan diubah).
+// Logo: consumer = logo-sewaan-splash.jpg (full logo, white bg); partner keeps SewaanLogo.
 import 'package:flutter/material.dart';
+
+import '../../app/theme.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../app/app_flavor.dart';
 import '../../app/constants.dart';
 import '../../widgets/sewaan_logo.dart';
 import 'auth_provider.dart';
@@ -43,10 +48,20 @@ class _SplashPageState extends ConsumerState<SplashPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Center(
-        child: SewaanLogo(
-          size: 180,
-          showTagline: true,
-        ),
+        child: AppFlavorConfig.isPartner
+            ? SewaanLogo(
+                size: 180,
+                showTagline: true,
+                // Splash background is white in every theme mode, so the
+                // tagline must be dark here, not the theme default.
+                taglineColor: SewaanColors.onLight,
+              )
+            : Image.asset(
+                SewaanConstants.splashLogoAsset,
+                width: 320,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => SewaanLogo(size: 180),
+              ),
       ),
     );
   }

@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app/router.dart';
+import 'app/app_flavor.dart';
 import 'app/theme.dart';
-import 'core/supabase_client.dart';
 import 'features/notification/local_notifications.dart';
 
 Future<void> main() async {
@@ -37,7 +37,7 @@ class SewaanApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(sewaanRouterProvider);
     return MaterialApp.router(
-      title: 'SEWAAN',
+      title: AppFlavorConfig.label,
       debugShowCheckedModeBanner: false,
       theme: SewaanTheme.light,
       // Mode gelap: mengikuti token yang sama (Phase 2 menyempurnakan).

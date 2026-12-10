@@ -1,0 +1,280 @@
+// SEWAAN MITRA - Partner orders: accept and manage bookings.
+//
+// Status changes go ONLY through the transition_booking() RPC
+// (migration 0003), which enforces the state machine and writes
+// booking_status_history. The partner never updates bookings directly.
+// Allowed partner moves: pending -> accepted / rejected,
+// accepted -> on_the_way, on_the_way -> in_progress,
+// in_progress -> completed. Cash stays unpaid/pending until the owner
+// decides the cash-to-PAID rule (Q-a-Q-d) - this page does NOT mark
+// cash as paid.
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../maps/live_location_service.dart';
+import '../maps/partner_live_sharing_tile.dart';
+
+import '../../core/money.dart';
+import '../../core/result.dart';
+import '../../data/repositories/partner_repository.dart';
+
+const Map<String, String> bookingStatusLabels = {
+  'pending': 'Baru',
+  'accepted': 'Diterima',
+  'rejected': 'Ditolak',
+  'cancelled': 'Dibatalkan',
+  'on_the_way': 'Berangkat',
+  'in_progress': 'Dikerjakan',
+  'completed': 'Selesai',
+  'disputed': 'Sengketa',
+};
+
+class PartnerOrdersPage extends StatefulWidget {
+  const PartnerOrdersPage({super.key});
+
+  @override
+  State<PartnerOrdersPage> createState() => _PartnerOrdersPageState();
+}
+
+class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
+  final _repo = PartnerRepository();
+  String _filter = 'semua';
+  late Future<Result<Map<String, dynamic>?>> _profile;
+  Future<Result<List<Map<String, dynamic>>>>? _orders;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = _repo.myProfile();
+  }
+
+  Future<void> _load(String partnerId) async {
+    final orders = _repo.myBookings(partnerId);
+    setState(() {
+      _orders = orders;
+    });
+  }
+
+  Future<void> _transition(
+    Map<String, dynamic> booking,
+    String toStatus,
+  ) async {
+    setState(() => _busyId = booking['id'] as String);
+    final r = await _repo.transitionBooking(
+      bookingId: booking['id'] as String,
+      toStatus: toStatus,
+      note: 'Mitra: $toStatus',
+    );
+    if (!mounted) return;
+    setState(() => _busyId = null);
+    if (r is Fail<void>) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(r.message)));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          toStatus == 'completed'
+              ? 'Udah rengse! Pesananmu selesai.'
+              : 'Pesanan ${booking['booking_code']} -> '
+                    '${bookingStatusLabels[toStatus] ?? toStatus}',
+        ),
+      ),
+    );
+    final profile = await _repo.myProfile();
+    if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
+      _load(profile.value!['id'] as String);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pesanan')),
+      body: FutureBuilder<Result<Map<String, dynamic>?>>(
+        future: _profile,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final result = snap.data;
+          if (result is Fail<Map<String, dynamic>?>) {
+            return Center(child: Text(result.message));
+          }
+          final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
+          if (profile == null) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Anda belum terdaftar sebagai mitra. '
+                  'Daftar dulu di Beranda Mitra.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          _orders ??= _repo.myBookings(profile['id'] as String);
+          return _ordersView(
+            profile['id'] as String,
+            profile['is_online'] == true,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _ordersView(String partnerId, bool isOnline) {
+    const filters = ['semua', 'pending', 'accepted', 'on_the_way', 'completed'];
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              for (final f in filters)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(
+                      f == 'semua' ? 'Semua' : bookingStatusLabels[f] ?? f,
+                    ),
+                    selected: _filter == f,
+                    onSelected: (_) => setState(() => _filter = f),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: FutureBuilder<Result<List<Map<String, dynamic>>>>(
+            future: _orders,
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final result = snap.data;
+              if (result is Fail<List<Map<String, dynamic>>>) {
+                return Center(child: Text(result.message));
+              }
+              var rows =
+                  (result as Ok<List<Map<String, dynamic>>>?)?.value ?? [];
+              if (_filter != 'semua') {
+                rows = rows.where((b) => b['status'] == _filter).toList();
+              }
+              if (rows.isEmpty) {
+                return const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Belum ada pesanan di sini. Pesanan dari aplikasi '
+                      'pelanggan SEWAAN akan muncul di sini begitu ada '
+                      'pelanggan yang memesan layanan Anda.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                );
+              }
+              return RefreshIndicator(
+                onRefresh: () => _load(partnerId),
+                child: ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, i) =>
+                      _card(rows[i], partnerId, isOnline),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _card(Map<String, dynamic> b, String partnerId, bool isOnline) {
+    final status = (b['status'] as String?) ?? 'pending';
+    final busy = _busyId == b['id'];
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    (b['booking_code'] as String?) ?? '-',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                Chip(label: Text(bookingStatusLabels[status] ?? status)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('Jadwal: ${b['scheduled_at'] ?? '-'}'),
+            Text(
+              'Total: ${formatRupiah((b['total_price'] as num?)?.toInt() ?? 0)}'
+              '  -  Bayar: ${b['payment_method'] ?? '-'}',
+            ),
+            Text('Jumlah: ${b['quantity'] ?? 1}'),
+            if (LiveLocationService.isLiveStatus(status))
+              PartnerLiveSharingTile(
+                partnerId: partnerId,
+                bookingId: b['id'] as String,
+                bookingCode: b['booking_code'] as String? ?? '',
+                isOnline: isOnline,
+              ),
+            if (busy)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator(),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => context.push('/booking/${b['id']}'),
+                      child: const Text('Detail'),
+                    ),
+                    if (status == 'pending') ...[
+                      FilledButton(
+                        onPressed: () => _transition(b, 'accepted'),
+                        child: const Text('Terima'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => _transition(b, 'rejected'),
+                        child: const Text('Tolak'),
+                      ),
+                    ],
+                    if (status == 'accepted')
+                      FilledButton(
+                        onPressed: () => _transition(b, 'on_the_way'),
+                        child: const Text('Berangkat'),
+                      ),
+                    if (status == 'on_the_way')
+                      FilledButton(
+                        onPressed: () => _transition(b, 'in_progress'),
+                        child: const Text('Mulai kerja'),
+                      ),
+                    if (status == 'in_progress')
+                      FilledButton(
+                        onPressed: () => _transition(b, 'completed'),
+                        child: const Text('Selesai'),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

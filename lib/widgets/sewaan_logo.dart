@@ -7,10 +7,20 @@ import '../app/constants.dart';
 
 class SewaanLogo extends StatelessWidget {
   /// [size] = tinggi logo. [showTagline] menampilkan tagline di bawah.
-  const SewaanLogo({super.key, this.size = 120, this.showTagline = false});
+  const SewaanLogo({
+    super.key,
+    this.size = 120,
+    this.showTagline = false,
+    this.taglineColor,
+  });
 
   final double size;
   final bool showTagline;
+  
+  /// Colour of the tagline. Defaults to the theme body text. Pass a dark
+  /// colour when the logo sits on a light surface (e.g. the white splash
+  /// screen) so it stays readable in dark mode too.
+  final Color? taglineColor;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +41,9 @@ class SewaanLogo extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             SewaanConstants.tagline,
-            style: Theme.of(context).textTheme.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: taglineColor ?? Theme.of(context).textTheme.bodyMedium?.color,
+            ),
             textAlign: TextAlign.center,
           ),
         ],

@@ -2,11 +2,21 @@
 // Alur pesan standar (Phase 1 §9.1): kategori -> layanan -> mitra ->
 // alamat + jadwal -> rincian biaya -> bayar -> lacak status.
 import 'package:flutter/material.dart';
+import 'package:sewaan/widgets/guarantee_banner.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/sewa_label.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../data/models/category.dart';
 import '../../data/repositories/category_repository.dart';
+import 'search_page.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/sewaan_logo.dart';
+import '../../data/models/display_settings.dart';
+import '../../data/repositories/display_settings_repository.dart';
+import '../../widgets/home_display_banner.dart';
 
 class CustomerHomePage extends ConsumerStatefulWidget {
   const CustomerHomePage({super.key});
@@ -16,14 +26,28 @@ class CustomerHomePage extends ConsumerStatefulWidget {
 
 class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   late Future<List<Category>> _categories;
+  final _displayRepo = DisplaySettingsRepository();
+  DisplaySettings _display = DisplaySettings.defaults;
 
   @override
   void initState() {
     super.initState();
+    _loadDisplay();
     _categories = CategoryRepository().mainCategories().then((r) {
       if (r.isFail) throw Exception(r.message);
       return r.value!;
     });
+  }
+
+  Future<void> _loadDisplay() async {
+    final cached = await _displayRepo.loadCached();
+    if (cached != null && mounted) {
+      setState(() => _display = cached);
+    }
+    final fresh = await _displayRepo.fetchFresh();
+    if (mounted) {
+      setState(() => _display = fresh);
+    }
   }
 
   @override
@@ -31,87 +55,154 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     return Scaffold(
       appBar: AppBar(
         title: const Row(
-          children: [
-            SewaanLogo(size: 36),
-            SizedBox(width: 8),
-            Text('SEWAAN'),
-          ],
+          children: [SewaanLogo(size: 36), SizedBox(width: 8), Text('SEWAAN')],
         ),
       ),
-      body: FutureBuilder<List<Category>>(
-        future: _categories,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SewaanLoading(message: 'Memuat layanan...');
-          }
-          if (snapshot.hasError) {
-            return SewaanErrorView(
-              message: 'Tidak bisa memuat layanan. Periksa internet Anda.',
-              onRetry: () => setState(() {
-                _categories = CategoryRepository().mainCategories().then((r) {
-                  if (r.isFail) throw Exception(r.message);
-                  return r.value!;
-                });
-              }),
-            );
-          }
-          final categories = snapshot.data ?? const [];
-          if (categories.isEmpty) {
-            return const SewaanEmptyState(
-              icon: Icons.home_repair_service,
-              title: 'Belum ada layanan',
-              subtitle: 'Kategori layanan akan tampil di sini setelah admin mengaturnya.',
-            );
-          }
-          return GridView.builder(
-            padding: const EdgeInsets.all(20),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 1.25,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: HomeDisplayBanner(
+              settings: _display,
+              onButtonPressed: () => context.push('/customer/cari'),
             ),
-            itemCount: categories.length,
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              return Card(
-                child: InkWell(
-                  // TODO Phase 5: ke daftar layanan kategori ini.
-                  onTap: () {},
-                  borderRadius: BorderRadius.circular(16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.home_repair_service,
-                            size: 32, color: Theme.of(context).colorScheme.primary),
-                        const Spacer(),
-                        Text(category.name,
-                            style: Theme.of(context).textTheme.titleMedium),
-                        if (category.description != null)
-                          Text(category.description!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium),
-                      ],
-                    ),
+          ),
+          if (_display.hasAnnouncement)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: AnnouncementBar(text: _display.announcement!),
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: const GuaranteeBanner(),
+          ),
+
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: HomeSearchBar(),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.report),
+                    label: const Text('Pengaduan'),
+                    onPressed: () => context.push('/customer/pengaduan'),
                   ),
                 ),
-              );
-            },
-          );
-        },
+                const SizedBox(width: 8),
+                Expanded(
+                  // Bantuan (chat in-app dengan admin, 0009_chat.sql). Menggantikan
+                  // tombol DARURAT (SIMULASI) di tempat yang sama, di samping Pengaduan.
+                  child: FilledButton.icon(
+                    onPressed: () => context.push('/customer/chat/bantuan'),
+                    icon: const Icon(Icons.support_agent),
+                    label: const Text('Bantuan'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<Category>>(
+              future: _categories,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const SewaanLoading(message: 'Memuat layanan...');
+                }
+                if (snapshot.hasError) {
+                  return SewaanErrorView(
+                    message:
+                        'Tidak bisa memuat layanan. Periksa internet Anda.',
+                    onRetry: () => setState(() {
+                      _categories = CategoryRepository().mainCategories().then((
+                        r,
+                      ) {
+                        if (r.isFail) throw Exception(r.message);
+                        return r.value!;
+                      });
+                    }),
+                  );
+                }
+                final categories = snapshot.data ?? const [];
+                if (categories.isEmpty) {
+                  return const SewaanEmptyState(
+                    icon: Icons.home_repair_service,
+                    title: 'Belum ada layanan',
+                    subtitle: 'Kategori layanan akan tampil di sini setelah admin mengaturnya.',
+                  );
+                }
+                return GridView.builder(
+                  padding: const EdgeInsets.all(20),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 0.85,
+                  ),
+                  itemCount: categories.length,
+                  itemBuilder: (context, index) {
+                    final category = categories[index];
+                    return Card(
+                      child: InkWell(
+                        onTap: () =>
+                            context.push('/customer/kategori/${category.slug}'),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.home_repair_service,
+                                size: 28,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                sewaLabel(category.name),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              if (category.description != null)
+                                Text(
+                                  category.description!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 0,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Pesanan'),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.receipt_long),
+            label: 'Pesanan',
+          ),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
         ],
-        // TODO Phase 5: navigasi tab Pesanan + Profil.
-        onTap: (_) {},
+        onTap: (index) {
+          if (index == 1) {
+            context.push('/customer/pesanan');
+          } else if (index == 2) {
+            context.push('/customer/profil');
+          }
+        },
       ),
     );
   }

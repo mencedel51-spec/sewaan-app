@@ -1,0 +1,409 @@
+import 'package:flutter/material.dart';
+import 'package:sewaan/widgets/guarantee_banner.dart';
+
+import '../../core/money.dart';
+import '../../core/result.dart';
+import '../../core/sewa_label.dart';
+import '../../data/models/service.dart';
+import '../../data/repositories/booking_repository.dart';
+import '../../data/repositories/service_repository.dart';
+import '../../widgets/loading.dart';
+import '../booking/booking_detail_page.dart';
+import '../payment/manual_transfer_page.dart';
+
+/// Phase 5: checkout for one partner offer.
+///
+/// The customer picks the schedule, address, notes and payment method,
+/// then this page calls [BookingRepository.createBooking], which re-reads
+/// the price and the service fee from the server — the price shown here is
+/// display only. Cash stays UNPAID (the partner confirms it in the app
+/// after the job); bank transfer continues to the manual-transfer page,
+/// whose payment row createBooking already created. QRIS / virtual
+/// account / e-wallet are shown disabled: they need the create-payment
+/// Edge Function, which is deliberately NOT deployed in this step.
+class CheckoutPage extends StatefulWidget {
+  const CheckoutPage({required this.partnerServiceId, super.key});
+
+  final String partnerServiceId;
+
+  @override
+  State<CheckoutPage> createState() => _CheckoutPageState();
+}
+
+class _CheckoutPageState extends State<CheckoutPage> {
+  final _services = ServiceRepository();
+  final _bookings = BookingRepository();
+  final _formKey = GlobalKey<FormState>();
+  final _addressController = TextEditingController();
+  final _notesController = TextEditingController();
+  final _landmarkController = TextEditingController();
+  late Future<PartnerService> _future;
+  DateTime _date = DateTime.now().add(const Duration(days: 1));
+  TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
+  String _paymentMethod = 'cash';
+  int _quantity = 1;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<PartnerService> _load() async {
+    final result = await _services.partnerServiceById(widget.partnerServiceId);
+    switch (result) {
+      case Ok(:final value):
+        return value;
+      case Fail(:final message):
+        throw Exception(message);
+    }
+  }
+
+  @override
+  void dispose() {
+    _addressController.dispose();
+    _notesController.dispose();
+    _landmarkController.dispose();
+    super.dispose();
+  }
+
+  DateTime get _scheduledAt =>
+      DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
+
+  String get _dateLabel => '${_date.day}/${_date.month}/${_date.year}';
+  String get _timeLabel =>
+      '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 60)),
+    );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(context: context, initialTime: _time);
+    if (picked != null) setState(() => _time = picked);
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (_scheduledAt.isBefore(
+      DateTime.now().add(const Duration(minutes: 30)),
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pilih jadwal minimal 30 menit dari sekarang.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _submitting = true);
+    final result = await _bookings.createBooking(
+      partnerServiceId: widget.partnerServiceId,
+      address: _addressController.text.trim(),
+      scheduledAt: _scheduledAt,
+      notes: _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim(),
+      landmark: _landmarkController.text.trim().isEmpty
+          ? null
+          : _landmarkController.text.trim(),
+      paymentMethod: _paymentMethod,
+      quantity: _quantity,
+    );
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    switch (result) {
+      case Ok(:final value):
+        final booking = value;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Pesanan ${booking.bookingCode} dibuat. Status: ${booking.statusLabel}.',
+            ),
+          ),
+        );
+        if (_paymentMethod == 'bank_transfer') {
+          await Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => ManualTransferPage(booking: booking),
+            ),
+          );
+        } else {
+          await Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => BookingDetailPage(booking: booking),
+            ),
+          );
+        }
+      case Fail(:final message):
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  String _unitLabel(PartnerService offer) {
+    final raw = offer.service?.unitText ?? 'per pekerjaan';
+    return raw.startsWith('per ') ? raw.substring(4) : raw;
+  }
+
+  String _quantityTitle(PartnerService offer) {
+    final unit = _unitLabel(offer);
+    return unit == 'jam' || unit == 'hari'
+        ? 'Durasi (' + unit + ')'
+        : 'Jumlah (' + unit + ')';
+  }
+
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Checkout')),
+      body: FutureBuilder<PartnerService>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const SewaanLoading(message: 'Memuat checkout...');
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return SewaanErrorView(
+              message: 'Tidak bisa memuat checkout. Periksa internet Anda.',
+              onRetry: () {
+                final future = _load();
+                setState(() {
+                  _future = future;
+                });
+              },
+            );
+          }
+          final offer = snapshot.data!;
+          if (!offer.isAvailable) {
+            return const SewaanEmptyState(
+              icon: Icons.block,
+              title: 'Tidak tersedia',
+              subtitle: 'Penawaran ini sedang tidak tersedia.',
+            );
+          }
+          final serviceName = offer.service == null
+              ? 'Layanan'
+              : sewaLabel(offer.service!.name);
+          final partnerName = offer.partner?.displayName ?? 'Mitra SEWAAN';
+          return Form(
+            key: _formKey,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: ListTile(
+                    title: Text(serviceName),
+                    subtitle: Text(partnerName),
+                    trailing: Text(
+                      formatRupiah(offer.price),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text('Jadwal', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickDate,
+                        icon: const Icon(Icons.calendar_today),
+                        label: Text(_dateLabel),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _pickTime,
+                        icon: const Icon(Icons.access_time),
+                        label: Text(_timeLabel),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _addressController,
+                  decoration: const InputDecoration(
+                    labelText: 'Alamat pengerjaan',
+                    hintText: 'Jalan, nomor rumah, patokan',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 3,
+                  validator: (value) {
+                    if (value == null || value.trim().length < 10) {
+                      return 'Tulis alamat lengkap (minimal 10 karakter).';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _landmarkController,
+                  decoration: const InputDecoration(
+                    labelText: 'Patokan rumah (opsional)',
+                    hintText: 'Gang Melati No. 12, sebelah warung Bu Ani, rumah cat hijau',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _notesController,
+                  decoration: const InputDecoration(
+                    labelText: 'Catatan untuk mitra (opsional)',
+                    border: OutlineInputBorder(),
+                  ),
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _quantityTitle(offer),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.remove),
+                              onPressed: _quantity > 1
+                                  ? () => setState(() => _quantity--)
+                                  : null,
+                            ),
+                            Text(
+                              '$_quantity',
+                              style: const TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.add),
+                              onPressed: () => setState(() => _quantity++),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${formatRupiah(offer.price)}${offer.service?.unitText != null ? ' ${offer.service?.unitText}' : ''} x $_quantity ${_unitLabel(offer)} = ${formatRupiah(offer.price * _quantity)}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Metode Pembayaran',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                RadioListTile<String>(
+                  title: const Text('Tunai'),
+                  subtitle: const Text(
+                    'Bayar langsung ke mitra setelah pekerjaan selesai. Pesanan ini belum dibayar.',
+                  ),
+                  value: 'cash',
+                  groupValue: _paymentMethod,
+                  onChanged: (v) => setState(() => _paymentMethod = v!),
+                ),
+                RadioListTile<String>(
+                  title: const Text('Transfer Bank (Manual)'),
+                  subtitle: const Text(
+                    'Transfer ke rekening SEWAAN, lalu tandai sudah transfer di halaman berikutnya.',
+                  ),
+                  value: 'bank_transfer',
+                  groupValue: _paymentMethod,
+                  onChanged: (v) => setState(() => _paymentMethod = v!),
+                ),
+                const ListTile(
+                  title: Text('QRIS / Virtual Account / E-Wallet'),
+                  subtitle: Text(
+                    'Segera hadir \u2014 Edge Function create-payment belum di-deploy.',
+                  ),
+                  enabled: false,
+                ),
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Harga layanan'),
+                            Text(formatRupiah(offer.price * _quantity)),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Biaya layanan'),
+                            Text('Dihitung server'),
+                          ],
+                        ),
+                        const Divider(),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Total dibayar',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              'Minimal ${formatRupiah(offer.price * _quantity)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Total akhir (harga + biaya layanan) dihitung server saat pesanan dibuat dan tampil di detail pesanan.',
+                          style: TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: const GuaranteeBanner(),
+                ),
+
+                FilledButton(
+                  onPressed: _submitting ? null : _submit,
+                  child: _submitting
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Buat Pesanan'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

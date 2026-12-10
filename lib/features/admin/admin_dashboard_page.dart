@@ -2,23 +2,58 @@
 // Admin: pengguna, mitra + verifikasi, kategori, pesanan, komisi,
 // pembayaran (termasuk konfirmasi transfer manual), pengaduan, laporan.
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-class AdminDashboardPage extends StatelessWidget {
+import 'admin_guard.dart';
+import '../chat/chat_service.dart';
+import '../auth/auth_provider.dart';
+
+class AdminDashboardPage extends ConsumerWidget {
   const AdminDashboardPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Page-level admin gate: the router already redirects non-admins away
+    // from /admin, this keeps the page itself from ever rendering for them.
+    if (!isAdminRole(ref)) {
+      return const AdminDeniedPage(title: 'Dashboard Admin SEWAAN');
+    }
     final menu = [
       ('Pengguna', Icons.people, 'Kelola akun pelanggan, mitra, dan admin.'),
-      ('Verifikasi Mitra', Icons.verified_user, 'Periksa KTP dan dokumen mitra.'),
+      (
+        'Verifikasi Mitra',
+        Icons.verified_user,
+        'Periksa KTP dan dokumen mitra.',
+      ),
+      (
+        'Chat Bantuan',
+        Icons.chat_bubble_outline,
+        'Baca dan balas pesan Bantuan dari pelanggan.',
+      ),
       ('Kategori', Icons.category, 'Tambah dan atur kategori layanan.'),
+      (
+        'Atur Urutan Kategori',
+        Icons.reorder,
+        'Geser urutan layanan di Beranda (sort_order).',
+      ),
       ('Pesanan', Icons.receipt_long, 'Lihat semua pesanan dan statusnya.'),
-      ('Pembayaran', Icons.payments, 'Konfirmasi transfer manual + rekonsiliasi.'),
+      (
+        'Pembayaran',
+        Icons.payments,
+        'Konfirmasi transfer manual + rekonsiliasi.',
+      ),
       ('Pengaduan', Icons.report_problem, 'Tangani pengaduan dan sengketa.'),
       ('Laporan', Icons.bar_chart, 'Statistik dan laporan pendapatan.'),
+      ('Pendaftaran Mitra', Icons.app_registration, 'Buka/tutup pendaftaran mitra per kategori per wilayah.'),
+    ('Pengaturan Tampilan', Icons.display_settings, 'Ubah teks banner, pengumuman, dan gambar banner Beranda.'),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard Admin SEWAAN')),
+      appBar: AppBar(
+        title: const Text('Dashboard Admin SEWAAN'),
+        leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Kembali', onPressed: () { if (context.canPop()) { context.pop(); } else { context.go('/'); } }),
+        actions: [TextButton.icon(onPressed: () async { await ref.read(authServiceProvider).signOut(); if (context.mounted) context.go('/auth/login'); }, icon: const Icon(Icons.logout, color: Colors.white), label: const Text('Keluar', style: TextStyle(color: Colors.white)))],
+      ),
       body: ListView.builder(
         padding: const EdgeInsets.all(20),
         itemCount: menu.length,
@@ -29,8 +64,68 @@ class AdminDashboardPage extends StatelessWidget {
               leading: Icon(item.$2, size: 32),
               title: Text(item.$1),
               subtitle: Text(item.$3),
+              // Badge pesan Bantuan belum dibaca (read_at NULL) di menu ini.
+              trailing: item.$1 == 'Chat Bantuan'
+                  ? FutureBuilder<int>(
+                      future: ChatService.totalUnread(forAdmin: true),
+                      builder: (context, snap) {
+                        final unread = snap.data ?? 0;
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (unread > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.error,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  '$unread',
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onError,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        );
+                      },
+                    )
+                  : const Icon(Icons.chevron_right),
               // TODO Phase 7: navigasi ke tiap modul admin.
-              onTap: () {},
+              onTap: () {
+                if (item.$1 == 'Atur Urutan Kategori') {
+                  context.push('/admin/kategori-urutan');
+                } else if (item.$1 == 'Verifikasi Mitra') {
+                  context.push('/admin/verifikasi-mitra');
+                } else if (item.$1 == 'Chat Bantuan') {
+                  context.push('/admin/chat-bantuan');
+  } else if (item.$1 == 'Pengguna') {
+    context.push('/admin/pengguna');
+  } else if (item.$1 == 'Kategori') {
+    context.push('/admin/kategori');
+  } else if (item.$1 == 'Pesanan') {
+    context.push('/admin/pesanan');
+  } else if (item.$1 == 'Pembayaran') {
+    context.push('/admin/pembayaran');
+  } else if (item.$1 == 'Pengaduan') {
+    context.push('/admin/pengaduan');
+  } else if (item.$1 == 'Laporan') {
+    context.push('/admin/laporan');
+  } else if (item.$1 == 'Pendaftaran Mitra') {
+    context.push('/admin/pendaftaran-mitra');
+    } else if (item.$1 == 'Pengaturan Tampilan') {
+      context.push('/admin/pengaturan-tampilan');
+  }
+              },
             ),
           );
         },

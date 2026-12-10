@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+import 'admin_service.dart';
+
+// Admin > Pembayaran: view payments, confirm manual transfers
+// (bank_transfer / e_wallet / qris) and reconcile. Cash confirmation is
+// NOT enabled here - owner questions Q-a..Q-d are unanswered, so cash
+// payments can be viewed but never confirmed from this module.
+class AdminPaymentsPage extends StatefulWidget {
+  const AdminPaymentsPage({super.key});
+  @override
+  State<AdminPaymentsPage> createState() => _AdminPaymentsPageState();
+}
+
+class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
+  List<Map<String, dynamic>> _payments = [];
+  bool _loading = true;
+  String _filter = 'all';
+  static const statuses = ['unpaid', 'pending', 'paid', 'failed', 'refunded', 'expired'];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final rows = await AdminApi.list('payments', order: 'created_at');
+      if (mounted) setState(() { _payments = rows; _loading = false; });
+    } catch (e) {
+      if (mounted) { setState(() => _loading = false); adminSnack(context, 'Gagal memuat pembayaran: $e', error: true); }
+    }
+  }
+
+  num get _paidTotal => _payments.where((p) => adminStr(p, 'status') == 'paid').fold<num>(0, (s, p) => s + adminNum(p, 'amount'));
+  num get _pendingTotal => _payments.where((p) => adminStr(p, 'status') == 'pending' || adminStr(p, 'status') == 'unpaid').fold<num>(0, (s, p) => s + adminNum(p, 'amount'));
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _filter == 'all' ? _payments : _payments.where((p) => adminStr(p, 'status') == _filter).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pembayaran'), leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop())),
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+          Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [const Text('Sudah dibayar'), Text(idr(_paidTotal), style: const TextStyle(fontWeight: FontWeight.bold))])))),
+          Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [const Text('Menunggu'), Text(idr(_pendingTotal), style: const TextStyle(fontWeight: FontWeight.bold))])))),
+        ])),
+        SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), child: Row(children: [
+          ChoiceChip(label: const Text('Semua'), selected: _filter == 'all', onSelected: (_) => setState(() => _filter = 'all')),
+          for (final s in statuses) Padding(padding: const EdgeInsets.only(left: 4), child: ChoiceChip(label: Text(s), selected: _filter == s, onSelected: (_) => setState(() => _filter = s))),
+        ])),
+        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : list.isEmpty ? const Center(child: Text('Tidak ada pembayaran')) : RefreshIndicator(onRefresh: _load, child: ListView.builder(itemCount: list.length, itemBuilder: (ctx, i) {
+          final p = list[i];
+          return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: ListTile(title: Text('${idr(adminNum(p, 'amount'))} \u2022 ${adminStr(p, 'method')}'), subtitle: Text('${adminDate(adminStr(p, 'created_at'))} \u2022 pesanan ${adminStr(p, 'booking_id').isEmpty ? '-' : adminStr(p, 'booking_id').substring(0, 8)}'), trailing: Chip(label: Text(adminStr(p, 'status'))), onTap: () => _showDetail(p)));
+        }))),
+      ]),
+    );
+  }
+
+  Future<void> _showDetail(Map<String, dynamic> p) async {
+    final isCash = adminStr(p, 'method') == 'cash';
+    final canConfirm = !isCash && (adminStr(p, 'status') == 'pending' || adminStr(p, 'status') == 'unpaid');
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('Pembayaran ${idr(adminNum(p, 'amount'))}'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Metode: ${adminStr(p, 'method')}'),
+        Text('Status: ${adminStr(p, 'status')}'),
+        Text('Pesanan: ${adminStr(p, 'booking_id')}'),
+        Text('Gateway: ${adminStr(p, 'gateway')}'),
+        Text('Ref: ${adminStr(p, 'gateway_ref')}'),
+        Text('Bukti transfer: ${adminStr(p, 'proof_storage_path').isEmpty ? '-' : adminStr(p, 'proof_storage_path')}'),
+        Text('Dibuat: ${adminDate(adminStr(p, 'created_at'))}'),
+        Text('Dibayar: ${adminDate(adminStr(p, 'paid_at'))}'),
+        if (isCash) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Pembayaran tunai: konfirmasi tunai DINONAKTIFKAN sampai pemilik menjawab Q-a..Q-d. Pembayaran ini hanya bisa dilihat, tidak bisa dikonfirmasi dari sini.', style: TextStyle(color: Colors.red))),
+        if (!isCash) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Konfirmasi hanya untuk transfer manual (bank transfer / e-wallet / QRIS) setelah dana terverifikasi di rekening.', style: TextStyle(fontSize: 12, color: Colors.grey))),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
+        if (canConfirm) TextButton(onPressed: () async {
+          if (!await adminConfirm(context, 'Tolak pembayaran?', 'Pembayaran ditandai gagal (failed).')) return;
+          try { await AdminApi.update('payments', adminStr(p, 'id'), {'status': 'failed'}); if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Pembayaran ditolak'); _load(); } catch (e) { adminSnack(context, 'Gagal: $e', error: true); }
+        }, child: const Text('Tolak')),
+        if (canConfirm) FilledButton(onPressed: () async {
+          if (!await adminConfirm(context, 'Konfirmasi pembayaran?', 'Tandai pembayaran ${idr(adminNum(p, 'amount'))} sebagai LUNAS. Pastikan dana sudah masuk.')) return;
+          try { await AdminApi.confirmManualPayment(adminStr(p, 'id')); if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Pembayaran dikonfirmasi lunas'); _load(); } catch (e) { adminSnack(context, 'Gagal: $e', error: true); }
+        }, child: const Text('Konfirmasi lunas')),
+      ],
+    ));
+  }
+}

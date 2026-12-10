@@ -8,6 +8,7 @@
 //     (Edge Function confirm-manual-payment).
 // BUKAN pembayaran gateway — jangan sebut sebagai QRIS/VA/e-wallet.
 import 'package:flutter/material.dart';
+import '../../app/theme.dart';
 import '../../core/errors.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/payment_repository.dart';
@@ -124,7 +125,10 @@ class _ManualTransferPageState extends State<ManualTransferPage> {
                   color: const Color(0xFFE6F7F1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(_doneMessage!),
+                child: Text(
+                  _doneMessage!,
+                  style: const TextStyle(color: SewaanColors.onLight),
+                ),
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),

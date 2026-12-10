@@ -2,9 +2,11 @@
 // Perubahan status HANYA lewat Edge Function transition-booking
 // (memanggil transition_booking() di server). Repository ini TIDAK
 // PERNAH update kolom status secara langsung.
+import '../../core/errors.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
 import '../models/booking.dart';
+import 'payment_repository.dart';
 
 class BookingRepository {
   Future<Result<List<Booking>>> myBookingsAsCustomer() async {
@@ -18,9 +20,12 @@ class BookingRepository {
           .isFilter('deleted_at', null)
           .order('created_at', ascending: false);
       return Result.ok(
-          (rows as List).map((e) => Booking.fromJson(e as Map<String, dynamic>)).toList());
+        (rows as List)
+            .map((e) => Booking.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
     } catch (e) {
-      return Result.fail(e.toString());
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -36,13 +41,176 @@ class BookingRepository {
       );
       final data = res.data as Map<String, dynamic>;
       if (data['error'] != null) return Result.fail(data['error'].toString());
-      return Result.ok(Booking.fromJson(data['booking'] as Map<String, dynamic>));
+      return Result.ok(
+        Booking.fromJson(data['booking'] as Map<String, dynamic>),
+      );
     } catch (e) {
       return Result.fail(e.toString());
     }
   }
 
-  // TODO Phase 5/8: createBooking() — INSERT bookings + payments tunai/
-  // manual, memakai harga dari partner_services (dibaca ulang server).
-  // JANGAN hitung total_price di klien tanpa memverifikasi ke server.
+  /// Membuat pesanan beserta baris pembayaran pertamanya.
+  ///
+  /// Harga dibaca ulang dari server (partner_services.price serta
+  /// platform_settings commission_rate_percent / service_fee_default)
+  /// — pemanggil tidak pernah memasok nominal. Total mengikuti
+  /// check di migrasi 0001: total = service_price + service_fee,
+  /// partner = total - commission, dengan commission sebesar
+  /// commission_rate_percent dari service_price (awal 0%, keputusan
+  /// Phase 3 K-6, masih menunggu konfirmasi pemilik). Check di
+  /// database adalah verifikasi akhir atas hitungan ini.
+  ///
+  /// Live, metode ini butuh tabel bookings / payments /
+  /// partner_services / platform_settings dari migrasi 0001+0003, yang
+  /// belum ada di Supabase Cloud (db push menunggu persetujuan
+  /// pemilik). Sampai migrasi itu di-push, insert gagal dengan pesan
+  /// "database belum siap". Status pesanan TIDAK pernah diubah
+  /// langsung di sini — hanya lewat transition-booking (lihat di atas).
+  /// One booking of the signed-in customer, by id.
+  Future<Result<Booking>> getBookingById(String bookingId) async {
+    try {
+      final userId = SewaanSupabase.userId;
+      if (userId == null) return const Fail('Silakan login dulu.');
+      final row = await SewaanSupabase.client
+          .from('bookings')
+          .select()
+          .eq('id', bookingId)
+          .eq('customer_id', userId)
+          .maybeSingle();
+      if (row == null) return const Fail('Pesanan tidak ditemukan.');
+      return Ok(Booking.fromJson(row));
+    } on Exception catch (e) {
+      return Fail('Tidak bisa memuat pesanan: $e');
+    }
+  }
+
+  Future<Result<Booking>> createBooking({
+    required String partnerServiceId,
+    required String address,
+    required DateTime scheduledAt,
+    String? notes,
+    String? landmark,
+    String paymentMethod = 'cash',
+    int quantity = 1,
+  }) async {
+    try {
+      final userId = SewaanSupabase.userId;
+      if (userId == null) {
+        return Result.fail('Anda harus masuk terlebih dahulu.');
+      }
+      // bookings.customer_id merujuk users: pastikan baris profil ada dulu.
+      if (!await SewaanSupabase.ensureUserProfile()) {
+        return Result.fail(
+          'Profil akun Anda belum lengkap. Silakan keluar lalu masuk lagi, '
+          'kemudian coba buat pesanan lagi.',
+        );
+      }
+      const supportedMethods = [
+        'cash',
+        'bank_transfer',
+        'qris',
+        'virtual_account',
+        'e_wallet',
+      ];
+      if (!supportedMethods.contains(paymentMethod)) {
+        return Result.fail('Metode pembayaran tidak dikenal.');
+      }
+
+      // 1. Harga + mitra dari server (bukan dari pemanggil).
+      final serviceRow = await SewaanSupabase.client
+          .from('partner_services')
+          .select('partner_id, price, is_available')
+          .eq('id', partnerServiceId)
+          .maybeSingle();
+      if (serviceRow == null) {
+        return Result.fail('Layanan mitra tidak ditemukan.');
+      }
+      if (serviceRow['is_available'] != true) {
+        return Result.fail('Layanan mitra sedang tidak tersedia.');
+      }
+      final unitPrice = (serviceRow['price'] as num).toInt();
+      final qty = quantity < 1 ? 1 : quantity;
+      final servicePrice = unitPrice * qty;
+      final partnerId = serviceRow['partner_id'] as String;
+
+      // 2. Komisi + biaya layanan dari platform_settings.
+      final settingsRows = await SewaanSupabase.client
+          .from('platform_settings')
+          .select('key, value')
+          .inFilter('key', const [
+            'commission_rate_percent',
+            'service_fee_default',
+          ]);
+      int setting(String key, int fallback) {
+        for (final row in settingsRows as List) {
+          if (row is Map && row['key'] == key) {
+            return int.tryParse('${row['value']}') ?? fallback;
+          }
+        }
+        return fallback;
+      }
+
+      final commissionRate = setting('commission_rate_percent', 0);
+      final serviceFee = setting('service_fee_default', 0);
+      final totalPrice = servicePrice + serviceFee;
+      final commissionAmount = servicePrice * commissionRate ~/ 100;
+      final partnerAmount = totalPrice - commissionAmount;
+
+      // 3. INSERT booking (status awal 'pending'; kode diisi trigger).
+      final bookingRow = await SewaanSupabase.client
+          .from('bookings')
+          .insert({
+            'customer_id': userId,
+            'partner_id': partnerId,
+            'partner_service_id': partnerServiceId,
+            'address_snapshot': address,
+            'scheduled_at': scheduledAt.toIso8601String(),
+            'status': 'pending',
+            'service_price': servicePrice,
+            'quantity': qty,
+            'service_fee': serviceFee,
+            'total_price': totalPrice,
+            'commission_amount': commissionAmount,
+            'partner_amount': partnerAmount,
+            'payment_method': paymentMethod,
+            if (notes != null && notes.isNotEmpty) 'notes': notes,
+            if (landmark != null && landmark.trim().isNotEmpty)
+              'landmark': landmark.trim(),
+          })
+          .select()
+          .single();
+      final booking = Booking.fromJson(bookingRow);
+
+      // 4. Baris pembayaran pertama (status 'unpaid'). Tunai dan
+      // transfer manual dibuat dengan insert langsung; QRIS / VA /
+      // e-wallet memakai create-payment Edge Function (lihat
+      // PaymentRepository.createSimulatedPayment).
+      if (paymentMethod == 'cash') {
+        final payment = await PaymentRepository().createCashPayment(
+          bookingId: booking.id,
+          amount: totalPrice,
+        );
+        if (payment.isFail) {
+          return Result.fail(
+            'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
+            'tunai gagal dibuat: ${payment.message}',
+          );
+        }
+      } else if (paymentMethod == 'bank_transfer') {
+        final payment = await PaymentRepository().createManualPayment(
+          bookingId: booking.id,
+          amount: totalPrice,
+        );
+        if (payment.isFail) {
+          return Result.fail(
+            'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
+            'transfer gagal dibuat: ${payment.message}',
+          );
+        }
+      }
+      return Result.ok(booking);
+    } catch (e) {
+      return Result.fail(e.toString());
+    }
+  }
 }

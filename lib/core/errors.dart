@@ -22,6 +22,22 @@ class SewaanErrorMessages {
     if (text.contains('Password should be')) {
       return 'Kata sandi minimal 8 karakter. Buat kata sandi yang lebih panjang.';
     }
+    if (text.contains('PGRST205') ||
+        text.contains('Could not find the table') ||
+        text.contains('does not exist')) {
+      return 'Database belum siap: tabel yang dibutuhkan belum ada di Supabase Cloud. Migrasi masih menunggu persetujuan pemilik.';
+    }
+    if (text.contains('23503') ||
+        text.contains('violates foreign key') ||
+        text.contains('_fkey')) {
+      return 'Profil akun Anda belum lengkap. Silakan keluar lalu masuk lagi, '
+          'kemudian coba lagi. Jika masih gagal, hubungi bantuan.';
+    }
+    if (text.contains('23505') ||
+        text.contains('duplicate key') ||
+        text.contains('reviews_booking_id_key')) {
+      return 'Penilaian untuk pesanan ini sudah terkirim. Tidak perlu mengirim ulang.';
+    }
     if (text.contains('SIMULASI')) {
       return text; // Pesan simulasi sudah jelas — teruskan apa adanya.
     }

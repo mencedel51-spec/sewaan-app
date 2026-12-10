@@ -1,0 +1,270 @@
+// SEWAAN MITRA - Partner repository.
+//
+// All partner-side reads/writes against the SAME Supabase backend as the
+// consumer app: partner_profiles, partner_services, bookings, payments,
+// commissions, partner_documents, booking_status_history.
+// Status changes NEVER update bookings directly: they go through the
+// transition_booking() RPC (migration 0003), which also writes the
+// history row. Every query degrades to an honest empty state when the
+// cloud tables are still empty / not yet pushed.
+
+import '../../core/errors.dart';
+import '../../core/result.dart';
+import '../../core/supabase_client.dart';
+
+class PartnerRepository {
+  String? get _uid => SewaanSupabase.client.auth.currentUser?.id;
+
+  Future<Result<Map<String, dynamic>?>> myProfile() async {
+    try {
+      final uid = _uid;
+      if (uid == null) return const Fail('Anda harus masuk dulu.');
+      final row = await SewaanSupabase.client
+          .from('partner_profiles')
+          .select()
+          .eq('user_id', uid)
+          .maybeSingle();
+      return Ok(row);
+    } catch (e) {
+      return Fail('Tidak bisa memuat profil mitra: $e');
+    }
+  }
+
+  Future<Result<String>> createProfile({
+    required String displayName,
+    String? bio,
+    double? baseLat,
+    double? baseLng,
+  }) async {
+    try {
+      final uid = _uid;
+      if (uid == null) return const Fail('Anda harus masuk dulu.');
+      // partner_profiles.user_id merujuk users: pastikan baris profil ada dulu.
+      if (!await SewaanSupabase.ensureUserProfile()) {
+        return const Fail(
+          'Profil akun Anda belum lengkap. Silakan keluar lalu masuk lagi, '
+          'kemudian coba daftar sebagai mitra lagi.',
+        );
+      }
+      final row = await SewaanSupabase.client
+          .from('partner_profiles')
+          .insert({
+            'user_id': uid,
+            'display_name': displayName.trim(),
+            'bio': (bio ?? '').trim().isEmpty ? null : bio!.trim(),
+            'base_lat': baseLat,
+            'base_lng': baseLng,
+            'verification_status': 'pending',
+            'is_online': false,
+          })
+          .select('id')
+          .single();
+      return Ok(row['id'] as String);
+    } catch (e) {
+      return Fail(SewaanErrorMessages.from(e));
+    }
+  }
+
+  Future<Result<void>> updateProfile(
+    String partnerId,
+    Map<String, dynamic> patch,
+  ) async {
+    try {
+      await SewaanSupabase.client
+          .from('partner_profiles')
+          .update(patch)
+          .eq('id', partnerId);
+      return const Ok(null);
+    } catch (e) {
+      return Fail('Profil gagal disimpan: $e');
+    }
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> myServices(
+    String partnerId,
+  ) async {
+    try {
+      final rows = await SewaanSupabase.client
+          .from('partner_services')
+          .select(
+            'id, service_id, price, description, is_available, '
+            'services(id, name, slug, unit)',
+          )
+          .eq('partner_id', partnerId)
+          .order('created_at', ascending: true);
+      return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat layanan: $e');
+    }
+  }
+
+  Future<Result<String>> addService({
+    required String partnerId,
+    required String serviceId,
+    required int price,
+    String? description,
+  }) async {
+    try {
+      final row = await SewaanSupabase.client
+          .from('partner_services')
+          .insert({
+            'partner_id': partnerId,
+            'service_id': serviceId,
+            'price': price,
+            'description': description,
+            'is_available': true,
+          })
+          .select('id')
+          .single();
+      return Ok(row['id'] as String);
+    } catch (e) {
+      return Fail('Layanan gagal ditambah: $e');
+    }
+  }
+
+  Future<Result<void>> updateService(
+    String id,
+    Map<String, dynamic> patch,
+  ) async {
+    try {
+      await SewaanSupabase.client
+          .from('partner_services')
+          .update(patch)
+          .eq('id', id);
+      return const Ok(null);
+    } catch (e) {
+      return Fail('Layanan gagal disimpan: $e');
+    }
+  }
+
+  Future<Result<void>> removeService(String id) async {
+    try {
+      await SewaanSupabase.client
+          .from('partner_services')
+          .delete()
+          .eq('id', id);
+      return const Ok(null);
+    } catch (e) {
+      return Fail('Layanan gagal dihapus: $e');
+    }
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> myBookings(
+    String partnerId,
+  ) async {
+    try {
+      final rows = await SewaanSupabase.client
+          .from('bookings')
+          .select(
+            'id, booking_code, customer_id, status, scheduled_at, '
+            'total_price, partner_amount, commission_amount, '
+            'payment_method, created_at, quantity',
+          )
+          .eq('partner_id', partnerId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat pesanan: $e');
+    }
+  }
+
+  /// Moves a booking through the state machine (RPC, migration 0003).
+  Future<Result<void>> transitionBooking({
+    required String bookingId,
+    required String toStatus,
+    String? note,
+  }) async {
+    try {
+      final uid = _uid;
+      if (uid == null) return const Fail('Anda harus masuk dulu.');
+      await SewaanSupabase.client.rpc(
+        'transition_booking',
+        params: {
+          'p_booking_id': bookingId,
+          'p_to_status': toStatus,
+          'p_actor_id': uid,
+          'p_note': note,
+        },
+      );
+      return const Ok(null);
+    } catch (e) {
+      return Fail('Status gagal diubah: $e');
+    }
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> statusHistory(
+    String bookingId,
+  ) async {
+    try {
+      final rows = await SewaanSupabase.client
+          .from('booking_status_history')
+          .select('id, from_status, to_status, changed_by, note, created_at')
+          .eq('booking_id', bookingId)
+          .order('created_at', ascending: true);
+      return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat riwayat status: $e');
+    }
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> myPayments(
+    String partnerId,
+  ) async {
+    try {
+      final bookings = await SewaanSupabase.client
+          .from('bookings')
+          .select('id')
+          .eq('partner_id', partnerId)
+          .limit(200);
+      final ids = (bookings as List).map((b) => b['id'] as String).toList();
+      if (ids.isEmpty) return const Ok([]);
+      final rows = await SewaanSupabase.client
+          .from('payments')
+          .select(
+            'id, booking_id, method, status, amount, paid_at, '
+            'created_at',
+          )
+          .inFilter('booking_id', ids)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat pembayaran: $e');
+    }
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> myCommissions(
+    String partnerId,
+  ) async {
+    try {
+      final rows = await SewaanSupabase.client
+          .from('commissions')
+          .select('id, booking_id, amount, rate, status, created_at')
+          .eq('partner_id', partnerId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat komisi: $e');
+    }
+  }
+
+  Future<Result<List<Map<String, dynamic>>>> myDocuments(
+    String partnerId,
+  ) async {
+    try {
+      final rows = await SewaanSupabase.client
+          .from('partner_documents')
+          .select(
+            'id, doc_type, storage_path, status, review_note, '
+            'created_at',
+          )
+          .eq('partner_id', partnerId)
+          .order('created_at', ascending: false);
+      return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat dokumen: $e');
+    }
+  }
+}

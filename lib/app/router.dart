@@ -10,13 +10,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../features/auth/auth_provider.dart';
 import '../features/auth/login_page.dart';
 import '../features/auth/register_page.dart';
 import '../features/auth/splash_page.dart';
 import '../features/customer/customer_home_page.dart';
+import '../features/customer/checkout_page.dart';
+import '../features/customer/customer_profile_page.dart';
+import '../features/customer/orders_list_page.dart';
+import '../features/customer/partner_detail_page.dart';
+import '../features/customer/service_detail_page.dart';
+import '../features/customer/service_list_page.dart';
 import '../features/partner/partner_home_page.dart';
 import '../features/admin/admin_dashboard_page.dart';
+import '../features/admin/category_order_page.dart';
+import '../features/admin/partner_approval_page.dart';
+import '../features/admin/admin_users_page.dart';
+import '../features/admin/admin_categories_page.dart';
+import '../features/admin/admin_orders_page.dart';
+import '../features/admin/admin_payments_page.dart';
+import '../features/admin/admin_complaints_page.dart';
+import '../features/admin/admin_reports_page.dart';
+import '../features/admin/admin_registration_page.dart';
+import '../features/admin/display_settings_page.dart';
+import '../features/chat/chat_list_page.dart';
+import '../features/chat/chat_thread_page.dart';
+import '../features/complaints/complaint_page.dart';
+import '../features/complaints/emergency_page.dart';
+import '../features/customer/search_page.dart';
+import '../features/partner/partner_orders_page.dart';
+import '../features/partner/partner_profile_page.dart';
+import '../features/partner/partner_register_page.dart';
+import '../features/partner/partner_services_page.dart';
+import '../features/partner/partner_verification_page.dart';
+import '../features/partner/partner_wallet_page.dart';
+import '../features/review/review_page.dart';
+import 'app_flavor.dart';
 
 final sewaanRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authStateProvider);
@@ -25,6 +55,17 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final loggedIn = auth.isLoggedIn;
       final location = state.matchedLocation;
+      // Phase 6 (flavors): each app stays in its own area.
+      if (AppFlavorConfig.isPartner) {
+        if (location == '/') {
+          return auth.isLoggedIn ? '/partner' : location;
+        }
+        if (location.startsWith('/customer') || location.startsWith('/admin')) {
+          return '/partner';
+        }
+      } else if (location == '/partner' || location.startsWith('/partner/')) {
+        return '/customer';
+      }
       final isAuthRoute = location.startsWith('/auth');
       if (!loggedIn && !isAuthRoute && location != '/') {
         return '/auth/login';
@@ -46,30 +87,160 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
         path: '/customer',
         builder: (_, _) => const CustomerHomePage(),
         routes: [
-          // TODO Phase 5: /customer/kategori/:slug, /customer/pesan,
-          //   /customer/pesanan/:id, /customer/riwayat, /customer/profil
+          // Phase 5: daftar layanan, detail layanan, detail mitra,
+          // checkout dan daftar pesanan.
+          GoRoute(
+            path: 'kategori/:slug',
+            builder: (_, state) =>
+                ServiceListPage(categorySlug: state.pathParameters['slug']!),
+          ),
+          GoRoute(
+            path: 'cari',
+            builder: (_, state) =>
+                SearchPage(initialQuery: state.uri.queryParameters['q'] ?? ''),
+          ),
+          GoRoute(
+            path: 'pengaduan',
+            builder: (_, state) => ComplaintPage(
+              initialBookingId: state.uri.queryParameters['bookingId'],
+            ),
+          ),
+          GoRoute(
+            path: 'darurat',
+            builder: (_, state) => EmergencyPage(
+              initialBookingId: state.uri.queryParameters['bookingId'],
+            ),
+          ),
+          // Chat in-app (Bantuan + mitra, 0009_chat.sql).
+          GoRoute(
+            path: 'chat/bantuan',
+            builder: (_, _) =>
+                const ChatThreadPage(openSupport: true, senderRole: 'customer'),
+          ),
+          GoRoute(
+            path: 'chat/mitra/:conversationId',
+            builder: (context, state) => ChatThreadPage(
+              conversationId: state.pathParameters['conversationId'],
+              senderRole: 'customer',
+            ),
+          ),
+          GoRoute(
+            path: 'ulasan/:bookingId',
+            builder: (_, state) =>
+                ReviewPage(bookingId: state.pathParameters['bookingId']!),
+          ),
+          GoRoute(
+            path: 'layanan/:id',
+            builder: (_, state) =>
+                ServiceDetailPage(serviceId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: 'mitra/:id',
+            builder: (_, state) => PartnerDetailPage(
+              partnerServiceId: state.pathParameters['id']!,
+            ),
+          ),
+          GoRoute(
+            path: 'checkout/:partnerServiceId',
+            builder: (_, state) => CheckoutPage(
+              partnerServiceId: state.pathParameters['partnerServiceId']!,
+            ),
+          ),
+          GoRoute(path: 'pesanan', builder: (_, __) => const OrdersListPage()),
+          GoRoute(
+            path: 'profil',
+            builder: (_, _) => const CustomerProfilePage(),
+          ),
+          GoRoute(
+            path: 'pesanan/:id',
+            builder: (_, state) =>
+                BookingDetailByIdPage(bookingId: state.pathParameters['id']!),
+          ),
         ],
       ),
       GoRoute(
         path: '/partner',
         builder: (_, _) => const PartnerHomePage(),
         routes: [
-          // TODO Phase 6: /partner/order, /partner/jasa, /partner/area,
-          //   /partner/pendapatan, /partner/profil
+          GoRoute(
+            path: 'daftar',
+            builder: (_, _) => const PartnerRegisterPage(),
+          ),
+          GoRoute(
+            path: 'pesanan',
+            builder: (_, _) => const PartnerOrdersPage(),
+          ),
+          // Chat in-app mitra (daftar percakapan + thread balasan).
+          GoRoute(
+            path: 'chat',
+            builder: (_, _) => const ChatListPage(forAdmin: false),
+            routes: [
+              GoRoute(
+                path: ':conversationId',
+                builder: (context, state) => ChatThreadPage(
+                  conversationId: state.pathParameters['conversationId'],
+                  senderRole: 'partner',
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: 'layanan',
+            builder: (_, _) => const PartnerServicesPage(),
+          ),
+          GoRoute(path: 'dompet', builder: (_, _) => const PartnerWalletPage()),
+          GoRoute(
+            path: 'verifikasi',
+            builder: (_, _) => const PartnerVerificationPage(),
+          ),
+          GoRoute(
+            path: 'profil',
+            builder: (_, _) => const PartnerProfilePage(),
+          ),
         ],
       ),
       GoRoute(
         path: '/admin',
         builder: (_, _) => const AdminDashboardPage(),
         routes: [
-          // TODO Phase 7: /admin/pengguna, /admin/mitra, /admin/kategori,
-          //   /admin/pesanan, /admin/pengaduan, /admin/laporan
+          GoRoute(
+            path: 'kategori-urutan',
+            builder: (_, _) => const CategoryOrderPage(),
+          ),
+          GoRoute(
+            path: 'verifikasi-mitra',
+            builder: (_, _) => const PartnerApprovalPage(),
+          ),
+          GoRoute(path: 'pengguna', builder: (_, _) => const AdminUsersPage()),
+          GoRoute(path: 'kategori', builder: (_, _) => const AdminCategoriesPage()),
+          GoRoute(path: 'pesanan', builder: (_, _) => const AdminOrdersPage()),
+          GoRoute(path: 'pembayaran', builder: (_, _) => const AdminPaymentsPage()),
+          GoRoute(path: 'pengaduan', builder: (_, _) => const AdminComplaintsPage()),
+          GoRoute(path: 'laporan', builder: (_, _) => const AdminReportsPage()),
+          GoRoute(path: 'pendaftaran-mitra', builder: (_, _) => const AdminRegistrationPage()),
+        GoRoute(path: 'pengaturan-tampilan', builder: (_, _) => const AdminDisplaySettingsPage()),
+          // Chat Bantuan (admin membaca/membalas percakapan support).
+          GoRoute(
+            path: 'chat-bantuan',
+            builder: (_, _) => const ChatListPage(forAdmin: true),
+            routes: [
+              GoRoute(
+                path: ':conversationId',
+                builder: (context, state) => ChatThreadPage(
+                  conversationId: state.pathParameters['conversationId'],
+                  senderRole: 'admin',
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     ],
     errorBuilder: (_, state) => Scaffold(
       appBar: AppBar(title: const Text('SEWAAN')),
-      body: Center(child: Text('Halaman tidak ditemukan: ${state.matchedLocation}')),
+      body: Center(
+        child: Text('Halaman tidak ditemukan: ${state.matchedLocation}'),
+      ),
     ),
   );
 });

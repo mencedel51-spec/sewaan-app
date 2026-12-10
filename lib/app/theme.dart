@@ -20,6 +20,14 @@ class SewaanColors {
   static const warning = Color(0xFFB7791F);
   static const success = Color(0xFF006B4F);
 
+  // Text and icons placed on a LIGHT card or banner (cream, pale green,
+  // pale pink, pale mint). The app follows ThemeMode.system, so the theme
+  // default text is white in dark mode and invisible on these light
+  // backgrounds. Always use these colours on light surfaces.
+  static const onLight = Color(0xFF172A35);
+  static const onLightSoft = Color(0xFF3D5261);
+  static const pendingOnLight = Color(0xFF7A4E0F);
+
   // Status booking -> warna (SELALU disertai teks, jangan hanya warna).
   static const statusPending = Color(0xFFB7791F);
   static const statusAccepted = Color(0xFF006B4F);
@@ -60,14 +68,35 @@ class SewaanTheme {
     const textTheme = TextTheme(
       // Judul halaman: besar, tegas, mudah dibaca.
       headlineMedium: TextStyle(
-        fontSize: 26, fontWeight: FontWeight.bold, color: SewaanColors.charcoal),
+        fontSize: 26,
+        fontWeight: FontWeight.bold,
+        color: SewaanColors.charcoal,
+      ),
       titleLarge: TextStyle(
-        fontSize: 20, fontWeight: FontWeight.bold, color: SewaanColors.charcoal),
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: SewaanColors.charcoal,
+      ),
       titleMedium: TextStyle(
-        fontSize: 17, fontWeight: FontWeight.w600, color: SewaanColors.charcoal),
-      bodyLarge: TextStyle(fontSize: 17, height: 1.5, color: SewaanColors.charcoal),
-      bodyMedium: TextStyle(fontSize: 16, height: 1.5, color: SewaanColors.charcoal),
-      labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        color: SewaanColors.charcoal,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 17,
+        height: 1.5,
+        color: SewaanColors.charcoal,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 16,
+        height: 1.5,
+        color: SewaanColors.charcoal,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
     );
     return ThemeData(
       useMaterial3: true,
@@ -93,7 +122,8 @@ class SewaanTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius)),
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          ),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
       ),
@@ -102,30 +132,38 @@ class SewaanTheme {
           minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
           side: const BorderSide(color: SewaanColors.emerald, width: 1.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius)),
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          ),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: SewaanColors.border)),
+          borderSide: const BorderSide(color: SewaanColors.border),
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: SewaanColors.border)),
+          borderSide: const BorderSide(color: SewaanColors.border),
+        ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: SewaanColors.emerald, width: 2)),
+          borderSide: const BorderSide(color: SewaanColors.emerald, width: 2),
+        ),
       ),
       cardTheme: CardThemeData(
         color: SewaanColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.cardRadius),
-          side: const BorderSide(color: SewaanColors.border)),
+          side: const BorderSide(color: SewaanColors.border),
+        ),
       ),
     );
   }
@@ -133,14 +171,31 @@ class SewaanTheme {
   static ThemeData get dark {
     const textTheme = TextTheme(
       headlineMedium: TextStyle(
-        fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white),
+        fontSize: 26,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
       titleLarge: TextStyle(
-        fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
+        fontSize: 20,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
       titleMedium: TextStyle(
-        fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white),
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+      ),
       bodyLarge: TextStyle(fontSize: 17, height: 1.5, color: Color(0xFFE8EDEA)),
-      bodyMedium: TextStyle(fontSize: 16, height: 1.5, color: Color(0xFFE8EDEA)),
-      labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.white),
+      bodyMedium: TextStyle(
+        fontSize: 16,
+        height: 1.5,
+        color: Color(0xFFE8EDEA),
+      ),
+      labelLarge: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
     );
     return ThemeData(
       useMaterial3: true,
@@ -167,7 +222,8 @@ class SewaanTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius)),
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          ),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
       ),
@@ -177,33 +233,41 @@ class SewaanTheme {
           foregroundColor: SewaanColors.mint,
           side: const BorderSide(color: SewaanColors.mint, width: 1.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius)),
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          ),
           textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: const Color(0xFF1E2E38),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         labelStyle: const TextStyle(color: Color(0xFFB9C8C0)),
-        hintStyle: const TextStyle(color: Color(0xFF7E938A)),
+        hintStyle: const TextStyle(color: Color(0xFF9DB3A8)),
         floatingLabelStyle: const TextStyle(color: SewaanColors.mint),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: Color(0xFF2E4250))),
+          borderSide: const BorderSide(color: Color(0xFF2E4250)),
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: Color(0xFF2E4250))),
+          borderSide: const BorderSide(color: Color(0xFF2E4250)),
+        ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: SewaanColors.mint, width: 2)),
+          borderSide: const BorderSide(color: SewaanColors.mint, width: 2),
+        ),
       ),
       cardTheme: CardThemeData(
         color: const Color(0xFF1E2E38),
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.cardRadius),
-          side: const BorderSide(color: Color(0xFF2E4250))),
+          side: const BorderSide(color: Color(0xFF2E4250)),
+        ),
       ),
     );
   }

@@ -47,6 +47,18 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             password: _password.text,
             phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
           );
+    // Bila konfirmasi email aktif di Supabase, sign-up berhasil tapi
+    // belum ada sesi: beri tahu pengguna untuk memeriksa emailnya.
+    // Bila tidak aktif, pengguna sudah masuk dan router mengalihkan.
+    if (mounted && !ref.read(authStateProvider).isLoggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Akun dibuat. Cek email Anda untuk mengonfirmasi, lalu masuk.',
+          ),
+        ),
+      );
+    }
     } catch (e) {
       setState(() => _error = SewaanErrorMessages.from(e));
     } finally {

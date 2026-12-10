@@ -52,3 +52,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# Java heap dumps (besar, berisi fragmen token di memori)
+*.hprof
