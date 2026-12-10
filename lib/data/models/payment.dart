@@ -1,6 +1,7 @@
 // SEWAAN — Model: Payment (tabel payments).
-// Metode nyata v1: 'cash' (tunai) dan 'bank_transfer' MANUAL.
-// Metode online (qris/virtual_account/e_wallet) = SIMULASI SANDBOX saja.
+// Metode nyata v1: 'cash' (tunai), 'qris' Shopee, dan 'bank_transfer'
+// MANUAL (hanya untuk pesanan lama — dihapus dari checkout).
+// Metode online lain (virtual_account/e_wallet) = SIMULASI SANDBOX saja.
 class Payment {
   final String id;
   final String bookingId;
@@ -13,6 +14,7 @@ class Payment {
   final String idempotencyKey;
   final String? proofStoragePath;
   final DateTime? paidAt;
+  final DateTime? transferClaimedAt;
   final DateTime? expiresAt;
 
   const Payment({
@@ -27,6 +29,7 @@ class Payment {
     required this.idempotencyKey,
     this.proofStoragePath,
     this.paidAt,
+    this.transferClaimedAt,
     this.expiresAt,
   });
 
@@ -36,7 +39,7 @@ class Payment {
   static const methodLabels = {
     'cash': 'Tunai',
     'bank_transfer': 'Transfer Bank (Manual)',
-    'qris': 'QRIS (SIMULASI)',
+    'qris': 'QRIS (Shopee)',
     'virtual_account': 'Virtual Account (SIMULASI)',
     'e_wallet': 'E-Wallet (SIMULASI)',
     'card': 'Kartu (SIMULASI)',
@@ -56,6 +59,9 @@ class Payment {
         idempotencyKey: json['idempotency_key'] as String,
         proofStoragePath: json['proof_storage_path'] as String?,
         paidAt: json['paid_at'] == null ? null : DateTime.parse(json['paid_at'] as String),
+        transferClaimedAt: json['transfer_claimed_at'] == null
+            ? null
+            : DateTime.parse(json['transfer_claimed_at'] as String),
         expiresAt: json['expires_at'] == null ? null : DateTime.parse(json['expires_at'] as String),
       );
 }

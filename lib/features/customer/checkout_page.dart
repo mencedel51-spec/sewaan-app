@@ -12,7 +12,7 @@ import '../../data/repositories/booking_repository.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
 import '../booking/booking_detail_page.dart';
-import '../payment/manual_transfer_page.dart';
+import '../payment/qris_payment_page.dart';
 
 /// Phase 5: checkout for one partner offer.
 ///
@@ -20,10 +20,10 @@ import '../payment/manual_transfer_page.dart';
 /// then this page calls [BookingRepository.createBooking], which re-reads
 /// the price and the service fee from the server — the price shown here is
 /// display only. Cash stays UNPAID (the partner confirms it in the app
-/// after the job); bank transfer continues to the manual-transfer page,
-/// whose payment row createBooking already created. QRIS / virtual
-/// account / e-wallet are shown disabled: they need the create-payment
-/// Edge Function, which is deliberately NOT deployed in this step.
+/// after the job); QRIS continues to the QRIS payment page, whose payment
+/// row createBooking already created. Transfer bank manual DIHAPUS dari
+/// checkout (DIKUNCI Riki 10 Des 2026 08:58 WIB: Tunai + QRIS Shopee).
+/// Virtual account / e-wallet belum tersedia.
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({required this.partnerServiceId, super.key});
 
@@ -182,10 +182,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
             ),
           ),
         );
-        if (_paymentMethod == 'bank_transfer') {
+        if (_paymentMethod == 'qris') {
           await Navigator.of(context).pushReplacement(
             MaterialPageRoute(
-              builder: (_) => ManualTransferPage(booking: booking),
+              builder: (_) => QrisPaymentPage(booking: booking),
             ),
           );
         } else {
@@ -432,20 +432,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   onChanged: (v) => setState(() => _paymentMethod = v!),
                 ),
                 RadioListTile<String>(
-                  title: const Text('Transfer Bank (Manual)'),
+                  title: const Text('QRIS (Shopee)'),
                   subtitle: const Text(
-                    'Transfer ke rekening SEWAAN, lalu tandai sudah transfer di halaman berikutnya.',
+                    'Scan kode QR SEWAAN - HOME SERVICE, lalu tandai sudah bayar di halaman berikutnya.',
                   ),
-                  value: 'bank_transfer',
+                  value: 'qris',
                   groupValue: _paymentMethod,
                   onChanged: (v) => setState(() => _paymentMethod = v!),
-                ),
-                const ListTile(
-                  title: Text('QRIS / Virtual Account / E-Wallet'),
-                  subtitle: Text(
-                    'Segera hadir \u2014 Edge Function create-payment belum di-deploy.',
-                  ),
-                  enabled: false,
                 ),
                 const SizedBox(height: 16),
                 Card(
