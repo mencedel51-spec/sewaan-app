@@ -72,6 +72,49 @@ void main() {
     });
   });
 
+  group('stillPendingAlertedIds + staleAlertedIds (Phase 29)', () {
+    test('masih pending + sudah dinotifikasi -> diingatkan ulang', () {
+      expect(
+        stillPendingAlertedIds(
+          pendingIds: {'a', 'b', 'c'},
+          notifiedIds: {'a', 'd'},
+        ),
+        {'a'},
+      );
+    });
+
+    test('sudah tidak pending + sudah dinotifikasi -> batalkan', () {
+      expect(
+        staleAlertedIds(
+          pendingIds: {'b'},
+          notifiedIds: {'a', 'b'},
+        ),
+        {'a'},
+      );
+    });
+
+    test('tidak ada yang basi bila semua masih pending', () {
+      expect(
+        staleAlertedIds(
+          pendingIds: {'a', 'b'},
+          notifiedIds: {'a', 'b'},
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  group('shouldRepeatAlert (Phase 29)', () {
+    test('boleh ulang sampai 10x total (termasuk peringatan pertama)', () {
+      expect(shouldRepeatAlert(alertCount: 0), isTrue);
+      expect(shouldRepeatAlert(alertCount: 1), isTrue);
+      expect(shouldRepeatAlert(alertCount: 9), isTrue);
+      expect(shouldRepeatAlert(alertCount: 10), isFalse);
+      expect(shouldRepeatAlert(alertCount: 11), isFalse);
+      expect(maxNewOrderAlerts, 10);
+    });
+  });
+
   group('PartnerNotifiedOrderStore (Phase 18)', () {
     test('load kosong bila belum pernah disimpan', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});

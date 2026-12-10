@@ -40,6 +40,33 @@ Set<String> freshPendingIds({
   required Set<String> notifiedIds,
 }) => pendingIds.difference(notifiedIds);
 
+/// Pesanan yang SUDAH dinotifikasi tapi MASIH pending = yang harus
+/// diingatkan ULANG (Phase 29, gaya ojol) selama belum direspons.
+Set<String> stillPendingAlertedIds({
+  required Set<String> pendingIds,
+  required Set<String> notifiedIds,
+}) => pendingIds.intersection(notifiedIds);
+
+/// Pesanan yang SUDAH dinotifikasi tapi SUDAH TIDAK pending
+/// (diterima / ditolak / dibatalkan) = notifikasinya harus dibatalkan
+/// supaya tidak tertinggal sebagai pengingat ongoing.
+Set<String> staleAlertedIds({
+  required Set<String> pendingIds,
+  required Set<String> notifiedIds,
+}) => notifiedIds.difference(pendingIds);
+
+/// Jumlah MAKSIMAL peringatan per pesanan (termasuk peringatan
+/// pertama). Polling 30 detik x 10 = ~5 menit pengingat berkala,
+/// lalu berhenti — cukup lama untuk mitra yang sedang sibuk, tidak
+/// selamanya (pesanan yang tidak direspons berjam-jam kemungkinan
+/// sudah basi; stale-pending server juga membatalkannya).
+const int maxNewOrderAlerts = 10;
+
+/// Masih boleh diingatkan ulang? [alertCount] = jumlah peringatan
+/// yang sudah dikirim untuk pesanan ini (peringatan pertama = 1).
+bool shouldRepeatAlert({required int alertCount}) =>
+    alertCount < maxNewOrderAlerts;
+
 /// Gabung ID lama + ID baru (tanpa duplikat), pangkas ke [maxKeep]
 /// TERAKHIR supaya daftar tidak tumbuh tanpa batas.
 List<String> mergeNotifiedIds({
