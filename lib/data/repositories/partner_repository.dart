@@ -11,6 +11,7 @@
 import '../../core/errors.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
+import '../models/booking.dart';
 
 class PartnerRepository {
   String? get _uid => SewaanSupabase.client.auth.currentUser?.id;
@@ -194,6 +195,30 @@ class PartnerRepository {
           .order('created_at', ascending: false)
           .limit(100);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
+    } catch (e) {
+      return Fail('Tidak bisa memuat pesanan: $e');
+    }
+  }
+
+  /// Satu pesanan milik mitra ini, untuk halaman detail mitra.
+  ///
+  /// Filter ganda id + partner_id: RLS SELECT yang sama dengan
+  /// [myBookings] mengizinkannya, dan pesanan mitra lain tidak bisa
+  /// bocor lewat rute ini. Memakai `.select()` penuh supaya
+  /// [Booking.fromJson] mendapat semua kolom non-null.
+  Future<Result<Booking>> getBookingById(
+    String bookingId,
+    String partnerId,
+  ) async {
+    try {
+      final row = await SewaanSupabase.client
+          .from('bookings')
+          .select()
+          .eq('id', bookingId)
+          .eq('partner_id', partnerId)
+          .maybeSingle();
+      if (row == null) return const Fail('Pesanan tidak ditemukan.');
+      return Ok(Booking.fromJson(row));
     } catch (e) {
       return Fail('Tidak bisa memuat pesanan: $e');
     }

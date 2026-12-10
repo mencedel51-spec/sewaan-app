@@ -40,6 +40,7 @@ import '../features/chat/chat_thread_page.dart';
 import '../features/complaints/complaint_page.dart';
 import '../features/complaints/emergency_page.dart';
 import '../features/customer/search_page.dart';
+import '../features/partner/partner_booking_detail_page.dart';
 import '../features/partner/partner_orders_page.dart';
 import '../features/partner/partner_profile_page.dart';
 import '../features/partner/partner_register_page.dart';
@@ -175,6 +176,14 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pesanan',
             builder: (_, _) => const PartnerOrdersPage(),
+          ),
+          // Detail pesanan mitra (Phase 12): ketuk "Detail" di kartu
+          // pesanan dan baris Jadwal Hari Ini membuka rute ini.
+          GoRoute(
+            path: 'pesanan/:id',
+            builder: (_, state) => PartnerBookingDetailPage(
+              bookingId: state.pathParameters['id']!,
+            ),
           ),
           // Chat Bantuan mitra (Phase 11, kind 'support_partner',
           // migrasi 0019). Rute ini HARUS di atas '/partner/chat':

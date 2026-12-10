@@ -242,7 +242,9 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                   spacing: 8,
                   children: [
                     OutlinedButton(
-                      onPressed: () => context.push('/booking/${b['id']}'),
+                      onPressed: () => context.push(
+                        '/partner/pesanan/${b['id']}',
+                      ),
                       child: const Text('Detail'),
                     ),
                     // Tombol Butuh Bantuan (Phase 11): satu ketukan

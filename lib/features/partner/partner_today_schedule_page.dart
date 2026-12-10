@@ -12,7 +12,7 @@ import 'partner_today_schedule.dart';
 /// Pesanan yang sudah selesai/batal tetap tampil hari itu, tetapi
 /// dicoret dan berikon centang/batal supaya mitra tahu mana yang masih
 /// harus dikerjakan. Ketuk satu pesanan membuka halaman detail pesanan
-/// yang sudah ada (`/pesanan/:id`).
+/// mitra (`/partner/pesanan/:id`).
 ///
 /// Warna memakai `Theme` (onSurface / onSurfaceVariant dan Chip bawaan,
 /// seperti di Pesanan Mitra) supaya kontras tetap lolos di mode terang dan
@@ -247,7 +247,7 @@ class _PartnerTodaySchedulePageState extends State<PartnerTodaySchedulePage> {
           ),
         ),
         trailing: Chip(label: Text(bookingStatusLabels[status] ?? status)),
-        onTap: () => context.push('/pesanan/${booking['id']}'),
+        onTap: () => context.push('/partner/pesanan/${booking['id']}'),
       ),
     );
   }
