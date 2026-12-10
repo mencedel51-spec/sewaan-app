@@ -7,9 +7,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'app/router.dart';
 import 'app/app_flavor.dart';
 import 'app/theme.dart';
+import 'core/customer_order_notifier.dart';
 import 'features/notification/local_notifications.dart';
 
 Future<void> main() async {
@@ -26,6 +28,7 @@ Future<void> main() async {
 
   await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
   await LocalNotifications.init();
+  await CustomerOrderNotifier.instance.init();
 
   runApp(const ProviderScope(child: SewaanApp()));
 }
@@ -68,7 +71,8 @@ class SewaanConfigErrorApp extends StatelessWidget {
                 Image.asset(
                   'assets/logo/logo-sewaan-final.jpg',
                   height: 120,
-                  errorBuilder: (_, _, _) => const Icon(Icons.handyman, size: 64),
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.handyman, size: 64),
                 ),
                 const SizedBox(height: 24),
                 const Text(

@@ -1,6 +1,8 @@
 // SEWAAN — Beranda pelanggan (scaffold Phase 3; isi penuh Phase 5).
 // Alur pesan standar (Phase 1 §9.1): kategori -> layanan -> mitra ->
 // alamat + jadwal -> rincian biaya -> bayar -> lacak status.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +19,9 @@ import '../../widgets/sewaan_logo.dart';
 import '../../data/models/display_settings.dart';
 import '../../data/repositories/display_settings_repository.dart';
 import '../../widgets/home_display_banner.dart';
+import '../../core/customer_order_notifier.dart';
+import '../../core/result.dart';
+import '../../data/repositories/booking_repository.dart';
 
 class CustomerHomePage extends ConsumerStatefulWidget {
   const CustomerHomePage({super.key});
@@ -28,15 +33,75 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   late Future<List<Category>> _categories;
   final _displayRepo = DisplaySettingsRepository();
   DisplaySettings _display = DisplaySettings.defaults;
+  final _bookingsRepo = BookingRepository();
+  Timer? _orderPollTimer;
+  final _knownOrderStatuses = <String, String>{};
+  bool _orderPollSeeded = false;
 
   @override
   void initState() {
     super.initState();
     _loadDisplay();
+    _startOrderUpdatePolling();
     _categories = CategoryRepository().mainCategories().then((r) {
       if (r.isFail) throw Exception(r.message);
       return r.value!;
     });
+  }
+
+  @override
+  void dispose() {
+    _orderPollTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startOrderUpdatePolling() {
+    _orderPollTimer?.cancel();
+    _orderPollTimer = Timer.periodic(
+      CustomerOrderNotifier.pollInterval,
+      (_) => _pollCustomerOrders(),
+    );
+    unawaited(_pollCustomerOrders());
+  }
+
+  Future<void> _pollCustomerOrders() async {
+    final result = await _bookingsRepo.myBookingsAsCustomer();
+    if (!mounted) return;
+    final bookings = switch (result) {
+      Ok(:final value) => value,
+      Fail() => null,
+    };
+    if (bookings == null) return;
+    final currentStatuses = <String, String>{
+      for (final booking in bookings) booking.id: booking.status,
+    };
+    if (!_orderPollSeeded) {
+      _knownOrderStatuses
+        ..clear()
+        ..addAll(currentStatuses);
+      _orderPollSeeded = true;
+      return;
+    }
+    final updates = CustomerOrderNotifier.detectUpdates(
+      previousStatuses: _knownOrderStatuses,
+      current: bookings.map(
+        (booking) =>
+            (id: booking.id, status: booking.status, code: booking.bookingCode),
+      ),
+    );
+    _knownOrderStatuses
+      ..clear()
+      ..addAll(currentStatuses);
+    for (final update in updates) {
+      await CustomerOrderNotifier.instance.showOrderUpdate(
+        status: update.status,
+        code: update.code,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${update.title}: ${update.body}')),
+      );
+    }
   }
 
   Future<void> _loadDisplay() async {
