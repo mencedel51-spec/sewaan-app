@@ -184,9 +184,9 @@ class BookingRepository {
           .single();
       final booking = Booking.fromJson(bookingRow);
 
-      // 4. Baris pembayaran pertama (status 'unpaid'). Tunai dan
-      // transfer manual dibuat dengan insert langsung; QRIS / VA /
-      // e-wallet memakai create-payment Edge Function (lihat
+      // 4. Baris pembayaran pertama (status 'unpaid'). Tunai, transfer
+      // manual, dan QRIS dibuat dengan insert langsung; VA / e-wallet
+      // memakai create-payment Edge Function (lihat
       // PaymentRepository.createSimulatedPayment).
       if (paymentMethod == 'cash') {
         final payment = await PaymentRepository().createCashPayment(
@@ -208,6 +208,17 @@ class BookingRepository {
           return Result.fail(
             'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
             'transfer gagal dibuat: ${payment.message}',
+          );
+        }
+      } else if (paymentMethod == 'qris') {
+        final payment = await PaymentRepository().createQrisPayment(
+          bookingId: booking.id,
+          amount: totalPrice,
+        );
+        if (payment.isFail) {
+          return Result.fail(
+            'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
+            'QRIS gagal dibuat: ${payment.message}',
           );
         }
       }

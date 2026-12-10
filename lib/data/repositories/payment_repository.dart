@@ -1,6 +1,7 @@
 // SEWAAN — Repository: pembayaran.
-// Metode nyata v1: TUNAI + TRANSFER BANK MANUAL.
-// Online (Xendit) = SIMULASI SANDBOX saja — label wajib di UI.
+// Metode nyata v1: TUNAI + QRIS SHOPEE (merchant "SEWAAN - HOME SERVICE").
+// Transfer bank manual dihapus dari checkout (alur klaim/konfirmasi admin
+// untuk pesanan lama tetap dipertahankan). VA / e-wallet masih simulasi.
 import 'dart:convert';
 
 import '../../core/result.dart';
@@ -92,6 +93,100 @@ class PaymentRepository {
       }
     } catch (e) {
       return Result.fail(e.toString());
+    }
+  }
+
+  /// Buat payment QRIS Shopee (status unpaid, gateway shopee).
+  /// Idempotent: bila baris QRIS untuk pesanan ini sudah ada, kembalikan
+  /// baris itu (mirip createManualPayment). Memerlukan migrasi 0020
+  /// (kebijakan payments_insert_qris) — tanpa itu insert ditolak RLS.
+  Future<Result<Payment>> createQrisPayment({
+    required String bookingId,
+    required int amount,
+  }) async {
+    try {
+      final userId = SewaanSupabase.userId;
+      if (userId == null) return Result.fail('Anda belum masuk.');
+      final existing = await qrisPaymentForBooking(bookingId);
+      if (existing.isOk && existing.value != null) {
+        return Result.ok(existing.value!);
+      }
+      try {
+        final row = await SewaanSupabase.client
+            .from('payments')
+            .insert({
+              'booking_id': bookingId,
+              'method': 'qris',
+              'gateway': 'shopee',
+              'status': 'unpaid',
+              'amount': amount,
+              'currency': 'IDR',
+              'idempotency_key': '$bookingId:qris:1',
+            })
+            .select()
+            .single();
+        return Result.ok(Payment.fromJson(row));
+      } catch (_) {
+        final retry = await qrisPaymentForBooking(bookingId);
+        if (retry.isOk && retry.value != null) {
+          return Result.ok(retry.value!);
+        }
+        rethrow;
+      }
+    } catch (e) {
+      return Result.fail(e.toString());
+    }
+  }
+
+  /// Baris pembayaran QRIS untuk satu pesanan, bila ada.
+  Future<Result<Payment?>> qrisPaymentForBooking(String bookingId) async {
+    try {
+      final row = await SewaanSupabase.client
+          .from('payments')
+          .select()
+          .eq('booking_id', bookingId)
+          .eq('method', 'qris')
+          .maybeSingle();
+      if (row == null) return Result.ok(null);
+      return Result.ok(Payment.fromJson(row));
+    } catch (e) {
+      return Result.fail(e.toString());
+    }
+  }
+
+  /// Baris pembayaran apa pun untuk satu pesanan, bila ada
+  /// (dipakai halaman QRIS untuk mendeteksi metode lain sudah dipilih).
+  Future<Result<Payment?>> anyPaymentForBooking(String bookingId) async {
+    try {
+      final row = await SewaanSupabase.client
+          .from('payments')
+          .select()
+          .eq('booking_id', bookingId)
+          .order('created_at', ascending: true)
+          .limit(1)
+          .maybeSingle();
+      if (row == null) return Result.ok(null);
+      return Result.ok(Payment.fromJson(row));
+    } catch (e) {
+      return Result.fail(e.toString());
+    }
+  }
+
+  /// URL gambar kode QR merchant dari platform_settings
+  /// (kunci qris_shopee_qr_url). Null bila belum dipasang.
+  Future<String?> qrisQrUrl() async {
+    try {
+      final row = await SewaanSupabase.client
+          .from('platform_settings')
+          .select('value')
+          .eq('key', 'qris_shopee_qr_url')
+          .maybeSingle();
+      if (row == null) return null;
+      final raw = (row['value'] as String?) ?? '';
+      final trimmed = raw.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    } catch (_) {
+      return null;
     }
   }
 
