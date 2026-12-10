@@ -1,5 +1,5 @@
 // Gate Terima (Phase 17) — logika murni, sama dengan gate di
-// transition_booking() migrasi 0023.
+// transition_booking() migrasi 0023 (dipulihkan di 0026).
 //
 // Mitra TIDAK boleh menerima pesanan non-tunai (QRIS/transfer) sebelum
 // pelanggan mengklaim sudah bayar (payments.transfer_claimed_at terisi,

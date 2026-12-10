@@ -134,12 +134,12 @@ class _PartnerBookingDetailPageState
     });
   }
 
-  Future<void> _transition(String toStatus) async {
+  Future<void> _transition(String toStatus, {String? note}) async {
     setState(() => _busyAction = toStatus);
     final r = await _repo.transitionBooking(
       bookingId: widget.bookingId,
       toStatus: toStatus,
-      note: 'Mitra: $toStatus',
+      note: note ?? 'Mitra: $toStatus',
     );
     if (!mounted) return;
     setState(() => _busyAction = null);
@@ -186,6 +186,50 @@ class _PartnerBookingDetailPageState
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Tidak dapat membuka Google Maps.')),
     );
+  }
+
+  /// Tolak wajib alasan (transition_booking menolak p_note kosong).
+  /// Tanyakan alasannya dulu lewat dialog; alasan ini yang diterima
+  /// pelanggan di notifikasi penolakan.
+  Future<void> _reject() async {
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Tolak pesanan'),
+            content: TextField(
+              controller: reasonController,
+              autofocus: true,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Alasan penolakan (wajib)',
+                hintText: 'cth: jadwal bentrok',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => setDialogState(() {}),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: reasonController.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.of(context)
+                        .pop(reasonController.text.trim()),
+                child: const Text('Tolak Pesanan'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.isEmpty) return;
+    await _transition('rejected', note: reason);
   }
 
   @override
@@ -489,7 +533,7 @@ class _PartnerBookingDetailPageState
                       child: const Text('Terima'),
                     ),
                     OutlinedButton(
-                      onPressed: () => _transition('rejected'),
+                      onPressed: () => _reject(),
                       child: const Text('Tolak'),
                     ),
                   ],
