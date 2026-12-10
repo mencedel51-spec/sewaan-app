@@ -28,8 +28,8 @@
     category column); a booking's service name via
     `partner_services -> services.name`.
 - There is no migration 0019 and no `run-push-0019-*.sh` script.
-- **Nothing for Riki to push.** There is no one-step migration command
-  for this round.
+- **Nothing new for Riki to push in this round** — this round adds no migration.
+  Two migrations from earlier rounds are still pending, though — see §9.
 
 ## Files changed
 
@@ -79,24 +79,46 @@
 - Billing/limits were not touched. The Codespace was not stopped.
 - `dart format` also expanded two pre-existing single-line dashboard
   menu tuples that exceeded 80 columns; no behavior changed there.
+- While reviewing the `git diff`, terminal text went into the `less` pager and
+  created a stray empty `is_options.yaml` file; it was deleted before the
+  commit and is not in the commit (exactly 6 files).
+- Flutter and Dart in this Codespace are at `~/flutter/bin`, not on `PATH`.
 
 ## Build + APK verification
 
-- Not built in the Codespace (per the round instructions). The CI
-  workflow runs `flutter pub get`, `flutter analyze --no-fatal-infos`,
-  `flutter test`, then builds the consumer and partner APKs.
+- GitHub Actions run #48500428276 SUCCEEDED in full in 8m26s: Analyze passed, Tests passed, and both APKs were built and uploaded as artifacts.
+- Verification was done independently from the Actions artifacts, before replacing the Release.
+
+| APK | Size | SHA-256 | Package | Label |
+| --- | ---: | --- | --- | --- |
+| SEWAAN (consumer) | 61,953,854 | 19e7022ea38c71d2dfc6a217c26ef94d017330cb39647a5a2b82af5c95376ca2 | com.example.sewaan | SEWAAN |
+| SEWAAN MITRA (partner) | 61,929,366 | 675e121f20f837206cc7b92cd98332e6686ad1b396b0bdabbe28886f15db187a | com.example.sewaan.mitra | SEWAAN MITRA |
+
+- `libapp.so` differs from Phase 09 in both APKs, and differs between the two flavors — the new code is proven to be included, and the entry points are not swapped.
+- Both APKs have the INTERNET permission.
+- The consumer icon is the new gradient S; the partner icon remains blue (5 different mipmap densities).
 
 ## Release
 
-- Commit: "SEWAAN: Laporan Mingguan Admin" on branch main (hash: see the round report).
-- Branch: `main`, pushed to `origin`.
+- The assets of Release `v0.1-sewaan` were replaced with these two verified APKs (file names unchanged: `sewaan-konsumen.apk` and `sewaan-mitra.apk`).
+- The stable links were verified WITHOUT login: both return HTTP 200, and their size and SHA-256 are exactly the same as the verified APKs.
+  - https://github.com/mencedel51-spec/sewaan-app/releases/download/v0.1-sewaan/sewaan-konsumen.apk
+  - https://github.com/mencedel51-spec/sewaan-app/releases/download/v0.1-sewaan/sewaan-mitra.apk
+
+## ATTENTION — TWO migrations from earlier rounds have STILL NOT entered the cloud
+
+- Migrations 0017 (landmark column on saved addresses) and 0018 (customer names for partners) have not yet been pushed to the cloud. This round itself adds no migration.
+- Until 0018 is run, the Jadwal Hari Ini screen still works, but customer names show as "Pelanggan".
+- One push applies all pending migrations at once, so Riki runs a single command with the DB password:
+
+```sh
+./supabase/run-push-0017-saved-address-landmark.sh
+```
 
 ## Not yet tested on a device
 
-- The page was verified by unit tests and `flutter analyze` only;
-  no on-device run was done in this round.
+- Laporan Mingguan (Weekly Report) on a phone — per Riki's rule, testing on a phone is held until the whole queue is finished; Riki, do NOT download/test it yet.
 
 ## Next
 
-- Riki: no action needed — there is no migration to push for this
-  round. Optional: verify the page on a device after the CI APK.
+- Tombol Butuh Bantuan (Help Button).
