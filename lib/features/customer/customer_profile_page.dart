@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import 'saved_addresses_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -357,6 +359,24 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
                           icon: const Icon(Icons.account_balance_wallet),
                           label: const Text('Isi Saldo (Simulasi)'),
                         ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.location_on),
+                title: const Text('Alamat Tersimpan'),
+                subtitle: const Text(
+                  'Simpan alamat rumah dan pin sekali',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const SavedAddressesPage(),
+                    ),
+                  );
+                },
+              ),
+            ),
                       ],
                     ),
                   ),

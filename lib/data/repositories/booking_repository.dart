@@ -90,6 +90,7 @@ class BookingRepository {
     required DateTime scheduledAt,
     String? notes,
     String? landmark,
+    String? addressId,
     String paymentMethod = 'cash',
     int quantity = 1,
   }) async {
@@ -176,6 +177,8 @@ class BookingRepository {
             if (notes != null && notes.isNotEmpty) 'notes': notes,
             if (landmark != null && landmark.trim().isNotEmpty)
               'landmark': landmark.trim(),
+            if (addressId != null && addressId.isNotEmpty)
+              'address_id': addressId,
           })
           .select()
           .single();

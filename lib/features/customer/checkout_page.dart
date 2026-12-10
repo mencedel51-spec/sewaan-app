@@ -3,6 +3,9 @@ import 'package:sewaan/widgets/guarantee_banner.dart';
 
 import '../../core/money.dart';
 import '../../core/result.dart';
+import '../../core/supabase_client.dart';
+import '../../data/models/saved_address.dart';
+import '../../data/repositories/address_repository.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/service.dart';
 import '../../data/repositories/booking_repository.dart';
@@ -43,11 +46,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String _paymentMethod = 'cash';
   int _quantity = 1;
   bool _submitting = false;
+  final AddressRepository _addresses = AddressRepository();
+  List<SavedAddress> _savedAddresses = <SavedAddress>[];
+  SavedAddress? _selectedSavedAddress;
+  bool _loadingAddresses = false;
 
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _loadSavedAddresses();
   }
 
   Future<PartnerService> _load() async {
@@ -74,6 +82,51 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String get _dateLabel => '${_date.day}/${_date.month}/${_date.year}';
   String get _timeLabel =>
       '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _loadSavedAddresses() async {
+    final userId = SewaanSupabase.userId;
+    if (userId == null) {
+      return;
+    }
+    setState(() => _loadingAddresses = true);
+    final result = await _addresses.listForUser(userId);
+    if (!mounted) {
+      return;
+    }
+    switch (result) {
+      case Ok(:final value):
+        setState(() {
+          _savedAddresses = value;
+          _loadingAddresses = false;
+        });
+        final primary = defaultSavedAddress(value);
+        if (primary != null) {
+          _applySavedAddress(primary);
+        }
+      case Fail(:final message):
+        setState(() => _loadingAddresses = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+    }
+  }
+
+  void _applySavedAddress(SavedAddress address) {
+    final fill = address.toCheckoutFill();
+    setState(() {
+      _selectedSavedAddress = address;
+      _addressController.text = fill.address;
+      _landmarkController.text = fill.landmark ?? '';
+    });
+  }
+
+  void _clearSavedAddress() {
+    setState(() {
+      _selectedSavedAddress = null;
+      _addressController.clear();
+      _landmarkController.clear();
+    });
+  }
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
@@ -106,6 +159,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final result = await _bookings.createBooking(
       partnerServiceId: widget.partnerServiceId,
       address: _addressController.text.trim(),
+        addressId: _selectedSavedAddress?.id,
       scheduledAt: _scheduledAt,
       notes: _notesController.text.trim().isEmpty
           ? null
@@ -159,6 +213,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         : 'Jumlah (' + unit + ')';
   }
 
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
@@ -230,8 +285,63 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   ],
                 ),
                 const SizedBox(height: 16),
+              if (_loadingAddresses)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_savedAddresses.isNotEmpty) ...<Widget>[
+                Text(
+                  'Alamat Tersimpan',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                ..._savedAddresses.map(
+                  (saved) => RadioListTile<SavedAddress?>(
+                    value: saved,
+                    groupValue: _selectedSavedAddress,
+                    onChanged: (value) {
+                      if (value != null) {
+                        _applySavedAddress(value);
+                      }
+                    },
+                    title: Text(
+                      saved.isDefault
+                          ? '${saved.label} (Utama)'
+                          : saved.label,
+                    ),
+                    subtitle: Text(
+                      <String>[
+                        saved.address,
+                        if (saved.landmark != null &&
+                            saved.landmark!.trim().isNotEmpty)
+                          'Patokan: ${saved.landmark!.trim()}',
+                        if (saved.hasPin)
+                          'Pin: ${saved.lat}, ${saved.lng}',
+                      ].join('\n'),
+                    ),
+                    isThreeLine: true,
+                  ),
+                ),
+                RadioListTile<SavedAddress?>(
+                  value: null,
+                  groupValue: _selectedSavedAddress,
+                  onChanged: (value) {
+                    if (value == null) {
+                      _clearSavedAddress();
+                    }
+                  },
+                  title: const Text('Alamat baru'),
+                  subtitle: const Text('Tulis alamat baru di bawah.'),
+                ),
+              ],
                 TextFormField(
                   controller: _addressController,
+                onChanged: (value) {
+                  if (_selectedSavedAddress != null &&
+                      value.trim() != _selectedSavedAddress!.address) {
+                    setState(() => _selectedSavedAddress = null);
+                  }
+                },
                   decoration: const InputDecoration(
                     labelText: 'Alamat pengerjaan',
                     hintText: 'Jalan, nomor rumah, patokan',
