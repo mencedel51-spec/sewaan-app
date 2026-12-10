@@ -32,6 +32,7 @@ import '../features/admin/admin_orders_page.dart';
 import '../features/admin/admin_payments_page.dart';
 import '../features/admin/admin_complaints_page.dart';
 import '../features/admin/admin_reports_page.dart';
+import '../features/admin/admin_weekly_report_page.dart';
 import '../features/admin/admin_registration_page.dart';
 import '../features/admin/display_settings_page.dart';
 import '../features/chat/chat_list_page.dart';
@@ -231,6 +232,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const AdminComplaintsPage(),
           ),
           GoRoute(path: 'laporan', builder: (_, _) => const AdminReportsPage()),
+          GoRoute(
+            path: 'laporan-mingguan',
+            builder: (_, _) => const AdminWeeklyReportPage(),
+          ),
           GoRoute(
             path: 'pendaftaran-mitra',
             builder: (_, _) => const AdminRegistrationPage(),

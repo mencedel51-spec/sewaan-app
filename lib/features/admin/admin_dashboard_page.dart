@@ -45,14 +45,46 @@ class AdminDashboardPage extends ConsumerWidget {
       ),
       ('Pengaduan', Icons.report_problem, 'Tangani pengaduan dan sengketa.'),
       ('Laporan', Icons.bar_chart, 'Statistik dan laporan pendapatan.'),
-      ('Pendaftaran Mitra', Icons.app_registration, 'Buka/tutup pendaftaran mitra per kategori per wilayah.'),
-    ('Pengaturan Tampilan', Icons.display_settings, 'Ubah teks banner, pengumuman, dan gambar banner Beranda.'),
+      (
+        'Laporan Mingguan',
+        Icons.calendar_view_week,
+        'Pesanan selesai, mitra baru, dan pengaduan minggu ini.',
+      ),
+      (
+        'Pendaftaran Mitra',
+        Icons.app_registration,
+        'Buka/tutup pendaftaran mitra per kategori per wilayah.',
+      ),
+      (
+        'Pengaturan Tampilan',
+        Icons.display_settings,
+        'Ubah teks banner, pengumuman, dan gambar banner Beranda.',
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Dashboard Admin SEWAAN'),
-        leading: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Kembali', onPressed: () { if (context.canPop()) { context.pop(); } else { context.go('/'); } }),
-        actions: [TextButton.icon(onPressed: () async { await ref.read(authServiceProvider).signOut(); if (context.mounted) context.go('/auth/login'); }, icon: const Icon(Icons.logout, color: Colors.white), label: const Text('Keluar', style: TextStyle(color: Colors.white)))],
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          tooltip: 'Kembali',
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/');
+            }
+          },
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await ref.read(authServiceProvider).signOut();
+              if (context.mounted) context.go('/auth/login');
+            },
+            icon: const Icon(Icons.logout, color: Colors.white),
+            label: const Text('Keluar', style: TextStyle(color: Colors.white)),
+          ),
+        ],
       ),
       body: ListView.builder(
         padding: const EdgeInsets.all(20),
@@ -108,23 +140,25 @@ class AdminDashboardPage extends ConsumerWidget {
                   context.push('/admin/verifikasi-mitra');
                 } else if (item.$1 == 'Chat Bantuan') {
                   context.push('/admin/chat-bantuan');
-  } else if (item.$1 == 'Pengguna') {
-    context.push('/admin/pengguna');
-  } else if (item.$1 == 'Kategori') {
-    context.push('/admin/kategori');
-  } else if (item.$1 == 'Pesanan') {
-    context.push('/admin/pesanan');
-  } else if (item.$1 == 'Pembayaran') {
-    context.push('/admin/pembayaran');
-  } else if (item.$1 == 'Pengaduan') {
-    context.push('/admin/pengaduan');
-  } else if (item.$1 == 'Laporan') {
-    context.push('/admin/laporan');
-  } else if (item.$1 == 'Pendaftaran Mitra') {
-    context.push('/admin/pendaftaran-mitra');
-    } else if (item.$1 == 'Pengaturan Tampilan') {
-      context.push('/admin/pengaturan-tampilan');
-  }
+                } else if (item.$1 == 'Pengguna') {
+                  context.push('/admin/pengguna');
+                } else if (item.$1 == 'Kategori') {
+                  context.push('/admin/kategori');
+                } else if (item.$1 == 'Pesanan') {
+                  context.push('/admin/pesanan');
+                } else if (item.$1 == 'Pembayaran') {
+                  context.push('/admin/pembayaran');
+                } else if (item.$1 == 'Pengaduan') {
+                  context.push('/admin/pengaduan');
+                } else if (item.$1 == 'Laporan') {
+                  context.push('/admin/laporan');
+                } else if (item.$1 == 'Laporan Mingguan') {
+                  context.push('/admin/laporan-mingguan');
+                } else if (item.$1 == 'Pendaftaran Mitra') {
+                  context.push('/admin/pendaftaran-mitra');
+                } else if (item.$1 == 'Pengaturan Tampilan') {
+                  context.push('/admin/pengaturan-tampilan');
+                }
               },
             ),
           );
