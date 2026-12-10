@@ -59,26 +59,10 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   bool? _dndGranted;
   bool _dndGuideShown = false;
 
-  /// Phase 29: jumlah peringatan (bunyi + getar) yang sudah dikirim
-  /// per pesanan, HANYA di memori. Dipakai untuk pengingat berkala
-  /// gaya ojol: pesanan yang masih pending dan belum direspons
-  /// diingatkan ulang tiap polling (30 detik) sampai
-  /// [maxNewOrderAlerts] kali, lalu berhenti. Restart aplikasi
-  /// mengulang hitungan dari 0 — dapat diterima (pesanan yang masih
-  /// pending memang pantas diingatkan lagi saat aplikasi dibuka).
-  final Map<String, int> _alertCounts = {};
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Phase 29: aksi dari notifikasi orderan baru (TERIMA / TOLAK /
-    // ketuk badan). Callback plugin hanya menyimpan; halaman ini yang
-    // mengeksekusi setelah aplikasi siap (lihat
-    // PartnerOrderNotifier.pendingAction).
-    PartnerOrderNotifier.instance.pendingAction.addListener(
-      _onPendingOrderAction,
-    );
     _loadDisplay();
     _loadDndStatus();
     _profile = _repo.myProfile();
@@ -89,47 +73,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         _startPolling(result.value!['id'] as String);
       }
     });
-  }
-
-  /// Aksi notifikasi masuk -> konsumsi sekali pakai lalu tangani.
-  void _onPendingOrderAction() {
-    final action = PartnerOrderNotifier.instance.consumePendingAction();
-    if (action == null || !mounted) return;
-    unawaited(_handleNotificationAction(action));
-  }
-
-  /// Tangani aksi dari notifikasi orderan baru.
-  /// - TERIMA: coba transisi langsung dari notifikasi. Berhasil ->
-  ///   batalkan notifikasi + beri tahu + buka detail. Gagal (mis.
-  ///   gate QRIS: pelanggan belum klaim bayar / offline) -> buka
-  ///   detail, mitra mengetuk Terima manual di sana (pesan gagal
-  ///   ditampilkan jujur, bukan sukses palsu).
-  /// - TOLAK / ketuk badan: buka detail. TOLAK butuh alasan di dialog
-  ///   (Phase 25) yang tidak bisa diketik dari notifikasi.
-  Future<void> _handleNotificationAction(PendingOrderAction action) async {
-    if (action.kind == OrderActionKind.accept) {
-      final result = await _repo.transitionBooking(
-        bookingId: action.bookingId,
-        toStatus: 'accepted',
-      );
-      if (!mounted) return;
-      if (result.isOk) {
-        await PartnerOrderNotifier.instance.cancelNewOrder(action.bookingId);
-        _alertCounts.remove(action.bookingId);
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Pesanan diterima.')),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(result.message ?? 'Pesanan gagal diterima.'),
-          ),
-        );
-      }
-    }
-    if (!mounted) return;
-    context.push('/partner/pesanan/${action.bookingId}');
   }
 
   Future<void> _loadDndStatus() async {
@@ -217,54 +160,21 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         .where((b) => b['status'] == 'pending')
         .map((b) => b['id'] as String)
         .toSet();
-    final notifiedSet = _notifiedIds.toSet();
     final fresh = freshPendingIds(
       pendingIds: pendingIds,
-      notifiedIds: notifiedSet,
+      notifiedIds: _notifiedIds.toSet(),
     );
     // Phase 28: sampaikan notifikasi kotak masuk (mis. penolakan /
     // konfirmasi pembayaran admin) — JALAN SELALU, bukan hanya bila
     // ada orderan baru. Gagal di sini tidak boleh mematikan polling.
     await PartnerOrderNotifier.instance.deliverUnreadInbox();
-    // Phase 29: batalkan notifikasi orderan yang sudah tidak pending
-    // (diterima/ditolak/dibatalkan pihak lain) supaya pengingat
-    // ongoing tidak tertinggal; bersihkan juga hitungan ulangnya.
-    for (final id in staleAlertedIds(
-      pendingIds: pendingIds,
-      notifiedIds: notifiedSet,
-    )) {
-      await PartnerOrderNotifier.instance.cancelNewOrder(id);
-      _alertCounts.remove(id);
-    }
-    // Phase 29: pengingat berkala gaya ojol — pesanan yang masih
-    // pending dan belum direspons dibunyikan + digetarkan ulang tiap
-    // polling (30 detik), maks 10x total (~5 menit). Gagal di satu
-    // pesanan tidak boleh menghentikan yang lain.
-    for (final id in stillPendingAlertedIds(
-      pendingIds: pendingIds,
-      notifiedIds: notifiedSet,
-    )) {
-      final count = _alertCounts[id] ?? 0;
-      if (!shouldRepeatAlert(alertCount: count)) continue;
-      final order = orders.firstWhere((b) => b['id'] == id);
-      await PartnerOrderNotifier.instance.showNewOrder(
-        bookingId: id,
-        code: (order['booking_code'] as String?) ?? 'Orderan baru',
-        totalLabel: formatRupiah((order['total_price'] as num?)?.toInt() ?? 0),
-      );
-      _alertCounts[id] = count + 1;
-    }
     if (fresh.isEmpty) return;
     for (final id in fresh) {
       final order = orders.firstWhere((b) => b['id'] == id);
       await PartnerOrderNotifier.instance.showNewOrder(
-        bookingId: id,
         code: (order['booking_code'] as String?) ?? 'Orderan baru',
         totalLabel: formatRupiah((order['total_price'] as num?)?.toInt() ?? 0),
       );
-      // Peringatan pertama = hitungan 1; pengulangan di atas
-      // menghitung dari sini sampai maks 10.
-      _alertCounts[id] = 1;
     }
     // Catat PERSISTEN sebelum refresh UI, supaya restart di tengah
     // jalan tidak membunyikan ulang pesanan yang sama.
@@ -283,9 +193,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
 
   @override
   void dispose() {
-    PartnerOrderNotifier.instance.pendingAction.removeListener(
-      _onPendingOrderAction,
-    );
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     super.dispose();
@@ -369,17 +276,14 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     );
   }
 
-  /// Phase 26 + 29: status jujur notifikasi keras + panduan satu kali.
+  /// Phase 26: status jujur notifikasi keras + panduan satu kali.
   /// - Izin diberikan -> baris hijau ringkas: "aktif".
-  /// - Belum + panduan belum ditampilkan -> kartu panduan lengkap.
+  /// - Belum + panduan belum ditampilkan -> kartu panduan lengkap
+  ///   (penjelasan lembut + "Buka Pengaturan" + "Nanti saja").
   /// - Belum + panduan sudah ditampilkan -> baris ringkas amber +
-  ///   tombol kecil "Izinkan".
-  /// Phase 29 mengubah kejujurannya: bunyi jalur alarm + getar
-  /// langsung (Vibrator) TETAP jalan walau HP senyap, TANPA izin
-  /// DND — izin "Akses Jangan Ganggu" kini lapisan TAMBAHAN supaya
-  /// channel notifikasi juga menembus mode Jangan Ganggu, bukan
-  /// satu-satunya penopang. Kartu tidak lagi mengklaim orderan bisa
-  /// tidak terdengar saat HP senyap bila izin belum diberikan.
+  ///   tombol kecil "Izinkan" (status tetap tampil, panduan tidak
+  ///   muncul lagi). Tanpa izin, notifikasi tetap mengikuti aturan
+  ///   senyap biasa — kartu tidak pernah mengklaim sebaliknya.
   Widget _loudNotificationCard() {
     final granted = _dndGranted;
     if (granted == null) return const SizedBox.shrink();
@@ -421,11 +325,9 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               const SizedBox(height: 6),
               const Text(
                 'Supaya orderan baru tetap bunyi dan bergetar walau HP '
-                'dalam mode senyap atau Jangan Ganggu, SEWAAN MITRA '
-                'memakai suara alarm + getar langsung — keduanya tetap '
-                'jalan saat HP senyap. Izin "Akses Jangan Ganggu" di '
-                'Pengaturan sistem adalah lapisan tambahan supaya '
-                'channel notifikasi juga menembus mode Jangan Ganggu.',
+                'dalam mode senyap atau Jangan Ganggu, izinkan SEWAAN '
+                'MITRA di Pengaturan sistem. Izin ini hanya dipakai '
+                'untuk suara orderan baru — tidak untuk yang lain.',
                 style: TextStyle(color: SewaanColors.onLightSoft),
               ),
               const SizedBox(height: 12),
@@ -462,8 +364,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
           ),
         ),
         subtitle: const Text(
-          'Bunyi + getar langsung tetap jalan saat HP senyap; izin ini '
-          'lapisan tambahan untuk mode Jangan Ganggu.',
+          'Orderan bisa tidak terdengar saat HP senyap.',
           style: TextStyle(color: SewaanColors.onLightSoft),
         ),
         trailing: TextButton(

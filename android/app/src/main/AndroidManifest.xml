@@ -17,14 +17,6 @@
          sendiri, dan tanpa izin itu notifikasi tetap mengikuti
          aturan senyap biasa. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <!-- Phase 29: diperlukan agar notifikasi orderan baru bisa tampil
-         penuh di layar kunci (full-screen intent, gaya ojol).
-         Android 14+ mewajibkan izin ini dideklarasikan; untuk APK
-         yang dipasang langsung (sideload) izin ini diberikan otomatis
-         saat pemasangan dan bisa dicabut mitra di Pengaturan bila
-         tidak diinginkan. Tanpa izin ini, notifikasi tetap muncul
-         sebagai heads-up biasa — bukan kegagalan. -->
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <application
         android:label="${appName}"
         android:name="${applicationName}"
