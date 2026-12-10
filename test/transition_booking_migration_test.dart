@@ -90,4 +90,62 @@ void main() {
       );
     });
   });
+
+  group('admin payment decision migrasi 0027 (Phase 23)', () {
+    late String sql;
+
+    setUpAll(() {
+      sql = readMigration('0027_admin_payment_decision.sql');
+    });
+
+    test('RPC admin_set_payment_status ada + hanya admin', () {
+      expect(sql.contains('admin_set_payment_status'), isTrue);
+      expect(sql.contains('public.is_admin()'), isTrue);
+      expect(
+        sql.contains(
+          "revoke execute on function public.admin_set_payment_status(uuid, text, text) from public",
+        ),
+        isTrue,
+      );
+      expect(
+        sql.contains(
+          "grant execute on function public.admin_set_payment_status(uuid, text, text) to authenticated",
+        ),
+        isTrue,
+      );
+    });
+
+    test('paid + failed ditangani, tunai ditolak', () {
+      expect(sql.contains("p_to_status not in ('paid', 'failed')"), isTrue);
+      expect(sql.contains("set status = 'paid'"), isTrue);
+      expect(sql.contains("set status = 'failed'"), isTrue);
+      expect(sql.contains("v_pay.method = 'cash'"), isTrue);
+    });
+
+    test('tolak membatalkan pesanan lewat transition_booking', () {
+      expect(
+        sql.contains(
+          "perform public.transition_booking(\n            v_pay.booking_id, 'cancelled', v_admin_id,",
+        ),
+        isTrue,
+      );
+      expect(sql.contains('booking_cancelled'), isTrue);
+    });
+
+    test('transition_booking di 0027 tetap bebas pola regresi', () {
+      expect(
+        sql.contains("v_role = 'partner' and v_is_owner_partner"),
+        isFalse,
+      );
+      expect('if not v_is_owner_partner then'.allMatches(sql).length, 5);
+    });
+
+    test('gate Terima menolak payment failed', () {
+      expect(sql.contains("and status = 'failed'"), isTrue);
+      expect(
+        sql.contains('pembayaran pesanan % ditolak admin'),
+        isTrue,
+      );
+    });
+  });
 }

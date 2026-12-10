@@ -75,8 +75,18 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
         if (canConfirm) TextButton(onPressed: () async {
-          if (!await adminConfirm(context, 'Tolak pembayaran?', 'Pembayaran ditandai gagal (failed).')) return;
-          try { await AdminApi.update('payments', adminStr(p, 'id'), {'status': 'failed'}); if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Pembayaran ditolak'); _load(); } catch (e) { adminSnack(context, 'Gagal: $e', error: true); }
+          if (!await adminConfirm(context, 'Tolak pembayaran?', 'Pembayaran ditandai gagal (failed) dan pesanan dibatalkan. Mitra dan pelanggan diberi tahu.')) return;
+          try {
+            final res = await AdminApi.rejectPayment(adminStr(p, 'id'));
+            if (ctx.mounted) Navigator.of(ctx).pop();
+            // Laporkan dengan jujur apakah pesanan ikut dibatalkan.
+            if (res['booking_cancelled'] == true) {
+              adminSnack(context, 'Pembayaran ditolak — pesanan dibatalkan');
+            } else {
+              adminSnack(context, 'Pembayaran ditolak. ${res['booking_note'] ?? 'Pesanan tidak berubah.'}');
+            }
+            _load();
+          } catch (e) { adminSnack(context, 'Gagal: $e', error: true); }
         }, child: const Text('Tolak')),
         if (canConfirm) FilledButton(onPressed: () async {
           if (!await adminConfirm(context, 'Konfirmasi pembayaran?', 'Tandai pembayaran ${idr(adminNum(p, 'amount'))} sebagai LUNAS. Pastikan dana sudah masuk.')) return;

@@ -23,12 +23,26 @@ class AdminApi {
         .toList();
   }
 
+  /// Update satu baris. PENTING (Phase 23): PostgREST TIDAK error bila
+  /// RLS memblokir update — hasilnya 0 baris, diam-diam. Karena itu
+  /// update di sini SELALU memakai .select() dan memeriksa ada baris
+  /// yang berubah; 0 baris = gagal, dan pemanggil WAJIB menampilkannya
+  /// sebagai gagal (jangan pernah toast sukses palsu).
   static Future<void> update(
     String table,
     String id,
     Map<String, dynamic> values,
   ) async {
-    await client.from(table).update(values).eq('id', id);
+    final res = await client
+        .from(table)
+        .update(values)
+        .eq('id', id)
+        .select();
+    if ((res as List).isEmpty) {
+      throw Exception(
+        'Perubahan tidak tersimpan — aturan database menolak update ini (0 baris berubah).',
+      );
+    }
   }
 
   static Future<Map<String, dynamic>> insert(
@@ -48,11 +62,40 @@ class AdminApi {
 
   // Confirm a manual (bank transfer / e-wallet / QRIS) payment.
   // Cash confirmation is deliberately NOT offered (owner Q-a..Q-d unanswered).
+  //
+  // Phase 23: JANGAN update langsung — tidak ada kebijakan RLS yang
+  // mengizinkan klien mengubah status payments, dan update tanpa
+  // .select() gagal diam-diam (toast sukses palsu, 11 Des 02:10 WIB).
+  // Keputusan pembayaran kini lewat RPC admin_set_payment_status
+  // (migrasi 0027, SECURITY DEFINER, hanya role admin).
   static Future<void> confirmManualPayment(String paymentId) async {
-    await client
-        .from('payments')
-        .update({'status': 'paid', 'paid_at': DateTime.now().toIso8601String()})
-        .eq('id', paymentId);
+    final res = await client.rpc(
+      'admin_set_payment_status',
+      params: {
+        'p_payment_id': paymentId,
+        'p_to_status': 'paid',
+        'p_note': 'Dikonfirmasi lunas oleh admin',
+      },
+    );
+    parsePaymentDecision(res, 'Konfirmasi pembayaran');
+  }
+
+  /// Tolak pembayaran admin: status -> 'failed' + pesanan dibatalkan
+  /// (RPC 0027). Mengembalikan hasil RPC apa adanya supaya halaman
+  /// bisa melaporkan dengan jujur apakah pesanan ikut dibatalkan.
+  static Future<Map<String, dynamic>> rejectPayment(
+    String paymentId, {
+    String? note,
+  }) async {
+    final res = await client.rpc(
+      'admin_set_payment_status',
+      params: {
+        'p_payment_id': paymentId,
+        'p_to_status': 'failed',
+        'p_note': note ?? 'Pembayaran ditolak oleh admin',
+      },
+    );
+    return parsePaymentDecision(res, 'Penolakan pembayaran');
   }
 
   static Future<String?> loadSetting(String key) async {
@@ -78,6 +121,20 @@ class AdminApi {
       return {};
     }
   }
+}
+
+/// Periksa hasil jsonb RPC admin_set_payment_status (migrasi 0027).
+/// Fungsi murni (bisa di-test tanpa Supabase): 'ok' harus true,
+/// selain itu lempar dengan alasan server. Dipakai confirmManualPayment
+/// dan rejectPayment supaya sukses palsu tidak mungkin lagi.
+Map<String, dynamic> parsePaymentDecision(dynamic res, String aksi) {
+  final map = res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
+  if (map['ok'] != true) {
+    throw Exception(
+      '$aksi gagal: ${map['reason'] ?? 'tidak ada konfirmasi dari server'}',
+    );
+  }
+  return map;
 }
 
 String adminStr(Map row, String key) {
