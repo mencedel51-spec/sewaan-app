@@ -126,6 +126,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             LiveTrackingSection(
               bookingId: _booking.id,
               status: _booking.status,
+              homeLatitude: _booking.latitude,
+              homeLongitude: _booking.longitude,
             ),
             // Patokan rumah + Navigasi (khusus MITRA, di bawah peta).
             if (AppFlavorConfig.isPartner &&

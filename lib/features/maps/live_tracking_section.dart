@@ -5,7 +5,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 
+import '../booking/booking_location.dart';
 import 'live_location_service.dart';
 import 'service_location_picker.dart' show sewanMapCenter;
 import 'sewaan_map.dart';
@@ -16,11 +18,17 @@ class LiveTrackingSection extends StatefulWidget {
     required this.bookingId,
     this.partnerName = 'Mitra',
     required this.status,
+    // Pin rumah pelanggan (bookings.latitude/longitude, migrasi 0021).
+    // Bila null, ETA tidak bisa dihitung dan disembunyikan.
+    this.homeLatitude,
+    this.homeLongitude,
   });
 
   final String bookingId;
   final String partnerName;
   final String status;
+  final double? homeLatitude;
+  final double? homeLongitude;
 
   @override
   State<LiveTrackingSection> createState() => _LiveTrackingSectionState();
@@ -46,6 +54,20 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
       return;
     }
     _mapController.move(loc.point, _mapController.camera.zoom);
+  }
+
+  /// Label ETA, atau null bila tidak bisa dihitung: status tidak relevan
+  /// (mis. in_progress = mitra sudah sampai), pin rumah tidak ada, atau
+  /// lokasi live mitra belum ada. Jangan tampilkan angka yang salah.
+  String? _etaText(LiveLocation? loc) {
+    if (!showEtaForStatus(widget.status)) return null;
+    if (loc == null) return null;
+    if (!hasOrderPin(widget.homeLatitude, widget.homeLongitude)) return null;
+    final km = LiveLocationService.distanceKm(
+      loc.point,
+      LatLng(widget.homeLatitude!, widget.homeLongitude!),
+    );
+    return etaLabel(etaMinutesFromKm(km));
   }
 
   @override
@@ -97,6 +119,7 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
                   });
                 }
                 final center = loc?.point ?? sewanMapCenter;
+                final etaText = _etaText(loc);
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -120,6 +143,11 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    if (etaText != null)
+                      Text(
+                        etaText,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     if (loc == null)
                       const Text(
                         'Mitra belum membagikan lokasi. Lokasi muncul setelah mitra mengaktifkan berbagi lokasi untuk pesanan ini.',

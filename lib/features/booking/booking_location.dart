@@ -29,3 +29,34 @@ String? navigationDestination({
 /// Teks pin untuk tampilan, mis. "-6.15410, 106.62910".
 String formatPin(double latitude, double longitude) =>
     '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+
+// ---------------------------------------------------------------------------
+// ETA mitra (Phase 19, antrean lama item 1).
+//
+// Layar tracking menampilkan "Mitra sampai sekitar X menit lagi", dihitung
+// dari JARAK GARIS LURUS mitra -> pin rumah pelanggan. Ini perkiraan,
+// bukan janji: jarak garis lurus selalu lebih pendek dari jarak jalan
+// sebenarnya, dan kecepatan adalah asumsi rata-rata motor di kampung.
+// ETA hanya ditampilkan bila: status accepted/on_the_way (mitra sedang
+// menuju rumah), pin rumah ada, DAN lokasi live mitra ada. Bila salah
+// satu tidak ada, ETA disembunyikan — jangan tampilkan angka yang salah.
+//
+
+/// Kecepatan rata-rata asumsi untuk ETA: motor di jalan kampung.
+const double etaAverageSpeedKmh = 25.0;
+
+/// Menit perkiraan dari jarak (km), dibulatkan ke atas, minimal 1 menit.
+int etaMinutesFromKm(double distanceKm) {
+  final minutes = distanceKm / etaAverageSpeedKmh * 60;
+  final rounded = minutes.ceil();
+  return rounded < 1 ? 1 : rounded;
+}
+
+/// Label ETA untuk tampilan.
+String etaLabel(int minutes) => 'Mitra sampai sekitar $minutes menit lagi';
+
+/// Status yang ETA-nya masih relevan: mitra sedang menuju rumah.
+/// in_progress berarti mitra SUDAH sampai (sedang bekerja) — ETA
+/// disembunyikan.
+bool showEtaForStatus(String status) =>
+    status == 'accepted' || status == 'on_the_way';

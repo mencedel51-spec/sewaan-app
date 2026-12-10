@@ -58,4 +58,43 @@ void main() {
       expect(formatPin(-6.1541, 106.6291), '-6.15410, 106.62910');
     });
   });
+
+  group('etaMinutesFromKm (Phase 19)', () {
+    test('0 km tetap 1 menit (tidak pernah 0)', () {
+      expect(etaMinutesFromKm(0), 1);
+    });
+
+    test('0,5 km -> 2 menit (1,2 dibulatkan ke atas)', () {
+      expect(etaMinutesFromKm(0.5), 2);
+    });
+
+    test('1 km -> 3 menit (2,4 dibulatkan ke atas)', () {
+      expect(etaMinutesFromKm(1), 3);
+    });
+
+    test('5 km -> 12 menit', () {
+      expect(etaMinutesFromKm(5), 12);
+    });
+
+    test('25 km -> 60 menit', () {
+      expect(etaMinutesFromKm(25), 60);
+    });
+  });
+
+  group('etaLabel (Phase 19)', () {
+    test('format label ETA', () {
+      expect(etaLabel(1), 'Mitra sampai sekitar 1 menit lagi');
+      expect(etaLabel(7), 'Mitra sampai sekitar 7 menit lagi');
+    });
+  });
+
+  group('showEtaForStatus (Phase 19)', () {
+    test('hanya accepted + on_the_way', () {
+      expect(showEtaForStatus('accepted'), isTrue);
+      expect(showEtaForStatus('on_the_way'), isTrue);
+      expect(showEtaForStatus('in_progress'), isFalse);
+      expect(showEtaForStatus('pending'), isFalse);
+      expect(showEtaForStatus('completed'), isFalse);
+    });
+  });
 }
