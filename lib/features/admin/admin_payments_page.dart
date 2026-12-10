@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../partner/reject_reason.dart';
 import 'admin_service.dart';
 
 // Admin > Pembayaran: view payments, confirm manual transfers
@@ -75,9 +76,28 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
         if (canConfirm) TextButton(onPressed: () async {
-          if (!await adminConfirm(context, 'Tolak pembayaran?', 'Pembayaran ditandai gagal (failed) dan pesanan dibatalkan. Mitra dan pelanggan diberi tahu.')) return;
+          // Phase 28: alasan WAJIB — dulu dialog hanya Ya/Batal dan
+          // rejectPayment selalu mengirim note default generik
+          // ('Pembayaran ditolak oleh admin'), jadi jejak mencatat
+          // alasan generik, bukan alasan asli. Batal di dialog =
+          // tidak ada penolakan. Satu dialog saja: deskripsi di atas
+          // menjelaskan akibatnya, tombol Tolak Pembayaran adalah
+          // konfirmasinya.
+          final reason = await askRejectReason(
+            context,
+            title: 'Tolak pembayaran',
+            description:
+                'Pembayaran ditandai gagal (failed) dan pesanan dibatalkan. Mitra dan pelanggan diberi tahu.',
+            fieldLabel: 'Alasan penolakan (wajib)',
+            hint: 'cth: bukti tidak valid',
+            confirmLabel: 'Tolak Pembayaran',
+          );
+          if (reason == null) return;
           try {
-            final res = await AdminApi.rejectPayment(adminStr(p, 'id'));
+            final res = await AdminApi.rejectPayment(
+              adminStr(p, 'id'),
+              note: reason,
+            );
             if (ctx.mounted) Navigator.of(ctx).pop();
             // Laporkan dengan jujur apakah pesanan ikut dibatalkan.
             if (res['booking_cancelled'] == true) {

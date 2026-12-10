@@ -22,6 +22,7 @@ import '../../widgets/home_display_banner.dart';
 import '../../core/customer_order_notifier.dart';
 import '../../core/result.dart';
 import '../../data/repositories/booking_repository.dart';
+import '../notification/notification_bell.dart';
 
 class CustomerHomePage extends ConsumerStatefulWidget {
   const CustomerHomePage({super.key});
@@ -102,6 +103,10 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
       SnackBar(content: Text('${update.title}: ${update.body}')),
       );
     }
+    // Phase 28: sampaikan notifikasi kotak masuk (mis. penolakan /
+    // konfirmasi pembayaran admin). Gagal di sini tidak boleh
+    // mematikan polling.
+    await CustomerOrderNotifier.instance.deliverUnreadInbox();
   }
 
   Future<void> _loadDisplay() async {
@@ -122,6 +127,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
         title: const Row(
           children: [SewaanLogo(size: 36), SizedBox(width: 8), Text('SEWAAN')],
         ),
+        actions: const [
+          NotificationBell(route: '/customer/notifikasi'),
+        ],
       ),
       body: Column(
         children: [

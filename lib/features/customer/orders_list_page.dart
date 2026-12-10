@@ -9,6 +9,7 @@ import '../../core/result.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/booking_repository.dart';
+import '../../data/repositories/partner_repository.dart';
 import '../../data/repositories/review_repository.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
@@ -49,8 +50,26 @@ class _OrdersListPageState extends State<OrdersListPage> {
         final names = await _services.serviceNamesByPartnerServiceIds(
           value.map((b) => b.partnerServiceId).toList(),
         );
+        // Phase 28: alasan pembatalan/penolakan untuk pesanan yang
+        // dibatalkan/ditolak — satu query batch. Gagal memuat alasan
+        // tidak boleh menggagalkan daftar pesanan.
+        var reasons = const <String, String>{};
+        final endedIds = value
+            .where((b) => b.status == 'cancelled' || b.status == 'rejected')
+            .map((b) => b.id)
+            .toList();
+        if (endedIds.isNotEmpty) {
+          final notes = await PartnerRepository().latestStatusNotes(
+            endedIds,
+          );
+          if (notes.isOk) reasons = notes.value ?? {};
+        }
         unawaited(_maybeRemind(value));
-        return _Loaded(bookings: value, serviceNames: names);
+        return _Loaded(
+          bookings: value,
+          serviceNames: names,
+          cancelReasons: reasons,
+        );
       case Fail(:final message):
         throw Exception(message);
     }
@@ -174,6 +193,10 @@ class _OrdersListPageState extends State<OrdersListPage> {
                       final title = rawName == null
                           ? 'Pesanan ${booking.bookingCode}'
                           : sewaLabel(rawName);
+                      // Phase 28: alasan pembatalan/penolakan terlihat
+                      // langsung di daftar (bukan hanya di detail).
+                      final reason =
+                          loaded.cancelReasons[booking.id];
                       return Card(
                         child: ListTile(
                           title: Text(
@@ -182,8 +205,10 @@ class _OrdersListPageState extends State<OrdersListPage> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${booking.bookingCode} \u00b7 ${booking.scheduledAt.day}/${booking.scheduledAt.month}/${booking.scheduledAt.year} ${booking.scheduledAt.hour.toString().padLeft(2, '0')}:${booking.scheduledAt.minute.toString().padLeft(2, '0')}',
+                            '${booking.bookingCode} \u00b7 ${booking.scheduledAt.day}/${booking.scheduledAt.month}/${booking.scheduledAt.year} ${booking.scheduledAt.hour.toString().padLeft(2, '0')}:${booking.scheduledAt.minute.toString().padLeft(2, '0')}'
+                            '${reason == null ? '' : '\nAlasan: $reason'}',
                           ),
+                          isThreeLine: reason != null,
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
@@ -219,9 +244,17 @@ class _OrdersListPageState extends State<OrdersListPage> {
 }
 
 class _Loaded {
-  const _Loaded({required this.bookings, required this.serviceNames});
+  const _Loaded({
+    required this.bookings,
+    required this.serviceNames,
+    this.cancelReasons = const {},
+  });
   final List<Booking> bookings;
   final Map<String, String> serviceNames;
+
+  /// Alasan pembatalan/penolakan (note riwayat terakhir) per pesanan
+  /// yang dibatalkan/ditolak (Phase 28).
+  final Map<String, String> cancelReasons;
 }
 
 /// Kartu pengingat penilaian (Phase 20): satu kali per pesanan, lembut.

@@ -298,6 +298,34 @@ class PartnerRepository {
     }
   }
 
+  /// Catatan (note) TERAKHIR per pesanan (Phase 28): alasan
+  /// pembatalan/penolakan terlihat di DAFTAR pesanan, bukan hanya
+  /// di detail. Satu query untuk banyak pesanan; hanya baris dengan
+  /// note yang diisi yang dikembalikan (yang terbaru menang karena
+  /// urutan created_at menurun).
+  Future<Result<Map<String, String>>> latestStatusNotes(
+    List<String> bookingIds,
+  ) async {
+    if (bookingIds.isEmpty) return const Ok({});
+    try {
+      final rows = await SewaanSupabase.client
+          .from('booking_status_history')
+          .select('booking_id, note, created_at')
+          .inFilter('booking_id', bookingIds)
+          .order('created_at', ascending: false);
+      final notes = <String, String>{};
+      for (final row in (rows as List).cast<Map<String, dynamic>>()) {
+        final id = row['booking_id'] as String?;
+        final note = (row['note'] as String?)?.trim();
+        if (id == null || note == null || note.isEmpty) continue;
+        notes.putIfAbsent(id, () => note);
+      }
+      return Ok(notes);
+    } catch (e) {
+      return Fail('Tidak bisa memuat alasan pembatalan: $e');
+    }
+  }
+
   Future<Result<List<Map<String, dynamic>>>> myPayments(
     String partnerId,
   ) async {

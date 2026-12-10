@@ -20,6 +20,7 @@ import '../../core/money.dart';
 import '../../core/partner_notified_orders.dart';
 import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
+import '../notification/notification_bell.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../chat/chat_service.dart';
 import '../auth/auth_provider.dart';
@@ -163,6 +164,10 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       pendingIds: pendingIds,
       notifiedIds: _notifiedIds.toSet(),
     );
+    // Phase 28: sampaikan notifikasi kotak masuk (mis. penolakan /
+    // konfirmasi pembayaran admin) — JALAN SELALU, bukan hanya bila
+    // ada orderan baru. Gagal di sini tidak boleh mematikan polling.
+    await PartnerOrderNotifier.instance.deliverUnreadInbox();
     if (fresh.isEmpty) return;
     for (final id in fresh) {
       final order = orders.firstWhere((b) => b['id'] == id);
@@ -200,6 +205,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       appBar: AppBar(
         title: const Text('SEWAAN MITRA'),
         actions: [
+          const NotificationBell(route: '/partner/notifikasi'),
           IconButton(
             icon: const Icon(Icons.refresh),
             tooltip: 'Muat ulang',

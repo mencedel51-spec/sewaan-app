@@ -51,6 +51,10 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   /// Entri ada bila baris payments ditemukan; nilai null = belum klaim.
   Map<String, DateTime?> _claims = {};
 
+  /// Phase 28: bookingId -> alasan pembatalan/penolakan (note riwayat
+  /// terakhir) untuk pesanan yang dibatalkan/ditolak.
+  Map<String, String> _cancelReasons = {};
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +63,8 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
 
   /// Muat pesanan + klaim pembayaran untuk pesanan pending, supaya
   /// tombol Terima bisa digate di UI (database tetap penegak utama).
+  /// Phase 28: sekaligus muat alasan pembatalan/penolakan untuk
+  /// pesanan yang dibatalkan/ditolak.
   Future<Result<List<Map<String, dynamic>>>> _loadAndClaims(
     String partnerId,
   ) async {
@@ -72,6 +78,17 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
         final claims = await _repo.paymentClaims(pendingIds);
         if (claims.isOk && mounted) {
           setState(() => _claims = claims.value ?? {});
+        }
+      }
+      final endedIds = orders.value
+          .where((b) =>
+              b['status'] == 'cancelled' || b['status'] == 'rejected')
+          .map((b) => b['id'] as String)
+          .toList();
+      if (endedIds.isNotEmpty) {
+        final reasons = await _repo.latestStatusNotes(endedIds);
+        if (reasons.isOk && mounted) {
+          setState(() => _cancelReasons = reasons.value ?? {});
         }
       }
     }
@@ -272,6 +289,16 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
               '  -  Bayar: ${b['payment_method'] ?? '-'}',
             ),
             Text('Jumlah: ${b['quantity'] ?? 1}'),
+            // Phase 28: alasan pembatalan/penolakan terlihat langsung
+            // di daftar (bukan hanya di detail).
+            if (_cancelReasons.containsKey(b['id']))
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Alasan: ${_cancelReasons[b['id']]}',
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
             // Phase 17: penjelasan gate Terima.
             if (acceptBlocked)
               const Padding(

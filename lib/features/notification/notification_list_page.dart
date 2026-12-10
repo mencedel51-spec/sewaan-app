@@ -2,6 +2,7 @@
 // Sumber: tabel notifications. Push jarak jauh (FCM) BELUM AKTIF —
 // notifikasi tampil di sini + local notification saat aplikasi aktif.
 import 'package:flutter/material.dart';
+import '../../core/notification_inbox.dart';
 import '../../core/supabase_client.dart';
 import '../../widgets/loading.dart';
 
@@ -17,12 +18,35 @@ class _NotificationListPageState extends State<NotificationListPage> {
   @override
   void initState() {
     super.initState();
-    _items = SewaanSupabase.client
+    _items = _load();
+  }
+
+  /// Muat daftar, lalu tandai yang belum dibaca sebagai dibaca
+  /// (Phase 28 — menutup TODO Phase 10) dan muat ulang sekali
+  /// supaya status dibaca langsung terlihat. Gagal menandai tidak
+  /// boleh menghalangi daftar tampil.
+  Future<List<Map<String, dynamic>>> _load() async {
+    final rows = await _fetch();
+    final unreadIds = rows
+        .where((r) => (r['is_read'] as bool?) != true)
+        .map((r) => r['id'] as String)
+        .toList();
+    if (unreadIds.isEmpty) return rows;
+    try {
+      await markNotificationsRead(unreadIds);
+    } catch (_) {
+      return rows;
+    }
+    return _fetch();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetch() async {
+    final rows = await SewaanSupabase.client
         .from('notifications')
         .select()
         .order('created_at', ascending: false)
-        .limit(50)
-        .then((rows) => (rows as List).cast<Map<String, dynamic>>());
+        .limit(50);
+    return (rows as List).cast<Map<String, dynamic>>();
   }
 
   @override
@@ -55,7 +79,6 @@ class _NotificationListPageState extends State<NotificationListPage> {
                 ),
                 title: Text(item['title'] as String? ?? ''),
                 subtitle: Text(item['body'] as String? ?? ''),
-                // TODO Phase 10: tandai dibaca saat dibuka.
                 onTap: () {},
               );
             },

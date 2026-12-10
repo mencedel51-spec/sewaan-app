@@ -21,6 +21,24 @@ const List<(String, String)> _timelineSteps = [
   ('completed', 'Selesai'),
 ];
 
+/// Alasan (note) dari baris riwayat TERAKHIR dengan to_status yang
+/// diminta, atau null bila tidak ada / notenya kosong. Dipakai detail
+/// pesanan untuk menampilkan alasan pembatalan/penolakan (Phase 28):
+/// alasan penolakan pembayaran admin sampai ke sini lewat
+/// transition_booking ('Pembayaran ditolak admin: <alasan>').
+String? latestNoteForStatus(
+  List<Map<String, dynamic>> history,
+  String status,
+) {
+  String? note;
+  for (final h in history) {
+    if ((h['to_status'] as String?) != status) continue;
+    final n = (h['note'] as String?)?.trim();
+    if (n != null && n.isNotEmpty) note = n;
+  }
+  return note;
+}
+
 class BookingTimeline extends StatelessWidget {
   final String bookingId;
   final String currentStatus;
@@ -49,6 +67,13 @@ class BookingTimeline extends StatelessWidget {
         for (final h in history) {
           reached[h['to_status'] as String? ?? ''] = h['created_at'] as String?;
         }
+        // Phase 28: alasan pembatalan/penolakan dari baris riwayat
+        // terakhir status akhir (mis. 'Pembayaran ditolak admin:
+        // <alasan>' dari RPC 0027/0028).
+        final endNote = (currentStatus == 'cancelled' ||
+                currentStatus == 'rejected')
+            ? latestNoteForStatus(history, currentStatus)
+            : null;
         if (currentStatus == 'completed') reached['completed'] ??= null;
         if (currentStatus == 'on_the_way' || currentStatus == 'in_progress') {
           reached['on_the_way'] ??= null;
@@ -88,6 +113,14 @@ class BookingTimeline extends StatelessWidget {
                   currentStatus == 'cancelled'
                       ? 'Pesanan dibatalkan.'
                       : 'Pesanan ditolak mitra.',
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
+            if (endNote != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Alasan: $endNote',
                   style: const TextStyle(color: Colors.red),
                 ),
               ),

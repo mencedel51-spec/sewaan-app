@@ -13,6 +13,8 @@
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'notification_inbox.dart';
+
 class CustomerOrderUpdate {
   const CustomerOrderUpdate({
     required this.id,
@@ -145,5 +147,40 @@ class CustomerOrderNotifier {
       'dipercaya warga Sewan.',
       const NotificationDetails(android: details),
     );
+  }
+
+  /// Sampaikan notifikasi dari kotak masuk (Phase 28): ambil baris
+  /// notifications yang belum dibaca, tampilkan masing-masing
+  /// sebagai notifikasi lokal lewat kanal pelanggan yang lembut
+  /// (tanpa bunyi/getar keras — standar pelanggan), lalu tandai
+  /// dibaca. Dipanggil dari polling 30 detik Beranda pelanggan.
+  /// Gagal memuat / gagal menandai tidak boleh mematikan polling
+  /// pesanan.
+  Future<void> deliverUnreadInbox() async {
+    if (!_ready) return;
+    List<Map<String, dynamic>> unread;
+    try {
+      unread = await fetchUnreadNotifications();
+    } catch (_) {
+      return;
+    }
+    for (final row in unread) {
+      final message = inboxMessageFor(row);
+      try {
+        await _plugin.show(
+          (row['id'] as String? ?? message.title).hashCode.abs(),
+          message.title,
+          message.body,
+          const NotificationDetails(android: details),
+        );
+      } catch (_) {
+        continue;
+      }
+      try {
+        await markNotificationsRead([row['id'] as String]);
+      } catch (_) {
+        // Sudah tampil; akan ditandai di polling berikutnya.
+      }
+    }
   }
 }

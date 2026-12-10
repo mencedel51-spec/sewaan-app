@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'dnd_access.dart';
+import 'notification_inbox.dart';
 
 /// Notifikasi lokal yang kuat untuk mitra saat ada orderan baru.
 ///
@@ -121,5 +122,39 @@ class PartnerOrderNotifier {
       'Total $totalLabel \u2014 ketuk untuk melihat pesanan.',
       NotificationDetails(android: newOrderDetails),
     );
+  }
+
+  /// Sampaikan notifikasi dari kotak masuk (Phase 28): ambil baris
+  /// notifications yang belum dibaca, tampilkan masing-masing
+  /// sebagai notifikasi lokal lewat channel v3 (bunyi jalur alarm +
+  /// getar — mengikuti aturan notifikasi keras), lalu tandai dibaca.
+  /// Dipanggil dari polling 30 detik Beranda mitra. Gagal memuat /
+  /// gagal menandai tidak boleh mematikan polling pesanan.
+  Future<void> deliverUnreadInbox() async {
+    if (!_ready) return;
+    List<Map<String, dynamic>> unread;
+    try {
+      unread = await fetchUnreadNotifications();
+    } catch (_) {
+      return;
+    }
+    for (final row in unread) {
+      final message = inboxMessageFor(row);
+      try {
+        await _plugin.show(
+          (row['id'] as String? ?? message.title).hashCode.abs(),
+          message.title,
+          message.body,
+          NotificationDetails(android: newOrderDetails),
+        );
+      } catch (_) {
+        continue;
+      }
+      try {
+        await markNotificationsRead([row['id'] as String]);
+      } catch (_) {
+        // Sudah tampil; akan ditandai di polling berikutnya.
+      }
+    }
   }
 }

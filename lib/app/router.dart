@@ -50,6 +50,7 @@ import '../features/chat/chat_thread_page.dart';
 import '../features/complaints/complaint_page.dart';
 import '../features/complaints/emergency_page.dart';
 import '../features/customer/search_page.dart';
+import '../features/notification/notification_list_page.dart';
 import '../features/partner/partner_booking_detail_page.dart';
 import '../features/partner/partner_orders_page.dart';
 import '../features/partner/partner_profile_page.dart';
@@ -160,6 +161,12 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(path: 'pesanan', builder: (_, __) => const OrdersListPage()),
+          // Daftar notifikasi (Phase 28): lonceng di Beranda membuka
+          // halaman ini; sumbernya tabel notifications.
+          GoRoute(
+            path: 'notifikasi',
+            builder: (_, _) => const NotificationListPage(),
+          ),
           // Sewa Kontrakan (Phase 16): kategori rental pertama. Rute
           // statis HARUS di atas 'kontrakan/:id' supaya 'panduan' /
           // 'pesanan' / 'bayar' tidak tertangkap sebagai id listing.
@@ -213,6 +220,12 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pesanan',
             builder: (_, _) => const PartnerOrdersPage(),
+          ),
+          // Daftar notifikasi (Phase 28): lonceng di Beranda mitra
+          // membuka halaman ini; sumbernya tabel notifications.
+          GoRoute(
+            path: 'notifikasi',
+            builder: (_, _) => const NotificationListPage(),
           ),
           // Detail pesanan mitra (Phase 12): ketuk "Detail" di kartu
           // pesanan dan baris Jadwal Hari Ini membuka rute ini.
