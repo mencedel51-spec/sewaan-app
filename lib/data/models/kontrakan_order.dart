@@ -1,0 +1,62 @@
+// SEWAAN — Model: KontrakanOrder (tabel kontrakan_orders, migrasi 0022).
+//
+// Order escrow kontrakan: penyewa bayar dulu via transfer manual, SEWAAN
+// menahan dana sampai survei/deal selesai. Status hanya berubah lewat
+// kontrakan_transition() di database.
+class KontrakanOrder {
+  final String id;
+  final String orderCode;
+  final String listingId;
+  final String renterId;
+  final int rentAmount;
+  final int serviceFee;
+  final int ownerAmount;
+  final String flow;
+  final String status;
+  final DateTime? transferClaimedAt;
+  final DateTime? paidAt;
+  final DateTime? refundedAt;
+  final DateTime? payoutAt;
+  final String? payoutNote;
+  final DateTime createdAt;
+
+  const KontrakanOrder({
+    required this.id,
+    required this.orderCode,
+    required this.listingId,
+    required this.renterId,
+    required this.rentAmount,
+    required this.serviceFee,
+    required this.ownerAmount,
+    required this.flow,
+    required this.status,
+    this.transferClaimedAt,
+    this.paidAt,
+    this.refundedAt,
+    this.payoutAt,
+    this.payoutNote,
+    required this.createdAt,
+  });
+
+  factory KontrakanOrder.fromJson(Map<String, dynamic> json) {
+    DateTime? parse(Object? raw) =>
+        raw == null ? null : DateTime.tryParse(raw as String);
+    return KontrakanOrder(
+      id: json['id'] as String,
+      orderCode: json['order_code'] as String,
+      listingId: json['listing_id'] as String,
+      renterId: json['renter_id'] as String,
+      rentAmount: (json['rent_amount'] as num).toInt(),
+      serviceFee: (json['service_fee'] as num).toInt(),
+      ownerAmount: (json['owner_amount'] as num).toInt(),
+      flow: json['flow'] as String,
+      status: json['status'] as String,
+      transferClaimedAt: parse(json['transfer_claimed_at']),
+      paidAt: parse(json['paid_at']),
+      refundedAt: parse(json['refunded_at']),
+      payoutAt: parse(json['payout_at']),
+      payoutNote: json['payout_note'] as String?,
+      createdAt: DateTime.parse(json['created_at'] as String),
+    );
+  }
+}
