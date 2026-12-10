@@ -123,6 +123,30 @@ class AdminApi {
   }
 }
 
+/// Rencana simpan dialog Pengguna (Phase 24): hanya panggil layanan
+/// yang benar-benar berubah.
+///
+/// Latar: tombol Simpan dulu SELALU memanggil setUserRole (Edge
+/// Function admin-set-role) lebih dulu, walau peran tidak berubah.
+/// Fungsi itu TIDAK di-deploy (daftar Edge Function cloud kosong),
+/// jadi pemanggilan selalu gagal dan update is_active sesudahnya
+/// tidak pernah berjalan. Kebijakan RLS users_update_own sendiri
+/// SUDAH mengizinkan admin (USING/WITH CHECK: id = auth.uid() OR
+/// is_admin(), terverifikasi live di cloud) dan trigger
+/// guard_users_role_change mengizinkan admin — jadi TIDAK perlu
+/// migrasi; cukup jangan panggil fungsi mati saat tidak dibutuhkan.
+({bool updateActive, bool changeRole}) adminUserSavePlan({
+  required String initialRole,
+  required String role,
+  required bool initialActive,
+  required bool active,
+}) {
+  return (
+    updateActive: active != initialActive,
+    changeRole: role != initialRole,
+  );
+}
+
 /// Periksa hasil jsonb RPC admin_set_payment_status (migrasi 0027).
 /// Fungsi murni (bisa di-test tanpa Supabase): 'ok' harus true,
 /// selain itu lempar dengan alasan server. Dipakai confirmManualPayment

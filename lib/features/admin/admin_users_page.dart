@@ -66,8 +66,10 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   }
 
   Future<void> _showDetail(Map<String, dynamic> u, Map<String, dynamic>? p) async {
-    String role = p != null ? 'partner' : 'customer';
-    bool active = u['is_active'] != false;
+    final initialRole = p != null ? 'partner' : 'customer';
+    String role = initialRole;
+    final initialActive = u['is_active'] != false;
+    bool active = initialActive;
     await showDialog<void>(context: context, builder: (ctx) {
       return StatefulBuilder(builder: (ctx, setD) => AlertDialog(
         title: Text(adminStr(u, 'full_name').isEmpty ? 'Detail pengguna' : adminStr(u, 'full_name')),
@@ -84,13 +86,44 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           const Text('Peran efektif tersimpan di metadata akun (bukan kolom users.role yang selalu customer); perubahan peran tidak pernah memakai UPDATE langsung.', style: TextStyle(fontSize: 12, color: Colors.grey)),
         ])),
         actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')), FilledButton(onPressed: () async {
-          try {
-            await AdminApi.setUserRole(adminStr(u, 'id'), role);
-            if (active != (u['is_active'] != false)) await AdminApi.update('users', adminStr(u, 'id'), {'is_active': active});
+          final plan = adminUserSavePlan(
+            initialRole: initialRole,
+            role: role,
+            initialActive: initialActive,
+            active: active,
+          );
+          if (!plan.updateActive && !plan.changeRole) {
             if (ctx.mounted) Navigator.of(ctx).pop();
-            adminSnack(context, 'Pengguna diperbarui');
-            _load();
-          } catch (e) { adminSnack(context, 'Gagal memperbarui: $e', error: true); }
+            return;
+          }
+          // Urutan Phase 24: simpan status akun DULU (jalur ini sudah
+          // diizinkan RLS + trigger untuk admin), baru peran. Dulu
+          // peran dipanggil duluan dan selalu gagal (Edge Function
+          // belum di-deploy) sehingga status tidak pernah tersimpan.
+          if (plan.updateActive) {
+            try {
+              await AdminApi.update('users', adminStr(u, 'id'), {'is_active': active});
+            } catch (e) {
+              adminSnack(context, 'Gagal memperbarui status akun: $e', error: true);
+              return;
+            }
+          }
+          if (plan.changeRole) {
+            try {
+              await AdminApi.setUserRole(adminStr(u, 'id'), role);
+            } catch (e) {
+              // Status akun (bila diubah) SUDAH tersimpan di atas.
+              // Perubahan peran gagal karena Edge Function
+              // admin-set-role belum di-deploy — laporkan apa adanya.
+              adminSnack(context, 'Status akun tersimpan, tapi perubahan peran gagal — layanan admin-set-role belum aktif di server.', error: true);
+              _load();
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              return;
+            }
+          }
+          if (ctx.mounted) Navigator.of(ctx).pop();
+          adminSnack(context, 'Pengguna diperbarui');
+          _load();
         }, child: const Text('Simpan'))],
       ));
     });
