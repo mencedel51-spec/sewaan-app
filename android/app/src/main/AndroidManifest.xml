@@ -9,6 +9,14 @@
          berpengaruh dan notifikasi orderan baru tidak muncul. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Phase 26: diperlukan agar aplikasi bisa memeriksa izin
+         "Akses Jangan Ganggu" (isNotificationPolicyAccessGranted)
+         dan mengatur channel orderan baru menembus DND
+         (setBypassDnd). Izin ini HANYA diberikan mitra sendiri di
+         Pengaturan sistem — aplikasi tidak bisa memberikannya
+         sendiri, dan tanpa izin itu notifikasi tetap mengikuti
+         aturan senyap biasa. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <application
         android:label="${appName}"
         android:name="${applicationName}"

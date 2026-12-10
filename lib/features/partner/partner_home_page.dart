@@ -8,12 +8,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/dnd_access.dart';
 import '../../core/money.dart';
 import '../../core/partner_notified_orders.dart';
 import '../../core/partner_order_notifier.dart';
@@ -32,7 +34,8 @@ class PartnerHomePage extends ConsumerStatefulWidget {
   ConsumerState<PartnerHomePage> createState() => _PartnerHomePageState();
 }
 
-class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
+class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
+    with WidgetsBindingObserver {
   final _repo = PartnerRepository();
   late Future<Result<Map<String, dynamic>?>> _profile;
   Timer? _pollTimer;
@@ -48,10 +51,19 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
   final _displayRepo = DisplaySettingsRepository();
   DisplaySettings _display = DisplaySettings.defaults;
 
+  /// Phase 26: status izin "Akses Jangan Ganggu" untuk notifikasi
+  /// keras. null = belum dicek. Diperbarui saat halaman dibuka,
+  /// saat aplikasi kembali dari Pengaturan sistem, dan saat
+  /// pull-to-refresh.
+  bool? _dndGranted;
+  bool _dndGuideShown = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadDisplay();
+    _loadDndStatus();
     _profile = _repo.myProfile();
     _orders = _repo.myBookings('__none__');
     _profile.then((result) {
@@ -60,6 +72,35 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
         _startPolling(result.value!['id'] as String);
       }
     });
+  }
+
+  Future<void> _loadDndStatus() async {
+    final granted = await DndAccess.isGranted();
+    final prefs = await SharedPreferences.getInstance();
+    final shown = prefs.getBool(DndAccess.guideShownKey) ?? false;
+    if (!mounted) return;
+    setState(() {
+      _dndGranted = granted;
+      _dndGuideShown = shown;
+    });
+  }
+
+  Future<void> _markDndGuideShown() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(DndAccess.guideShownKey, true);
+    if (mounted) setState(() => _dndGuideShown = true);
+  }
+
+  Future<void> _openDndSettings() async {
+    await _markDndGuideShown();
+    await DndAccess.openSettings();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Mitra kembali dari Pengaturan sistem setelah memberi / menolak
+    // izin — perbarui statusnya supaya yang tampil selalu jujur.
+    if (state == AppLifecycleState.resumed) _loadDndStatus();
   }
 
   Future<void> _loadDisplay() async {
@@ -75,6 +116,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
 
   Future<void> _reload() async {
     await _loadDisplay();
+    await _loadDndStatus();
     final profile = await _repo.myProfile();
     setState(() {
       _profile = Future.value(profile);
@@ -146,6 +188,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
     super.dispose();
   }
@@ -227,6 +270,105 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
     );
   }
 
+  /// Phase 26: status jujur notifikasi keras + panduan satu kali.
+  /// - Izin diberikan -> baris hijau ringkas: "aktif".
+  /// - Belum + panduan belum ditampilkan -> kartu panduan lengkap
+  ///   (penjelasan lembut + "Buka Pengaturan" + "Nanti saja").
+  /// - Belum + panduan sudah ditampilkan -> baris ringkas amber +
+  ///   tombol kecil "Izinkan" (status tetap tampil, panduan tidak
+  ///   muncul lagi). Tanpa izin, notifikasi tetap mengikuti aturan
+  ///   senyap biasa — kartu tidak pernah mengklaim sebaliknya.
+  Widget _loudNotificationCard() {
+    final granted = _dndGranted;
+    if (granted == null) return const SizedBox.shrink();
+    if (granted) {
+      return Card(
+        color: Colors.green.shade50,
+        child: const ListTile(
+          leading: Icon(Icons.volume_up, color: SewaanColors.emerald),
+          title: Text(
+            'Notifikasi keras: aktif',
+            style: TextStyle(
+              color: SewaanColors.onLight,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          subtitle: Text(
+            'Orderan baru tetap bunyi + getar walau HP senyap.',
+            style: TextStyle(color: SewaanColors.onLightSoft),
+          ),
+        ),
+      );
+    }
+    if (shouldShowDndGuide(granted: granted, guideShown: _dndGuideShown)) {
+      return Card(
+        color: Colors.amber.shade50,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Notifikasi keras belum diizinkan',
+                style: TextStyle(
+                  color: SewaanColors.onLight,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Supaya orderan baru tetap bunyi dan bergetar walau HP '
+                'dalam mode senyap atau Jangan Ganggu, izinkan SEWAAN '
+                'MITRA di Pengaturan sistem. Izin ini hanya dipakai '
+                'untuk suara orderan baru — tidak untuk yang lain.',
+                style: TextStyle(color: SewaanColors.onLightSoft),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  FilledButton(
+                    onPressed: _openDndSettings,
+                    child: const Text('Buka Pengaturan'),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: _markDndGuideShown,
+                    child: const Text('Nanti saja'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Card(
+      color: Colors.amber.shade50,
+      child: ListTile(
+        leading: const Icon(
+          Icons.volume_off,
+          color: SewaanColors.pendingOnLight,
+        ),
+        title: const Text(
+          'Notifikasi keras: belum diizinkan',
+          style: TextStyle(
+            color: SewaanColors.onLight,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: const Text(
+          'Orderan bisa tidak terdengar saat HP senyap.',
+          style: TextStyle(color: SewaanColors.onLightSoft),
+        ),
+        trailing: TextButton(
+          onPressed: _openDndSettings,
+          child: const Text('Izinkan'),
+        ),
+      ),
+    );
+  }
+
   Widget _dashboard(BuildContext context, Map<String, dynamic> profile) {
     final status = (profile['verification_status'] as String?) ?? 'pending';
     final rating = (profile['rating_avg'] as num?)?.toDouble() ?? 0;
@@ -297,6 +439,8 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
             }
           },
         ),
+        const SizedBox(height: 8),
+        _loudNotificationCard(),
         const SizedBox(height: 8),
         FutureBuilder<Result<List<Map<String, dynamic>>>>(
           future: _orders,

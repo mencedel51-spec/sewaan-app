@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+import 'dnd_access.dart';
+
 /// Notifikasi lokal yang kuat untuk mitra saat ada orderan baru.
 ///
 /// Bunyi + getar + prioritas tinggi, supaya orderan sulit terlewat.
@@ -11,28 +13,36 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 /// sedang berjalan (foreground atau background). Bila aplikasi sudah
 /// dimatikan total, tanpa FCM tidak ada yang bisa membangunkannya.
 ///
-/// Phase 18b (11 Des 2026): channel DIPINDAH ke `sewaan_new_order_v2`.
-/// Alasan — uji live Riki 11 Des 01:53 WIB: notifikasi orderan baru
-/// MUNCUL di notification shade tapi TANPA suara dan TANPA getar,
-/// padahal kode lama sudah meminta Importance.max + playSound +
-/// enableVibration. Di Android, pengaturan channel yang SUDAH dibuat
-/// di HP TIDAK berubah walau kode diubah — channel lama bisa saja
-/// dalam keadaan bisu di HP itu (pernah dibisukan, atau dibuat saat
-/// kondisi tertentu). Channel baru = channel segar dengan pengaturan
-/// yang benar; channel lama dihapus supaya tidak membingungkan.
-/// Pola getar kini eksplisit (bukan hanya "default") supaya tidak
-/// bergantung pada pola default sistem.
+/// Phase 26 (11 Des 2026): channel DIPINDAH ke `sewaan_new_order_v3`
+/// + suara lewat jalur ALARM + bypass DND.
+/// Alasan — Riki minta notifikasi keras tetap bunyi + getar walau HP
+/// mode senyap/DND (penting untuk peluncuran: mitra yang HP-nya
+/// senyap tidak boleh kehilangan orderan). Dua lapis:
+///  1. `audioAttributesUsage: AudioAttributesUsage.alarm` di channel
+///     DAN detail: suara lewat STREAM_ALARM. Volume alarm terpisah
+///     dari volume dering — mode senyap biasa tidak membisukannya —
+///     dan alarm selalu lolos DND.
+///  2. Channel diatur `setBypassDnd(true)` lewat DndAccess
+///     (MethodChannel ke MainActivity). Hanya efektif bila mitra
+///     memberi izin "Akses Jangan Ganggu" di Pengaturan sistem;
+///     tanpa izin, Android mengabaikannya dan status di Beranda
+///     mitra menampilkan "belum diizinkan" dengan jujur.
+/// Channel baru lagi karena pengaturan channel yang SUDAH dibuat di
+/// HP tidak berubah walau kode diubah (pelajaran Phase 18b).
 class PartnerOrderNotifier {
   PartnerOrderNotifier._();
 
   static final PartnerOrderNotifier instance = PartnerOrderNotifier._();
 
   /// Channel AKTIF untuk orderan baru mitra.
-  static const String channelId = 'sewaan_new_order_v2';
+  static const String channelId = 'sewaan_new_order_v3';
 
-  /// Channel LAMA (Phase 18 dan sebelumnya). Tidak lagi dipakai;
+  /// Channel LAMA (Phase 18b dan sebelumnya). Tidak lagi dipakai;
   /// dihapus saat init supaya tidak tertinggal di pengaturan sistem.
-  static const String legacyChannelId = 'sewaan_new_order';
+  static const List<String> legacyChannelIds = [
+    'sewaan_new_order',
+    'sewaan_new_order_v2',
+  ];
 
   static const String channelName = 'Orderan baru';
   static const String channelDescription =
@@ -54,6 +64,7 @@ class PartnerOrderNotifier {
         playSound: true,
         enableVibration: true,
         vibrationPattern: vibrationPattern,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
       );
 
   static final AndroidNotificationDetails newOrderDetails =
@@ -67,6 +78,7 @@ class PartnerOrderNotifier {
         enableVibration: true,
         vibrationPattern: vibrationPattern,
         enableLights: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
       );
 
   final FlutterLocalNotificationsPlugin _plugin =
@@ -83,8 +95,15 @@ class PartnerOrderNotifier {
         >();
     // Hapus channel lama (mungkin bisu di HP ini), lalu buat channel
     // baru yang segar dengan suara + getar + importance max.
-    await android?.deleteNotificationChannel(legacyChannelId);
+    for (final legacy in legacyChannelIds) {
+      await android?.deleteNotificationChannel(legacy);
+    }
     await android?.createNotificationChannel(channel);
+    // Lapis 2 (Phase 26): minta channel menembus DND. Hanya efektif
+    // bila mitra memberi izin "Akses Jangan Ganggu"; tanpa izin,
+    // panggilan ini tidak berpengaruh (hasilnya diabaikan — status
+    // jujur ditampilkan di Beranda mitra).
+    await DndAccess.applyBypassDnd(channelId);
     await android?.requestNotificationsPermission();
     _ready = true;
   }
