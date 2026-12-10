@@ -156,11 +156,11 @@
   + ulang 30 detik + full-screen; hitung mundur 30 detik (bukan
   auto-tolak) masih harus ditambah. Pendekatan: full-screen
   intent -> layar "pesanan masuk" Flutter.
-- MODE LOKASI — perintah Riki 04:59 WIB: setelah ronde ojol,
-  sebelum Info Pelanggan. Hanya Urut/Pijit, Pangkas Rambut,
-  Cuci Motor, Cuci Mobil; "[Mitra] ke rumah Pelanggan" vs
-  "Pelanggan ke rumah [Mitra]"; harga boleh beda (+Rp10.000
-  saran kunjungan).
+- Mode Lokasi — TIDAK DIKERJAKAN. Perintah 04:59 WIB dibatalkan
+  Riki 05:00 WIB: gambar Urut/Pijit itu referensi video rekrut
+  tukang urut, bukan permintaan fitur. Mode Lokasi tetap TERKUNCI
+  9 Des dan belum dibangun; masuk antrean hanya bila Riki
+  sendiri memerintahkan.
 - Info Pelanggan untuk Mitra — MASIH MENUNGGU pilihan cakupan
   Riki (kartu di detail / riwayat pelanggan / keduanya). Jangan
   dibangun sebelum Riki memilih.
