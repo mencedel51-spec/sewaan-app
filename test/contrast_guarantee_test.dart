@@ -1,8 +1,9 @@
 // Verifikasi kontras (aturan baru 9 Des 2026): setiap pasangan teks/latar
 // wajib lolos di mode terang DAN mode gelap.
 //  - Kartu Garansi 7 hari: latar mint eksplisit #E8F5EE + judul Charcoal
-//    #172A35 (SewaanColors.onLight) + isi #3D5261 (onLightSoft) + ikon
-//    #006B4F. Semua eksplisit, sama di kedua mode.
+//    #172A35 (SewaanColors.onLight) + ikon #006B4F. Semua eksplisit,
+//    sama di kedua mode. (Phase 30: kalimat isi "Lapor lewat
+//    Pengaduan..." dihapus — kartu hanya berisi janji garansi.)
 //  - Placeholder pencarian: hint di atas fill input tema (putih di mode
 //    terang, #1E2E38 di mode gelap; hint gelap #9DB3A8).
 //  - Pasangan tema Beranda: tombol Pengaduan/Bantuan + kartu kategori.
@@ -111,22 +112,21 @@ void main() {
               find.descendant(of: banner, matching: find.byType(Text)),
             )
             .toList();
-        expect(texts.length, 2);
+        // Phase 30: hanya janji garansi (1 teks). Kalimat kedua
+        // ("Lapor lewat Pengaduan...") dihapus atas perintah Riki.
+        expect(texts.length, 1);
         final titleColor = texts[0].style!.color!;
-        final bodyColor = texts[1].style!.color!;
         final iconColor = tester
             .widget<Icon>(
               find.descendant(of: banner, matching: find.byType(Icon)),
             )
             .color!;
         final titleRatio = contrast(titleColor, cardColor);
-        final bodyRatio = contrast(bodyColor, cardColor);
         final iconRatio = contrast(iconColor, cardColor);
         // ignore: avoid_print
         print(
           'GARANSI mode=${mode.name} kartu=${_hex(cardColor)} '
           'judul=${_hex(titleColor)} rasio=${titleRatio.toStringAsFixed(2)} '
-          'isi=${_hex(bodyColor)} rasio=${bodyRatio.toStringAsFixed(2)} '
           'ikon=${_hex(iconColor)} rasio=${iconRatio.toStringAsFixed(2)}',
         );
         expect(
@@ -135,9 +135,7 @@ void main() {
           reason: 'latar kartu mint eksplisit, sama di kedua mode',
         );
         expect(titleColor, SewaanColors.onLight);
-        expect(bodyColor, SewaanColors.onLightSoft);
         expect(titleRatio, greaterThanOrEqualTo(4.5));
-        expect(bodyRatio, greaterThanOrEqualTo(4.5));
         expect(iconRatio, greaterThanOrEqualTo(3.0));
         await expectLater(
           banner,

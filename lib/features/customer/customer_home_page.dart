@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:sewaan/widgets/beranda_category_card.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 import 'package:go_router/go_router.dart';
 
@@ -206,12 +207,17 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                   );
                 }
                 return GridView.builder(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 0.85,
+                    crossAxisSpacing: 10,
+                    // Phase 30: kartu lebih tinggi (0.72) supaya judul
+                    // 2 baris + deskripsi 4 baris muat penuh tanpa
+                    // terpotong, dengan ruang napas bila font sistem
+                    // diperbesar. Dulu 0.85 — terlalu pendek untuk
+                    // nama/deskripsi terpanjang (laporan Riki 04:34).
+                    childAspectRatio: 0.72,
                   ),
                   // +1: kartu "Sewa Kontrakan" di posisi pertama (Phase 16).
                   // Kontrakan adalah kategori RENTAL pertama, bukan jasa —
@@ -220,75 +226,21 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                   itemCount: categories.length + 1,
                   itemBuilder: (context, index) {
                     if (index == 0) {
-                      return Card(
-                        child: InkWell(
-                          onTap: () => context.push('/customer/kontrakan'),
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  Icons.home,
-                                  size: 28,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Sewa Kontrakan',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                                Text(
-                                  'Bayar dulu lewat aplikasi, survei dulu boleh',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      return BerandaCategoryCard(
+                        icon: Icons.home,
+                        title: 'Sewa Kontrakan',
+                        description:
+                            'Bayar dulu lewat aplikasi, survei dulu boleh',
+                        onTap: () => context.push('/customer/kontrakan'),
                       );
                     }
                     final category = categories[index - 1];
-                    return Card(
-                      child: InkWell(
-                        onTap: () =>
-                            context.push('/customer/kategori/${category.slug}'),
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.home_repair_service,
-                                size: 28,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                sewaLabel(category.name),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              if (category.description != null)
-                                Text(
-                                  category.description!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodyMedium,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    return BerandaCategoryCard(
+                      icon: Icons.home_repair_service,
+                      title: sewaLabel(category.name),
+                      description: category.description ?? '',
+                      onTap: () =>
+                          context.push('/customer/kategori/${category.slug}'),
                     );
                   },
                 );
