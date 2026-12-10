@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 
@@ -43,6 +46,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _notesController = TextEditingController();
   final _landmarkController = TextEditingController();
   late Future<PartnerService> _future;
+
+  /// Foto depan rumah (Phase 21, opsional): dipilih dari galeri,
+  /// diunggah saat pesanan dibuat.
+  XFile? _housePhoto;
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
   String _paymentMethod = 'cash';
@@ -168,12 +175,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return;
     }
     setState(() => _submitting = true);
+    // Foto depan rumah (Phase 21): unggah dulu supaya URL-nya bisa
+    // tersimpan bersama pesanan. Bila unggah gagal, batalkan submit
+    // dengan jujur — pelanggan bisa hapus foto lalu lanjut tanpa foto.
+    String? housePhotoUrl;
+    if (_housePhoto != null) {
+      final upload = await _bookings.uploadHousePhoto(_housePhoto!);
+      switch (upload) {
+        case Ok(:final value):
+          housePhotoUrl = value;
+        case Fail(:final message):
+          if (!mounted) return;
+          setState(() => _submitting = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$message Hapus foto untuk lanjut tanpa foto.'),
+            ),
+          );
+          return;
+      }
+    }
     final result = await _bookings.createBooking(
       partnerServiceId: widget.partnerServiceId,
       address: _addressController.text.trim(),
         addressId: _selectedSavedAddress?.id,
       latitude: _pinLat,
       longitude: _pinLng,
+      housePhotoUrl: housePhotoUrl,
       scheduledAt: _scheduledAt,
       notes: _notesController.text.trim().isEmpty
           ? null
@@ -210,9 +238,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
           );
         }
       case Fail(:final message):
+        // Bila kolom house_photo_url belum ada di cloud (migrasi 0025
+        // belum didorong), beri pesan yang jelas — bukan error mentah.
+        final friendly =
+            _housePhoto != null && message.contains('house_photo_url')
+            ? 'Foto depan rumah belum bisa disimpan (pengaturan database belum diperbarui). Hapus foto lalu coba lagi.'
+            : message;
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(message)));
+            .showSnackBar(SnackBar(content: Text(friendly)));
     }
+  }
+
+  Future<void> _pickHousePhoto() async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+    setState(() => _housePhoto = picked);
   }
 
   String _unitLabel(PartnerService offer) {
@@ -404,6 +447,52 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     _pinLng = point.longitude;
                   }),
                 ),
+                const SizedBox(height: 16),
+                // Foto depan rumah (Phase 21, opsional): membantu mitra
+                // menemukan rumah. Diunggah saat pesanan dibuat; mitra
+                // melihatnya di detail pesanan.
+                Text(
+                  'Foto Depan Rumah (opsional)',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Foto tampak depan rumah Anda — mitra melihatnya di detail pesanan supaya lebih mudah menemukan rumah.',
+                ),
+                const SizedBox(height: 8),
+                if (_housePhoto != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.file(
+                      File(_housePhoto!.path),
+                      height: 180,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _pickHousePhoto,
+                        icon: const Icon(Icons.photo_library),
+                        label: const Text('Ganti Foto'),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        onPressed: () =>
+                            setState(() => _housePhoto = null),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Hapus'),
+                      ),
+                    ],
+                  ),
+                ] else
+                  OutlinedButton.icon(
+                    onPressed: _pickHousePhoto,
+                    icon: const Icon(Icons.add_a_photo),
+                    label: const Text('Pilih Foto Depan Rumah'),
+                  ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _notesController,

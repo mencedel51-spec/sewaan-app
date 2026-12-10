@@ -2,9 +2,14 @@
 // Perubahan status HANYA lewat Edge Function transition-booking
 // (memanggil transition_booking() di server). Repository ini TIDAK
 // PERNAH update kolom status secara langsung.
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/errors.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
+import '../../features/booking/house_photo.dart';
 import '../models/booking.dart';
 import 'payment_repository.dart';
 
@@ -93,6 +98,7 @@ class BookingRepository {
     String? addressId,
     double? latitude,
     double? longitude,
+    String? housePhotoUrl,
     String paymentMethod = 'cash',
     int quantity = 1,
   }) async {
@@ -186,6 +192,11 @@ class BookingRepository {
             // menolak — jalankan push migrasi 0021 dulu (lihat laporan).
             if (latitude != null) 'latitude': latitude,
             if (longitude != null) 'longitude': longitude,
+            // Foto depan rumah (migrasi 0025): hanya bila pelanggan
+            // melampirkan foto. Tanpa kolom ini di cloud, insert
+            // menolak — jalankan push migrasi 0025 dulu (lihat laporan).
+            if (housePhotoUrl != null && housePhotoUrl.isNotEmpty)
+              'house_photo_url': housePhotoUrl,
           })
           .select()
           .single();
@@ -232,6 +243,33 @@ class BookingRepository {
       return Result.ok(booking);
     } catch (e) {
       return Result.fail(e.toString());
+    }
+  }
+
+  /// Unggah foto depan rumah ke bucket booking_house_photos (migrasi
+  /// 0025), di folder pengguna sendiri (`<uid>/...`). Mengembalikan
+  /// URL publik. Dipakai checkout SEBELUM createBooking, supaya URL
+  /// bisa langsung tersimpan bersama pesanan. Pola yang sama dengan
+  /// KontrakanRepository.uploadPhoto.
+  Future<Result<String>> uploadHousePhoto(XFile picked) async {
+    try {
+      final userId = SewaanSupabase.userId;
+      if (userId == null) return const Fail('Anda harus masuk dulu.');
+      final file = File(picked.path);
+      final path = housePhotoPath(
+        userId: userId,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+        ext: safeHousePhotoExtension(picked.path),
+      );
+      await SewaanSupabase.client.storage
+          .from(housePhotoBucket)
+          .upload(path, file);
+      final url = SewaanSupabase.client.storage
+          .from(housePhotoBucket)
+          .getPublicUrl(path);
+      return Ok(url);
+    } catch (e) {
+      return Fail('Foto gagal diunggah: $e');
     }
   }
 }

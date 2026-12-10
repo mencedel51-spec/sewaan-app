@@ -30,6 +30,10 @@ class Booking {
   final String? notes;
   final DateTime createdAt;
 
+  /// URL publik foto depan rumah (opsional, migrasi 0025).
+  /// Null bila pelanggan tidak melampirkan foto saat checkout.
+  final String? housePhotoUrl;
+
   /// Waktu pesanan menjadi 'completed' (diisi transition_booking,
   /// migrasi 0003; null untuk pesanan yang belum selesai). Dipakai
   /// pengingat penilaian (Phase 20) — BUKAN updated_at, supaya
@@ -58,6 +62,7 @@ class Booking {
     this.notes,
     required this.createdAt,
     this.completedAt,
+    this.housePhotoUrl,
   });
 
   /// Label status Bahasa Indonesia (selalu tampil bersama warna).
@@ -101,5 +106,6 @@ class Booking {
     completedAt: json['completed_at'] == null
         ? null
         : DateTime.parse(json['completed_at'] as String),
+    housePhotoUrl: json['house_photo_url'] as String?,
   );
 }

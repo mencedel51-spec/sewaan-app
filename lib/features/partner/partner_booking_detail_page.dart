@@ -333,6 +333,64 @@ class _PartnerBookingDetailPageState
                 ),
               ),
             ],
+            // Foto depan rumah (Phase 21, migrasi 0025): hanya untuk
+            // mitra pemilik pesanan ini. Ketuk untuk melihat besar.
+            if (booking.housePhotoUrl?.trim().isNotEmpty ?? false) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Foto Depan Rumah',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: () => showDialog(
+                  context: context,
+                  builder: (_) => Dialog(
+                    insetPadding: const EdgeInsets.all(16),
+                    child: InteractiveViewer(
+                      child: Image.network(
+                        booking.housePhotoUrl!.trim(),
+                        errorBuilder: (_, _, _) => const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'Foto tidak bisa dimuat. Cek koneksi lalu buka lagi.',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    booking.housePhotoUrl!.trim(),
+                    height: 200,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return const SizedBox(
+                        height: 200,
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    },
+                    errorBuilder: (_, _, _) => const SizedBox(
+                      height: 200,
+                      child: Center(
+                        child: Text(
+                          'Foto tidak bisa dimuat. Cek koneksi lalu buka lagi.',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Ketuk foto untuk melihat lebih besar.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ],
             // Pin lokasi rumah (Phase 15, migrasi 0021): peta kecil
             // hanya untuk mitra pemilik pesanan ini. Bila pelanggan
             // tidak menandai pin, bagian ini tidak tampil.
