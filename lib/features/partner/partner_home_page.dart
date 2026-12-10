@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/money.dart';
+import '../../core/partner_notified_orders.dart';
 import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
@@ -35,8 +36,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
   final _repo = PartnerRepository();
   late Future<Result<Map<String, dynamic>?>> _profile;
   Timer? _pollTimer;
-  final Set<String> _knownPendingIds = {};
-  bool _pollSeeded = false;
+
+  /// Phase 18: ID pesanan yang sudah dinotifikasi, PERSISTEN
+  /// (SharedPreferences). Dulu hanya di memori + seed saat halaman
+  /// dibuka menelan semua pesanan pending — pesanan yang masuk saat
+  /// aplikasi tutup tidak pernah dibunyikan.
+  List<String> _notifiedIds = [];
+  bool _notifiedLoaded = false;
   String? _pollPartnerId;
   late Future<Result<List<Map<String, dynamic>>>> _orders;
   final _displayRepo = DisplaySettingsRepository();
@@ -79,43 +85,43 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
     });
   }
 
-  void _startPolling(String partnerId) {
+  Future<void> _startPolling(String partnerId) async {
     if (_pollPartnerId == partnerId && _pollTimer != null) return;
     _pollTimer?.cancel();
     _pollPartnerId = partnerId;
-    _pollSeeded = false;
-    _knownPendingIds.clear();
+    // Muat daftar yang sudah dinotifikasi SEBELUM polling pertama:
+    // bila polling jalan dengan daftar kosong, semua pesanan pending
+    // lama akan dibunyikan ulang.
+    _notifiedIds = await PartnerNotifiedOrderStore.load();
+    if (!mounted) return;
+    _notifiedLoaded = true;
     _pollTimer = Timer.periodic(
       const Duration(seconds: 30),
       (_) => _pollNewOrders(partnerId),
     );
-    // Seed langsung saat halaman dibuka, bukan 30 detik kemudian: pesanan
-    // yang masuk di jeda itu sebelumnya ikut ter-seed dan tidak pernah
-    // memicu notifikasi. Seed di sini hanya menelan pesanan yang sudah
-    // pending sebelum halaman dibuka; pesanan baru setelahnya tetap
-    // memicu notifikasi di polling berikutnya.
+    // Polling pertama langsung saat halaman dibuka (Phase 18): pesanan
+    // yang masuk saat aplikasi tutup ikut dibunyikan di sini — bukan
+    // ditelan seperti seed dulu.
     unawaited(_pollNewOrders(partnerId));
   }
 
   Future<void> _pollNewOrders(String partnerId) async {
     final result = await _repo.myBookings(partnerId);
     if (!mounted) return;
+    if (partnerId != _pollPartnerId) return;
     if (result is! Ok<List<Map<String, dynamic>>>) return;
+    // Daftar belum dimuat — jangan bunyikan apa-apa dulu.
+    if (!_notifiedLoaded) return;
     final orders = result.value;
     final pendingIds = orders
         .where((b) => b['status'] == 'pending')
         .map((b) => b['id'] as String)
         .toSet();
-    if (!_pollSeeded) {
-      _pollSeeded = true;
-      _knownPendingIds.addAll(pendingIds);
-      return;
-    }
-    final fresh = pendingIds.difference(_knownPendingIds);
-    if (fresh.isEmpty) {
-      _knownPendingIds.addAll(pendingIds);
-      return;
-    }
+    final fresh = freshPendingIds(
+      pendingIds: pendingIds,
+      notifiedIds: _notifiedIds.toSet(),
+    );
+    if (fresh.isEmpty) return;
     for (final id in fresh) {
       final order = orders.firstWhere((b) => b['id'] == id);
       await PartnerOrderNotifier.instance.showNewOrder(
@@ -123,7 +129,10 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage> {
         totalLabel: formatRupiah((order['total_price'] as num?)?.toInt() ?? 0),
       );
     }
-    _knownPendingIds.addAll(pendingIds);
+    // Catat PERSISTEN sebelum refresh UI, supaya restart di tengah
+    // jalan tidak membunyikan ulang pesanan yang sama.
+    _notifiedIds = mergeNotifiedIds(existing: _notifiedIds, fresh: fresh);
+    await PartnerNotifiedOrderStore.save(_notifiedIds);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
