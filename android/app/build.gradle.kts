@@ -45,15 +45,41 @@ android {
         }
     }
 
+    // Signing release tetap (keystore SEWAAN, hanya ada di GitHub Secrets).
+    // Bila env var tidak ada (build lokal tanpa secret), konfigurasi ini
+    // dibiarkan kosong dan build release memakai debug key seperti semula.
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            val keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+            val keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            if (keystorePath != null && keystorePassword != null
+                && keyAlias != null && keyPassword != null
+            ) {
+                storeFile = file(keystorePath)
+                storeType = "PKCS12"
+                storePassword = keystorePassword
+                this.keyAlias = keyAlias
+                this.keyPassword = keyPassword
+            }
+        }
+    }
+
     lint {
         checkReleaseBuilds = false
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Pakai keystore release tetap bila env var tersedia (build Actions);
+            // bila tidak, tetap memakai debug key supaya `flutter run --release` lokal jalan.
+            val hasReleaseKey = System.getenv("ANDROID_KEYSTORE_PATH") != null
+                    && System.getenv("ANDROID_KEYSTORE_PASSWORD") != null
+                    && System.getenv("ANDROID_KEY_ALIAS") != null
+                    && System.getenv("ANDROID_KEY_PASSWORD") != null
+            signingConfig = if (hasReleaseKey) signingConfigs.getByName("release")
+            else signingConfigs.getByName("debug")
         }
     }
 }
