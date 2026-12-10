@@ -2,6 +2,8 @@
 # Dijalankan manual: tab Actions → "Build SEWAAN APKs" → Run workflow
 # atau dari terminal: gh workflow run build-apks.yml
 # Kredensial Supabase diambil dari GitHub Secrets (SUPABASE_URL, SUPABASE_ANON_KEY).
+# Keystore release tetap juga hanya ada di GitHub Secrets (ANDROID_KEYSTORE_BASE64,
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD).
 # JANGAN pernah hardcode kunci di file ini atau di mana pun di repo.
 name: Build SEWAAN APKs
 
@@ -39,13 +41,28 @@ jobs:
       - name: Tests (kontras + notifikasi)
         run: flutter test
 
+      - name: Restore release keystore
+        # Keystore release tetap hanya ada di GitHub Secrets (ANDROID_KEYSTORE_BASE64).
+        # File ini TIDAK pernah di-commit; .gitignore sudah menutup *.keystore.
+        run: printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/sewaan-release.keystore
+
       - name: Build APK SEWAAN (konsumen)
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/sewaan-release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: >
           flutter build apk --release --flavor consumer -t lib/main.dart
           --dart-define SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Build APK SEWAAN MITRA
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/sewaan-release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: >
           flutter build apk --release --flavor partner -t lib/main_partner.dart
           --dart-define SUPABASE_URL=${{ secrets.SUPABASE_URL }}
