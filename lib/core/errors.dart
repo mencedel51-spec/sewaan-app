@@ -27,6 +27,16 @@ class SewaanErrorMessages {
         text.contains('does not exist')) {
       return 'Database belum siap: tabel yang dibutuhkan belum ada di Supabase Cloud. Migrasi masih menunggu persetujuan pemilik.';
     }
+    // 42501 (Phase 16/17): GRANT tabel belum diberikan — mis. halaman
+    // "Kontrakan Saya" 11 Des 00:55 WIB. Jangan sembunyikan di balik
+    // pesan generik: sebut penyebab + apa yang harus dilakukan.
+    if (text.contains('42501') ||
+        text.contains('permission denied for table') ||
+        text.contains('insufficient_privilege')) {
+      return 'Izin database belum diberikan (42501): tabel ini belum bisa '
+          'diakses dari aplikasi. Perbaikan sudah disiapkan — minta admin '
+          'mendorong migrasi terbaru, lalu coba lagi.';
+    }
     if (text.contains('23503') ||
         text.contains('violates foreign key') ||
         text.contains('_fkey')) {
