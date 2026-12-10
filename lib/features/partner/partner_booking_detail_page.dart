@@ -26,6 +26,7 @@ import '../booking/accept_gate.dart';
 import '../booking/booking_location.dart';
 import '../booking/booking_timeline.dart';
 import '../booking/order_help.dart';
+import 'reject_reason.dart';
 import '../maps/sewaan_map.dart';
 import 'partner_orders_page.dart';
 import 'partner_today_schedule.dart';
@@ -139,7 +140,7 @@ class _PartnerBookingDetailPageState
     final r = await _repo.transitionBooking(
       bookingId: widget.bookingId,
       toStatus: toStatus,
-      note: note ?? 'Mitra: $toStatus',
+      note: transitionNote(toStatus: toStatus, reason: note),
     );
     if (!mounted) return;
     setState(() => _busyAction = null);
@@ -189,46 +190,12 @@ class _PartnerBookingDetailPageState
   }
 
   /// Tolak wajib alasan (transition_booking menolak p_note kosong).
-  /// Tanyakan alasannya dulu lewat dialog; alasan ini yang diterima
-  /// pelanggan di notifikasi penolakan.
+  /// Tanyakan alasannya dulu lewat dialog bersama (reject_reason.dart);
+  /// alasan ini yang diterima pelanggan di notifikasi penolakan.
+  /// Batal di dialog = tidak ada transisi.
   Future<void> _reject() async {
-    final reasonController = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            title: const Text('Tolak pesanan'),
-            content: TextField(
-              controller: reasonController,
-              autofocus: true,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Alasan penolakan (wajib)',
-                hintText: 'cth: jadwal bentrok',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (_) => setDialogState(() {}),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Batal'),
-              ),
-              FilledButton(
-                onPressed: reasonController.text.trim().isEmpty
-                    ? null
-                    : () => Navigator.of(context)
-                        .pop(reasonController.text.trim()),
-                child: const Text('Tolak Pesanan'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    reasonController.dispose();
-    if (reason == null || reason.isEmpty) return;
+    final reason = await askRejectReason(context);
+    if (reason == null) return;
     await _transition('rejected', note: reason);
   }
 

@@ -20,6 +20,7 @@ import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../booking/accept_gate.dart';
 import '../booking/order_help.dart';
+import 'reject_reason.dart';
 
 const Map<String, String> bookingStatusLabels = {
   'pending': 'Baru',
@@ -85,13 +86,14 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
 
   Future<void> _transition(
     Map<String, dynamic> booking,
-    String toStatus,
-  ) async {
+    String toStatus, {
+    String? note,
+  }) async {
     setState(() => _busyId = booking['id'] as String);
     final r = await _repo.transitionBooking(
       bookingId: booking['id'] as String,
       toStatus: toStatus,
-      note: 'Mitra: $toStatus',
+      note: transitionNote(toStatus: toStatus, reason: note),
     );
     if (!mounted) return;
     setState(() => _busyId = null);
@@ -114,6 +116,17 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
     if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
       _load(profile.value!['id'] as String);
     }
+  }
+
+  /// Tolak dari DAFTAR Pesanan (Phase 25): WAJIB dialog alasan yang
+  /// sama seperti di Detail. Dulu tombol ini langsung memanggil
+  /// _transition tanpa bertanya, jadi yang tercatat hanya placeholder
+  /// 'Mitra: rejected' (bukti live 11 Des 03:07 WIB). Batal di dialog
+  /// = tidak ada transisi.
+  Future<void> _reject(Map<String, dynamic> booking) async {
+    final reason = await askRejectReason(context);
+    if (reason == null) return;
+    await _transition(booking, 'rejected', note: reason);
   }
 
   @override
@@ -311,7 +324,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                         child: const Text('Terima'),
                       ),
                       OutlinedButton(
-                        onPressed: () => _transition(b, 'rejected'),
+                        onPressed: () => _reject(b),
                         child: const Text('Tolak'),
                       ),
                     ],
