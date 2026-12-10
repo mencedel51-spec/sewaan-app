@@ -224,6 +224,41 @@ class PartnerRepository {
     }
   }
 
+  /// Klaim pembayaran per pesanan (Phase 17, gate Terima non-tunai).
+  ///
+  /// Mengembalikan peta bookingId -> waktu klaim pelanggan
+  /// (payments.transfer_claimed_at). Entri ada bila baris payments
+  /// ditemukan; nilai null berarti ada baris tapi belum diklaim.
+  /// Bila beberapa baris pembayaran ada untuk satu pesanan, klaim
+  /// mana pun membuka gate (yang sudah diklaim yang dipakai).
+  /// (RLS payments_select, migrasi 0002) — pola yang sama dengan
+  /// [myPayments].
+  Future<Result<Map<String, DateTime?>>> paymentClaims(
+    List<String> bookingIds,
+  ) async {
+    try {
+      if (bookingIds.isEmpty) return const Ok({});
+      final rows = await SewaanSupabase.client
+          .from('payments')
+          .select('booking_id, transfer_claimed_at')
+          .inFilter('booking_id', bookingIds);
+      final claims = <String, DateTime?>{};
+      for (final row in rows as List) {
+        final id = row['booking_id'] as String;
+        final raw = row['transfer_claimed_at'] as String?;
+        final claimed = raw == null ? null : DateTime.tryParse(raw);
+        final existing = claims[id];
+        if (!claims.containsKey(id) ||
+            (existing == null && claimed != null)) {
+          claims[id] = claimed;
+        }
+      }
+      return Ok(claims);
+    } catch (e) {
+      return Fail('Tidak bisa memuat status pembayaran: $e');
+    }
+  }
+
   /// Moves a booking through the state machine (RPC, migration 0003).
   Future<Result<void>> transitionBooking({
     required String bookingId,

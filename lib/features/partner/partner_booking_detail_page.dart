@@ -22,6 +22,7 @@ import '../../core/sewa_label.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../../widgets/loading.dart';
+import '../booking/accept_gate.dart';
 import '../booking/booking_location.dart';
 import '../booking/booking_timeline.dart';
 import '../booking/order_help.dart';
@@ -44,10 +45,18 @@ class _Loaded {
     required this.booking,
     required this.customerName,
     required this.serviceName,
+    required this.hasPaymentRow,
+    required this.paymentClaimedAt,
   });
   final Booking booking;
   final String customerName;
   final String serviceName;
+
+  /// Phase 17 (gate Terima): ada baris payments untuk pesanan ini?
+  final bool hasPaymentRow;
+
+  /// Phase 17: waktu pelanggan mengklaim sudah bayar (null = belum).
+  final DateTime? paymentClaimedAt;
 }
 
 class PartnerBookingDetailPage extends StatefulWidget {
@@ -102,10 +111,17 @@ class _PartnerBookingDetailPageState
             }
           }
         }
+        // Phase 17 (gate Terima): status klaim pembayaran non-tunai.
+        // Gagal memuat klaim tidak memblokir di UI — database tetap
+        // menegakkan gate; di sini _Loaded cukup membawa "tidak tahu".
+        final claims = await _repo.paymentClaims([value.id]);
+        final claimMap = claims.isOk ? claims.value ?? {} : {};
         return _Loaded(
           booking: value,
           customerName: customerName,
           serviceName: serviceName,
+          hasPaymentRow: claimMap.containsKey(value.id),
+          paymentClaimedAt: claimMap[value.id],
         );
       case Fail(:final message):
         throw Exception(message);
@@ -200,6 +216,14 @@ class _PartnerBookingDetailPageState
     final booking = loaded.booking;
     final color = SewaanColors.forBookingStatus(booking.status);
     final destination = _navigationDestination(booking);
+    // Phase 17 (gate Terima): pesanan QRIS/transfer belum diklaim
+    // pelanggan tidak bisa diterima mitra. Tunai tidak kena gate.
+    final acceptBlocked = booking.status == 'pending' &&
+        acceptBlockedByPayment(
+          paymentMethod: booking.paymentMethod,
+          hasPaymentRow: loaded.hasPaymentRow,
+          transferClaimedAt: loaded.paymentClaimedAt,
+        );
     return Scaffold(
       appBar: AppBar(title: Text(booking.bookingCode)),
       body: SingleChildScrollView(
@@ -238,6 +262,21 @@ class _PartnerBookingDetailPageState
             Text('Total: ${formatRupiah(booking.totalPrice)}'),
             Text('Jumlah: ${booking.quantity}'),
             Text('Bayar: ${booking.paymentMethod ?? '-'}'),
+            // Phase 17: status klaim pembayaran, supaya mitra tahu
+            // kenapa Terima (belum) bisa ditekan.
+            if (booking.paymentMethod != null &&
+                booking.paymentMethod != 'cash')
+              Text(
+                loaded.paymentClaimedAt != null
+                    ? 'Pelanggan sudah mengklaim bayar — pesanan bisa diterima.'
+                    : 'Pelanggan belum mengklaim bayar.',
+                style: TextStyle(
+                  color: loaded.paymentClaimedAt != null
+                      ? Colors.green.shade800
+                      : Colors.amber.shade900,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             const SizedBox(height: 8),
             Text('Jadwal: ${booking.scheduledAt.toLocal()}'),
             const SizedBox(height: 16),
@@ -360,6 +399,24 @@ class _PartnerBookingDetailPageState
               ),
             ],
             const SizedBox(height: 16),
+            // Phase 17: penjelasan gate Terima — tombol Terima nonaktif
+            // sampai pelanggan mengklaim sudah bayar.
+            if (acceptBlocked) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber.shade300),
+                ),
+                child: const Text(
+                  acceptBlockedMessage,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (_busyAction != null)
               const LinearProgressIndicator()
             else
@@ -368,7 +425,9 @@ class _PartnerBookingDetailPageState
                 children: [
                   if (booking.status == 'pending') ...[
                     FilledButton(
-                      onPressed: () => _transition('accepted'),
+                      onPressed: acceptBlocked
+                          ? null
+                          : () => _transition('accepted'),
                       child: const Text('Terima'),
                     ),
                     OutlinedButton(

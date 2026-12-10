@@ -18,6 +18,7 @@ import '../maps/partner_live_sharing_tile.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
+import '../booking/accept_gate.dart';
 import '../booking/order_help.dart';
 
 const Map<String, String> bookingStatusLabels = {
@@ -45,16 +46,40 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   Future<Result<List<Map<String, dynamic>>>>? _orders;
   String? _busyId;
 
+  /// Phase 17 (gate Terima): bookingId -> waktu klaim bayar pelanggan.
+  /// Entri ada bila baris payments ditemukan; nilai null = belum klaim.
+  Map<String, DateTime?> _claims = {};
+
   @override
   void initState() {
     super.initState();
     _profile = _repo.myProfile();
   }
 
+  /// Muat pesanan + klaim pembayaran untuk pesanan pending, supaya
+  /// tombol Terima bisa digate di UI (database tetap penegak utama).
+  Future<Result<List<Map<String, dynamic>>>> _loadAndClaims(
+    String partnerId,
+  ) async {
+    final orders = await _repo.myBookings(partnerId);
+    if (orders is Ok<List<Map<String, dynamic>>>) {
+      final pendingIds = orders.value
+          .where((b) => b['status'] == 'pending')
+          .map((b) => b['id'] as String)
+          .toList();
+      if (pendingIds.isNotEmpty) {
+        final claims = await _repo.paymentClaims(pendingIds);
+        if (claims.isOk && mounted) {
+          setState(() => _claims = claims.value ?? {});
+        }
+      }
+    }
+    return orders;
+  }
+
   Future<void> _load(String partnerId) async {
-    final orders = _repo.myBookings(partnerId);
     setState(() {
-      _orders = orders;
+      _orders = _loadAndClaims(partnerId);
     });
   }
 
@@ -118,7 +143,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
               ),
             );
           }
-          _orders ??= _repo.myBookings(profile['id'] as String);
+          _orders ??= _loadAndClaims(profile['id'] as String);
           return _ordersView(
             profile['id'] as String,
             profile['is_online'] == true,
@@ -198,6 +223,17 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   Widget _card(Map<String, dynamic> b, String partnerId, bool isOnline) {
     final status = (b['status'] as String?) ?? 'pending';
     final busy = _busyId == b['id'];
+    // Phase 17 (gate Terima): pesanan QRIS/transfer belum diklaim
+    // pelanggan tidak bisa diterima mitra. Bila tidak ada baris
+    // pembayaran yang tercatat, UI tidak memblokir — database tetap
+    // menegakkan gate.
+    final bookingId = b['id'] as String;
+    final acceptBlocked = status == 'pending' &&
+        acceptBlockedByPayment(
+          paymentMethod: b['payment_method'] as String?,
+          hasPaymentRow: _claims.containsKey(bookingId),
+          transferClaimedAt: _claims[bookingId],
+        );
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Padding(
@@ -223,6 +259,15 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
               '  -  Bayar: ${b['payment_method'] ?? '-'}',
             ),
             Text('Jumlah: ${b['quantity'] ?? 1}'),
+            // Phase 17: penjelasan gate Terima.
+            if (acceptBlocked)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  acceptBlockedMessage,
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
             if (LiveLocationService.isLiveStatus(status))
               PartnerLiveSharingTile(
                 partnerId: partnerId,
@@ -260,7 +305,9 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                       ),
                     if (status == 'pending') ...[
                       FilledButton(
-                        onPressed: () => _transition(b, 'accepted'),
+                        onPressed: acceptBlocked
+                            ? null
+                            : () => _transition(b, 'accepted'),
                         child: const Text('Terima'),
                       ),
                       OutlinedButton(
