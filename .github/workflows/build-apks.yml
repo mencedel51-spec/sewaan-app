@@ -36,8 +36,8 @@ jobs:
       # 114 info yang sudah ada tidak boleh menggagalkan build; error dan warning tetap menggagalkan.
         run: flutter analyze --no-fatal-infos
 
-      - name: Contrast tests (aturan kontras Riki)
-        run: flutter test test/display_settings_contrast_test.dart test/contrast_guarantee_test.dart
+      - name: Tests (kontras + notifikasi)
+        run: flutter test
 
       - name: Build APK SEWAAN (konsumen)
         run: >
