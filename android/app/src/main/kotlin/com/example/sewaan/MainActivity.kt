@@ -1,6 +1,7 @@
 package com.example.sewaan
 
-// SEWAAN — MethodChannel "sewaan/dnd_access" (Phase 26).
+// SEWAAN — MethodChannel "sewaan/dnd_access" (Phase 26) +
+// "sewaan/vibrate" (Phase 29).
 //
 // Notifikasi keras mitra harus tetap bunyi + getar walau HP mode
 // senyap/DND. Dua lapis (lihat lib/core/partner_order_notifier.dart):
@@ -11,7 +12,16 @@ package com.example.sewaan
 //     senyap tanpa izin itu; tanpa izin, panggilan di sini tidak
 //     berpengaruh dan aplikasi menampilkan status "belum diizinkan".
 //
-// Metode:
+// Phase 29 — getar langsung: getar channel notifikasi ditekan mode
+// senyap (uji Riki 11 Des 04:26 WIB: bunyi jalan, getar tidak).
+// MethodChannel "sewaan/vibrate" memicu android.os.Vibrator secara
+// langsung — panggilan perangkat keras ini TIDAK ditekan mode senyap
+// maupun DND. Metode:
+//  - vibrateNewOrder {pattern} -> Boolean (API 26+: VibrationEffect
+//    waveform; di bawah itu vibrate(pattern, -1) legacy).
+//  - cancelVibration -> hentikan getar yang sedang berjalan.
+//
+// Metode DND:
 //  - isDndAccessGranted -> Boolean (API 23+; di bawah itu tidak ada
 //    pembatasan DND, jadi true).
 //  - applyBypassDnd {channelId} -> Boolean, true hanya bila izin
@@ -24,6 +34,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -48,6 +60,52 @@ class MainActivity : FlutterActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+        // Phase 29: getar langsung (android.os.Vibrator). Dipanggil
+        // tiap orderan baru masuk — tidak ditekan mode senyap/DND,
+        // tidak seperti getar channel notifikasi (uji 11 Des 04:26
+        // WIB: bunyi jalan, getar channel tidak).
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "sewaan/vibrate",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "vibrateNewOrder" -> {
+                    val pattern = call.argument<List<Int>>("pattern")
+                    result.success(vibratePattern(pattern))
+                }
+                "cancelVibration" -> {
+                    vibrator()?.cancel()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun vibrator(): Vibrator? =
+        getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+
+    /// Getar satu pola penuh (tanpa ulang). Pola: [tunda, getar,
+    /// jeda, getar, ...] dalam milidetik. Pola kosong / tidak valid
+    /// -> false, tanpa crash.
+    private fun vibratePattern(pattern: List<Int>?): Boolean {
+        if (pattern.isNullOrEmpty()) return false
+        val vibrator = vibrator() ?: return false
+        if (!vibrator.hasVibrator()) return false
+        val timings = pattern.map { it.toLong() }.toLongArray()
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator.vibrate(
+                    VibrationEffect.createWaveform(timings, -1),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(timings, -1)
+            }
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 

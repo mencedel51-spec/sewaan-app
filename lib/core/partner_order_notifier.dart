@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'dnd_access.dart';
 import 'notification_inbox.dart';
+import 'strong_vibration.dart';
 
 /// Notifikasi lokal yang kuat untuk mitra saat ada orderan baru.
 ///
@@ -30,6 +32,38 @@ import 'notification_inbox.dart';
 ///     mitra menampilkan "belum diizinkan" dengan jujur.
 /// Channel baru lagi karena pengaturan channel yang SUDAH dibuat di
 /// HP tidak berubah walau kode diubah (pelajaran Phase 18b).
+///
+/// Phase 29 (11 Des 2026): gaya ojol — diagnosis + perbaikan.
+/// DIAGNOSIS getar hilang (uji Riki 11 Des 04:26 WIB, pesanan 0011):
+/// bunyi JALAN tapi getar TIDAK. Channel v3 sudah benar
+/// (`enableVibration` + pola eksplisit); yang menekan getar adalah
+/// SISTEM: getar channel notifikasi mengikuti mode dering HP — dalam
+/// mode senyap Android menekan getar notifikasi, sementara suara
+/// jalur alarm lolos. Jadi mengandalkan getar channel saja tidak
+/// pernah cukup.
+/// PERBAIKAN:
+///  1. Getar LANGSUNG lewat `android.os.Vibrator` (StrongVibration,
+///     MethodChannel `sewaan/vibrate`) tiap orderan baru masuk —
+///     panggilan perangkat keras ini TIDAK ditekan mode senyap/DND.
+///     Getar channel tetap dipertahankan sebagai lapisan kedua.
+///  2. Notifikasi `ongoing` (tidak bisa di-swipe hilang) sampai
+///     mitra bertindak; dibatalkan saat pesanan tidak lagi pending.
+///  3. Tombol aksi TERIMA / TOLAK di notifikasi. Ketuk TERIMA:
+///     aplikasi dibuka ke detail pesanan dan transisi Terima dicoba
+///     langsung (gagal -> mitra mengetuk Terima manual di detail).
+///     TOLAK membuka detail karena penolakan WAJIB alasan (Phase 25)
+///     yang tidak bisa diketik dari notifikasi.
+///  4. Ulangi bunyi + getar tiap 30 detik selama pesanan masih
+///     pending dan belum direspons (maks 10x ≈ 5 menit, lihat
+///     partner_notified_orders.dart) — seperti ojol yang terus
+///     mengingatkan sampai driver merespons.
+///  5. `fullScreenIntent` + kategori alarm: tampil penuh di layar
+///     kunci / heads-up di atas aplikasi lain (butuh izin
+///     USE_FULL_SCREEN_INTENT di manifest; tanpa izin itu pun
+///     notifikasi tetap muncul sebagai heads-up biasa).
+///  6. ID notifikasi stabil per pesanan (bukan hashCode acak) supaya
+///     pengulangan memperbarui notifikasi yang sama dan pembatalan
+///     setelah restart aplikasi tetap mengenai notifikasi yang benar.
 class PartnerOrderNotifier {
   PartnerOrderNotifier._();
 
@@ -49,10 +83,16 @@ class PartnerOrderNotifier {
   static const String channelDescription =
       'Notifikasi orderan baru untuk mitra';
 
+  /// ID aksi tombol di notifikasi orderan baru.
+  static const String acceptActionId = 'terima';
+  static const String rejectActionId = 'tolak';
+
   /// Pola getar eksplisit: langsung getar 500ms, jeda 200ms, getar
   /// 500ms, jeda 200ms, getar 500ms. Lebih keras didengar/dirasakan
   /// daripada mengandalkan pola default sistem. (Int64List, bukan
   /// List<int> — itu tipe yang diminta plugin notifikasi.)
+  /// Catatan Phase 29: ini lapisan KEDUA. Getar yang menembus senyap
+  /// adalah getar langsung StrongVibration (lihat di atas).
   static final Int64List vibrationPattern =
       Int64List.fromList(const [0, 500, 200, 500, 200, 500]);
 
@@ -80,16 +120,85 @@ class PartnerOrderNotifier {
         vibrationPattern: vibrationPattern,
         enableLights: true,
         audioAttributesUsage: AudioAttributesUsage.alarm,
+        // Phase 29, gaya ojol:
+        // - ongoing: tidak bisa di-swipe hilang sampai mitra bertindak.
+        // - fullScreenIntent + kategori alarm: tampil penuh di layar
+        //   kunci / heads-up di atas aplikasi lain.
+        // - Tombol TERIMA / TOLAK langsung di notifikasi.
+        //   cancelNotification: false — notifikasi HANYA hilang bila
+        //   aplikasi membatalkannya (pesanan diterima/ditolak/tidak
+        //   lagi pending), supaya ketuk TOLAK lalu batal di dialog
+        //   alasan tidak menghilangkan pengingat.
+        ongoing: true,
+        fullScreenIntent: true,
+        category: AndroidNotificationCategory.alarm,
+        actions: const [
+          AndroidNotificationAction(
+            acceptActionId,
+            'Terima',
+            showsUserInterface: true,
+            cancelNotification: false,
+          ),
+          AndroidNotificationAction(
+            rejectActionId,
+            'Tolak',
+            showsUserInterface: true,
+            cancelNotification: false,
+          ),
+        ],
+      );
+
+  /// Detail untuk notifikasi kotak masuk (Phase 28): SAMA SEKALI
+  /// BUKAN detail orderan baru — tanpa ongoing, tanpa full-screen,
+  /// tanpa tombol TERIMA/TOLAK. Notifikasi keputusan admin harus
+  /// bisa di-swipe hilang seperti notifikasi biasa.
+  static final AndroidNotificationDetails inboxDetails =
+      AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: vibrationPattern,
+        enableLights: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
       );
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  /// Aksi terakhir dari notifikasi orderan baru (ketuk badan / tombol
+  /// TERIMA / TOLAK). Diisi oleh callback plugin — callback bisa
+  /// terpanggil SEBELUM aplikasi selesai bootstrap (cold start lewat
+  /// notifikasi: init() notifier jalan sebelum Supabase), jadi
+  /// callback HANYA menyimpan; Beranda mitra yang mengonsumsi dan
+  /// mengeksekusinya setelah aplikasi siap.
+  final ValueNotifier<PendingOrderAction?> pendingAction =
+      ValueNotifier<PendingOrderAction?>(null);
+
+  /// Ambil + kosongkan aksi yang menunggu (sekali pakai).
+  PendingOrderAction? consumePendingAction() {
+    final action = pendingAction.value;
+    pendingAction.value = null;
+    return action;
+  }
+
   Future<void> init() async {
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const settings = InitializationSettings(android: androidInit);
-    await _plugin.initialize(settings);
+    await _plugin.initialize(
+      settings,
+      onDidReceiveNotificationResponse: (response) {
+        final action = parseOrderAction(
+          payload: response.payload,
+          actionId: response.actionId,
+        );
+        if (action != null) pendingAction.value = action;
+      },
+    );
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -110,18 +219,33 @@ class PartnerOrderNotifier {
   }
 
   /// Tampilkan notifikasi orderan baru. [totalLabel] sudah diformat
-  /// rupiah, mis. "Rp150.000".
+  /// rupiah, mis. "Rp150.000". [bookingId] dipakai untuk payload
+  /// (aksi TERIMA/TOLAK) dan ID notifikasi yang stabil.
+  /// Selalu diikuti getar langsung (Phase 29) — getar channel saja
+  /// ditekan mode senyap.
   Future<void> showNewOrder({
+    required String bookingId,
     required String code,
     required String totalLabel,
   }) async {
     if (!_ready) return;
     await _plugin.show(
-      code.hashCode.abs(),
+      notificationIdForBooking(bookingId),
       'Orderan baru: $code',
       'Total $totalLabel \u2014 ketuk untuk melihat pesanan.',
       NotificationDetails(android: newOrderDetails),
+      payload: orderActionPayload(bookingId),
     );
+    // Getar langsung menembus senyap; gagal getar tidak boleh
+    // menggagalkan notifikasi (sudah tampil di atas).
+    await StrongVibration.vibrateNewOrder();
+  }
+
+  /// Batalkan notifikasi orderan baru (pesanan sudah tidak pending).
+  /// Aman dipanggil walau notifikasi tidak ada.
+  Future<void> cancelNewOrder(String bookingId) async {
+    if (!_ready) return;
+    await _plugin.cancel(notificationIdForBooking(bookingId));
   }
 
   /// Sampaikan notifikasi dari kotak masuk (Phase 28): ambil baris
@@ -145,7 +269,7 @@ class PartnerOrderNotifier {
           (row['id'] as String? ?? message.title).hashCode.abs(),
           message.title,
           message.body,
-          NotificationDetails(android: newOrderDetails),
+          NotificationDetails(android: inboxDetails),
         );
       } catch (_) {
         continue;
@@ -157,4 +281,73 @@ class PartnerOrderNotifier {
       }
     }
   }
+}
+
+/// Jenis aksi mitra dari notifikasi orderan baru.
+enum OrderActionKind {
+  /// Ketuk tombol TERIMA di notifikasi.
+  accept,
+
+  /// Ketuk tombol TOLAK di notifikasi.
+  reject,
+
+  /// Ketuk badan notifikasi (bukan tombol).
+  open,
+}
+
+/// Satu aksi mitra dari notifikasi orderan baru.
+class PendingOrderAction {
+  const PendingOrderAction({required this.kind, required this.bookingId});
+
+  final OrderActionKind kind;
+  final String bookingId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingOrderAction &&
+      other.kind == kind &&
+      other.bookingId == bookingId;
+
+  @override
+  int get hashCode => Object.hash(kind, bookingId);
+
+  @override
+  String toString() => 'PendingOrderAction($kind, $bookingId)';
+}
+
+/// Payload notifikasi orderan baru: `booking:<id>`.
+String orderActionPayload(String bookingId) => 'booking:$bookingId';
+
+/// Urai aksi dari callback notifikasi. [actionId] null = ketuk badan
+/// notifikasi. Payload bukan `booking:<id>` atau kosong -> null
+/// (diabaikan, bukan crash).
+PendingOrderAction? parseOrderAction({
+  required String? payload,
+  required String? actionId,
+}) {
+  if (payload == null || !payload.startsWith('booking:')) return null;
+  final bookingId = payload.substring('booking:'.length);
+  if (bookingId.isEmpty) return null;
+  final kind = switch (actionId) {
+    PartnerOrderNotifier.acceptActionId => OrderActionKind.accept,
+    PartnerOrderNotifier.rejectActionId => OrderActionKind.reject,
+    _ => OrderActionKind.open,
+  };
+  return PendingOrderAction(kind: kind, bookingId: bookingId);
+}
+
+/// ID notifikasi yang STABIL per pesanan (int 32-bit).
+/// Diambil dari 8 karakter heks pertama ID pesanan (UUID Supabase) —
+/// stabil antar restart aplikasi, tidak seperti String.hashCode yang
+/// boleh berubah antar proses. Stabil itu penting: pengulangan memakai
+/// ID yang sama (memperbarui, bukan menumpuk), dan pembatalan setelah
+/// restart tetap mengenai notifikasi yang benar.
+/// ID non-UUID / terlalu pendek -> fallback hashCode.
+int notificationIdForBooking(String bookingId) {
+  final hex = bookingId.replaceAll('-', '');
+  if (hex.length >= 8) {
+    final parsed = int.tryParse(hex.substring(0, 8), radix: 16);
+    if (parsed != null) return parsed;
+  }
+  return bookingId.hashCode.abs();
 }
