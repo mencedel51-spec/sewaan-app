@@ -186,6 +186,35 @@ void main() {
       expect(sent.lastPollAlerted, 4);
     });
 
+    test('notificationIdForBooking: SELALU muat di int 32-bit '
+        'bertanda (akar masalah 0017)', () {
+      // ID pesanan nyata 11 Des 2026 — tiga di antaranya MELUAP di
+      // versi lama (0013/0015/0016 > 2^31-1) dan melempar
+      // ClassCastException di native cancel()/show().
+      const ids = {
+        '0013': '82a0532e-54c9-4d9f-bb0a-8727010063d4',
+        '0014': '6ab2909b-7858-44be-9af1-301a603ec188',
+        '0015': 'e17c4a44-476d-4af3-a7ef-b87d2b1a0f8d',
+        '0016': 'a6a56f01-4d1b-4b9b-8c4c-b2d323ebf82d',
+        '0017': '3bcf3386-519a-4214-9135-5b6d4d5c2f9b',
+      };
+      const maxInt32 = 2147483647;
+      final seen = <int>{};
+      for (final entry in ids.entries) {
+        final n = notificationIdForBooking(entry.value);
+        expect(n, greaterThan(0), reason: entry.key);
+        expect(n, lessThanOrEqualTo(maxInt32), reason: entry.key);
+        // Deterministik: cancel harus memakai ID yang sama dengan show.
+        expect(notificationIdForBooking(entry.value), n);
+        seen.add(n);
+      }
+      // Kelima pesanan nyata mendapat ID berbeda.
+      expect(seen.length, ids.length);
+      // ID yang tadinya sudah muat TIDAK BERUBAH (bit atas sudah 0).
+      expect(notificationIdForBooking(ids['0014']!), 0x6AB2909B);
+      expect(notificationIdForBooking(ids['0017']!), 0x3BCF3386);
+    });
+
     test('lastAlertSummary: jam + getar + tampil', () {
       final diag = AlertDiagnostics(
         lastAlertAt: DateTime(2026, 12, 11, 10, 39, 48),

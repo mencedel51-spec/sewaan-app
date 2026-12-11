@@ -461,7 +461,16 @@ class PartnerOrderNotifier {
   /// Aman dipanggil walau notifikasi tidak ada.
   Future<void> cancelNewOrder(String bookingId) async {
     if (!_ready) return;
-    await _plugin.cancel(notificationIdForBooking(bookingId));
+    // Phase 36c: pembatalan TIDAK BOLEH melempar ke polling — bila
+    // cancel gagal (mis. ID bermasalah), polling harus tetap jalan
+    // ke loop peringatan. (Sebelum ronde ini, cancel yang melempar
+    // di loop notifikasi basi menggugurkan seluruh polling.)
+    try {
+      await _plugin.cancel(notificationIdForBooking(bookingId));
+    } catch (_) {
+      // Notifikasi basi yang gagal dibatalkan akan hilang sendiri
+      // saat pesanan tidak pending; bukan alasan mematikan polling.
+    }
   }
 
   /// Sampaikan notifikasi dari kotak masuk (Phase 28): ambil baris
@@ -559,13 +568,33 @@ PendingOrderAction? parseOrderAction({
 /// ID yang sama (memperbarui, bukan menumpuk), dan pembatalan setelah
 /// restart tetap mengenai notifikasi yang benar.
 /// ID non-UUID / terlalu pendek -> fallback hashCode.
+/// ID notifikasi Android yang stabil untuk satu pesanan.
+///
+/// Phase 36c (AKAR MASALAH, 11 Des 2026): versi lama mengembalikan
+/// 8 digit hex pertama UUID sebagai int — nilainya bisa melebihi
+/// 2^31-1 (mis. pesanan 0013: 0x82A0532E = 2.191.545.134).
+/// Platform channel mengirim int sebesar itu sebagai Long, dan kode
+/// native flutter_local_notifications 17.2.4 melempar
+/// ClassCastException saat `(Integer) arguments.get(...)` — BAIK di
+/// cancel() MAUPUN di show() (`(int) arguments.get("id")`).
+/// Akibatnya: loop pembatalan notifikasi basi di polling MELEMPAR di
+/// pesanan pertama yang ID-nya meluap, seluruh `_pollNewOrders`
+/// gugur SEBELUM loop peringatan — polling mencatat "N baru" tapi
+/// showNewOrder TIDAK PERNAH dipanggil (diagnostik Riki 12:33 WIB:
+/// "10 pending, 6 baru", peringatan terakhir tetap 12:26:17 dari
+/// tombol tes). Tombol tes lolos karena memakai ID 0 dan 2.
+/// Masker ke 31 bit supaya SELALU muat di int 32-bit bertanda;
+/// deterministik per pesanan (cancel harus memakai ID yang sama
+/// dengan show). ID yang tadinya sudah muat TIDAK BERUBAH (bit atas
+/// sudah 0), jadi notifikasi yang sudah tampil tetap bisa dibatalkan.
 int notificationIdForBooking(String bookingId) {
   final hex = bookingId.replaceAll('-', '');
+  int? parsed;
   if (hex.length >= 8) {
-    final parsed = int.tryParse(hex.substring(0, 8), radix: 16);
-    if (parsed != null) return parsed;
+    parsed = int.tryParse(hex.substring(0, 8), radix: 16);
   }
-  return bookingId.hashCode.abs();
+  final masked = (parsed ?? bookingId.hashCode) & 0x7FFFFFFF;
+  return masked == 0 ? 1 : masked;
 }
 
 /// Diagnostik peringatan orderan (Phase 36) — nilai yang tidak bisa
