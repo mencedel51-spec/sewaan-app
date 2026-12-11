@@ -206,14 +206,16 @@ sudah diunduh tanpa login dan cocok persis ukuran + SHA:
 
 1. **Pasang kedua APK baru** (tautan di atas). APK konsumen lama
    adalah sumber pesanan tanpa alamat — jangan uji dengan APK lama.
-2. **Jalankan migrasi di Termux, urut:**
+2. **Jalankan migrasi 0032 di Termux** (0031 SUDAH di cloud —
+   diverifikasi 11 Des ~11:20 WIB: `schema_migrations` memuat 0031
+   dan tabel `partner_emergency_alerts` terbentuk; tombol darurat
+   sudah bisa dipakai):
    ```bash
-   bash supabase/run-push-0031.sh
    bash supabase/run-push-0032.sh
    ```
-   0031 (tombol darurat) masih belum di cloud; 0032 (alamat wajib)
-   baru aktif setelah ini. Jangan jalankan VALIDATE CONSTRAINT
-   sebelum pesanan 0013–0016 diselesaikan.
+   Pengaman alamat di database baru aktif setelah ini. Jangan
+   jalankan VALIDATE CONSTRAINT sebelum pesanan 0013–0016
+   diselesaikan.
 3. **Uji tombol tes (tanpa membuat pesanan):** buka MITRA → Beranda
    → kartu "Diagnostik notifikasi orderan" → ketuk **"Tes
    Notifikasi"** lalu **"Tes (tanpa layar penuh)"**. Laporkan untuk
