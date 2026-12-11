@@ -313,17 +313,45 @@ class _CheckoutPageState extends State<CheckoutPage> {
   /// Baris tombol konfirmasi pin — dipakai di atas DAN di bawah
   /// peta konfirmasi supaya selalu terjangkau.
   Widget _pinConfirmButtons() {
+    // Warna eksplisit kontras tinggi kedua mode (bug live Riki
+    // 12 Des 02:08 WIB: tombol tak terlihat di mode gelap).
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         Expanded(
           child: FilledButton.icon(
             onPressed: () => setState(() => _pinConfirmed = true),
-            icon: const Icon(Icons.check),
-            label: const Text('Ya, ini rumah saya'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF006B4F),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 56),
+              textStyle: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            icon: const Icon(Icons.check, color: Colors.white),
+            label: const Text(
+              'Ya, ini rumah saya',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ),
         const SizedBox(width: 8),
         OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: isDark
+                ? const Color(0xFF20BD91)
+                : const Color(0xFF006B4F),
+            side: BorderSide(
+              color: isDark
+                  ? const Color(0xFF20BD91)
+                  : const Color(0xFF006B4F),
+              width: 1.5,
+            ),
+            minimumSize: const Size(0, 56),
+          ),
           onPressed: () => setState(() {
             _pinLat = null;
             _pinLng = null;
@@ -550,7 +578,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   _pinConfirmButtons(),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 300,
+                    height: 240,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: SewaanMap(

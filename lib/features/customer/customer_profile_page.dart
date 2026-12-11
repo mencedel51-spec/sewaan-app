@@ -406,7 +406,7 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
                   label: const Text('Keluar'),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.red,
-                    minimumSize: const Size.fromHeight(48),
+                    minimumSize: const Size(0, 48),
                   ),
                 ),
               ],

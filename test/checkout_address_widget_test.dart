@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sewaan/app/theme.dart';
 import 'package:sewaan/core/result.dart';
 import 'package:sewaan/data/models/booking.dart';
 import 'package:sewaan/data/models/saved_address.dart';
@@ -79,8 +80,9 @@ class _FakeBookings extends BookingRepository {
 
 Future<void> _pumpCheckout(
   WidgetTester tester,
-  _FakeBookings bookings,
-) async {
+  _FakeBookings bookings, {
+  ThemeData? theme,
+}) async {
   // Viewport tinggi supaya ListView membangun SEMUA anak (termasuk
   // tombol "Buat Pesanan" di bawah) tanpa scroll — ListView membangun
   // anak di luar viewport secara malas.
@@ -89,6 +91,7 @@ Future<void> _pumpCheckout(
   addTearDown(tester.view.resetPhysicalSize);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: CheckoutPage(
         partnerServiceId: 'ps-1',
         serviceRepository: _FakeServices(),
@@ -190,6 +193,42 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final dark in [false, true]) {
+      testWidgets(
+          'tombol konfirmasi pin kontras + tinggi nyata '
+          '(mode ${dark ? 'gelap' : 'terang'}, bug live 12 Des 02:08)',
+          (tester) async {
+        final bookings = _FakeBookings();
+        await _pumpCheckout(
+          tester,
+          bookings,
+          theme: dark ? SewaanTheme.dark : SewaanTheme.light,
+        );
+        final maps = find.byType(FlutterMap);
+        final mapCenter = tester.getCenter(maps.first);
+        await tester.tapAt(mapCenter + const Offset(-60, -40));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final buttonFinder = find.widgetWithText(
+          FilledButton,
+          'Ya, ini rumah saya',
+        );
+        expect(buttonFinder, findsNWidgets(2));
+        final button = tester.widget<FilledButton>(buttonFinder.first);
+        final bg = button.style?.backgroundColor?.resolve(<WidgetState>{});
+        final fg = button.style?.foregroundColor?.resolve(<WidgetState>{});
+        expect(bg, const Color(0xFF006B4F));
+        expect(fg, Colors.white);
+        // Kontras putih di atas Emerald harus lolos WCAG AA.
+        expect(
+          (bg!.computeLuminance() + 0.05) /
+              (Colors.white.computeLuminance() + 0.05),
+          lessThan(1 / 4.5),
+        );
+        expect(tester.getSize(buttonFinder.first).height, greaterThanOrEqualTo(56));
+      });
+    }
 
     testWidgets('alamat valid -> lolos validasi, createBooking dipanggil',
         (tester) async {

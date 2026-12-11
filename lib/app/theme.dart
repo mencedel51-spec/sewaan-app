@@ -116,11 +116,26 @@ class SewaanTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: SewaanColors.emerald,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, SewaanSizes.buttonHeight),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: SewaanColors.emerald,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
+          minimumSize: const Size(0, SewaanSizes.buttonHeight),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
           ),
@@ -129,7 +144,7 @@ class SewaanTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
+          minimumSize: const Size(0, SewaanSizes.buttonHeight),
           side: const BorderSide(color: SewaanColors.emerald, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
@@ -216,11 +231,26 @@ class SewaanTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: SewaanColors.emerald,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(0, SewaanSizes.buttonHeight),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+      ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: SewaanColors.emerald,
           foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
+          minimumSize: const Size(0, SewaanSizes.buttonHeight),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
           ),
@@ -229,7 +259,7 @@ class SewaanTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(SewaanSizes.buttonHeight),
+          minimumSize: const Size(0, SewaanSizes.buttonHeight),
           foregroundColor: SewaanColors.mint,
           side: const BorderSide(color: SewaanColors.mint, width: 1.5),
           shape: RoundedRectangleBorder(

@@ -446,3 +446,23 @@ dan ketukan mengonfirmasi pin.
   TIDAK dinaikkan sendiri — keputusan admin/Riki (laporkan: 3).
 - Bukti Postgres lokal 5/5. Test 354/354, analyze 0/0.
   Perintah: run-push-0044.sh.
+
+---
+
+## Koreksi: tombol konfirmasi pin tak terlihat (video Riki 12 Des 02:08 WIB)
+
+- Akar masalah TERBUKTI dari test tema asli: minimumSize
+  Size.fromHeight(56) = lebar TAK HINGGA. OutlinedButton "Hapus
+  pin" di baris Row tanpa Expanded menerima constraints lebar
+  tak hingga -> layout gagal -> seluruh baris tombol tidak
+  ter-render (area gelap kosong di video). Bukan sekadar warna.
+- Perbaikan: semua Size.fromHeight di tema + checkout + profil
+  -> Size(0, tinggi). Tema FilledButton global eksplisit Emerald
+  #006B4F/teks putih kedua mode. Tombol pin: warna eksplisit,
+  ikon+teks putih, tinggi min 56; "Hapus pin" garis+teks
+  Mint/Emerald jelas kedua mode. Peta konfirmasi 300 -> 240.
+- Test baru mode terang+gelap tema asli: warna efektif tombol,
+  kontras putih/Emerald lolos AA, tinggi nyata >= 56.
+- Digabung ronde gender; build gender #48854294576 dibatalkan.
+  Build aplikasi 4 (0.3.0+4); angka server pembaruan TIDAK
+  dinaikkan sendiri (siapkan 4 untuk admin/Riki).
