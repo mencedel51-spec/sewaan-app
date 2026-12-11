@@ -391,4 +391,43 @@ class KontrakanRepository {
       return Fail(SewaanErrorMessages.from(e));
     }
   }
+
+  /// Usulkan jadwal survei (penyewa atau pemilik, migrasi 0035).
+  /// Usulan baru mengosongkan kesepakatan lama; pihak lain yang
+  /// menyetujui atau mengusulkan balasan.
+  Future<Result<void>> proposeSurveySchedule({
+    required String orderId,
+    required DateTime at,
+  }) async {
+    try {
+      if (_uid == null) return const Fail('Anda harus masuk dulu.');
+      await SewaanSupabase.client.rpc(
+        'kontrakan_survey_schedule',
+        params: {
+          'p_order_id': orderId,
+          'p_action': 'propose',
+          'p_at': at.toUtc().toIso8601String(),
+        },
+      );
+      return const Ok(null);
+    } catch (e) {
+      return Fail(SewaanErrorMessages.from(e));
+    }
+  }
+
+  /// Setujui usulan jadwal survei dari pihak lain (migrasi 0035).
+  Future<Result<void>> approveSurveySchedule({
+    required String orderId,
+  }) async {
+    try {
+      if (_uid == null) return const Fail('Anda harus masuk dulu.');
+      await SewaanSupabase.client.rpc(
+        'kontrakan_survey_schedule',
+        params: {'p_order_id': orderId, 'p_action': 'approve'},
+      );
+      return const Ok(null);
+    } catch (e) {
+      return Fail(SewaanErrorMessages.from(e));
+    }
+  }
 }

@@ -14,6 +14,7 @@ import '../../data/repositories/kontrakan_repository.dart';
 import '../../widgets/loading.dart';
 import '../chat/chat_service.dart';
 import 'kontrakan_status.dart';
+import 'survey_schedule_section.dart';
 
 class KontrakanMyOrdersPage extends StatefulWidget {
   const KontrakanMyOrdersPage({super.key});
@@ -151,6 +152,11 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                             'Dana sudah diteruskan ke pemilik. Selamat '
                             'menempati kontrakan baru!',
                           ),
+                        SurveyScheduleSection(
+                          order: order,
+                          isRenter: true,
+                          onChanged: _reload,
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,

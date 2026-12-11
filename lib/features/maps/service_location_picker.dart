@@ -27,6 +27,7 @@ class ServiceLocationPicker extends StatefulWidget {
     this.initialLat,
     this.initialLng,
     this.onChanged,
+    this.onChangedWithAccuracy,
     this.title = 'Lokasi layanan',
     this.subtitle =
         'Tandai titik layanan Anda di peta, atau gunakan lokasi Anda saat ini.',
@@ -37,6 +38,13 @@ class ServiceLocationPicker extends StatefulWidget {
   final double? initialLat;
   final double? initialLng;
   final ValueChanged<LatLng>? onChanged;
+
+  /// Seperti [onChanged], ditambah akurasi GPS dalam meter bila titik
+  /// berasal dari "Gunakan lokasi saya" (null bila ketukan peta).
+  /// Dipakai konfirmasi pin checkout untuk memperingatkan akurasi
+  /// buruk (Phase 37).
+  final void Function(LatLng point, double? accuracyMeters)?
+  onChangedWithAccuracy;
 
   /// Judul bagian (default teks mitra). Pemakaian pelanggan
   /// (pin lokasi rumah di checkout) mengisi teks sendiri.
@@ -68,12 +76,13 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
     super.dispose();
   }
 
-  void _pick(LatLng point) {
+  void _pick(LatLng point, {double? accuracyMeters}) {
     setState(() {
       _selected = point;
       _error = null;
     });
     widget.onChanged?.call(point);
+    widget.onChangedWithAccuracy?.call(point, accuracyMeters);
   }
 
   Future<void> _useMyLocation() async {
@@ -83,7 +92,10 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
     });
     try {
       final position = await _locations.currentPosition();
-      _pick(LatLng(position.latitude, position.longitude));
+      _pick(
+        LatLng(position.latitude, position.longitude),
+        accuracyMeters: position.accuracy,
+      );
     } on LocationPermissionException catch (e) {
       setState(() => _error = e.message);
     } catch (_) {

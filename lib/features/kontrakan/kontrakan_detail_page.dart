@@ -16,6 +16,8 @@ import '../../widgets/loading.dart';
 import '../../widgets/primary_button.dart';
 import 'kontrakan_fee.dart';
 import 'kontrakan_status.dart';
+import 'kontrakan_survey.dart';
+import 'survey_schedule_section.dart';
 
 class KontrakanDetailPage extends StatefulWidget {
   const KontrakanDetailPage({required this.listingId, super.key});
@@ -32,6 +34,11 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
   String _flow = 'survey';
   bool _busy = false;
   String? _error;
+
+  /// Usulan jadwal survei awal (Phase 37): dipilih saat alur survei,
+  /// disimpan ke pesanan sesudah order dibuat. Boleh dikosongkan —
+  /// usulan juga bisa dibuat dari kartu pesanan.
+  DateTime? _surveyProposal;
 
   @override
   void initState() {
@@ -52,7 +59,41 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
       return;
     }
     final order = result.value!;
+    // Usulan jadwal survei awal (Phase 37): simpan sesudah order
+    // dibuat. Bila gagal (mis. migrasi 0035 belum di-push), pesanan
+    // tetap jadi — usulan bisa dibuat dari kartu pesanan nanti.
+    if (_flow == 'survey' && _surveyProposal != null) {
+      final proposed = await _repo.proposeSurveySchedule(
+        orderId: order.id,
+        at: _surveyProposal!,
+      );
+      if (!mounted) return;
+      if (proposed.isFail) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Pesanan dibuat. Usulan jadwal survei belum tersimpan — '
+              'usulkan lagi dari Pesanan Kontrakan Saya.',
+            ),
+          ),
+        );
+      }
+    }
+    if (!mounted) return;
     context.push('/customer/kontrakan/bayar/${order.id}');
+  }
+
+  Future<void> _pickSurveyProposal() async {
+    final choice = await pickSurveySchedule(context);
+    if (choice == null || !mounted) return;
+    final error = validateSurveyChoice(choice, DateTime.now());
+    if (error != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    setState(() => _surveyProposal = choice);
   }
 
   @override
@@ -179,6 +220,32 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
                 'Alur: ${kontrakanFlowLabel(_flow)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (_flow == 'survey') ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Usulan jadwal survei',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _surveyProposal == null
+                      ? 'Pilih tanggal dan jam survei yang Anda inginkan. '
+                            'Pemilik menyetujui atau mengusulkan jadwal lain.'
+                      : 'Usulan Anda: '
+                            '${surveyScheduleLabel(_surveyProposal!)}. '
+                            'Pemilik menyetujui atau mengusulkan jadwal lain.',
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _pickSurveyProposal,
+                  icon: const Icon(Icons.schedule),
+                  label: Text(
+                    _surveyProposal == null
+                        ? 'Pilih jadwal survei'
+                        : 'Ganti jadwal survei',
+                  ),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!, style: const TextStyle(color: Colors.red)),

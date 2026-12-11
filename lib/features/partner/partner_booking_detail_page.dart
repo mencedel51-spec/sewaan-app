@@ -459,12 +459,21 @@ class _PartnerBookingDetailPageState
             ],
             // Pin lokasi rumah (Phase 15, migrasi 0021): peta kecil
             // hanya untuk mitra pemilik pesanan ini. Bila pelanggan
-            // tidak menandai pin, bagian ini tidak tampil.
+            // tidak menandai pin, bagian ini tidak tampil. Label jelas
+            // (Phase 37): pin ditandai pelanggan — alamat tertulis +
+            // patokan tetap penunjuk utama; ragu, konfirmasi via chat.
             if (booking.hasPin) ...[
               const SizedBox(height: 16),
               Text(
-                'Pin Lokasi Rumah',
+                'Pin ditandai pelanggan',
                 style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Pin ini ditandai pelanggan saat memesan. Alamat '
+                'tertulis dan patokan di atas adalah penunjuk utama — '
+                'bila pin terasa tidak pas, konfirmasi lewat Chat '
+                'Pelanggan sebelum berangkat.',
               ),
               const SizedBox(height: 8),
               SizedBox(

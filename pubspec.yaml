@@ -33,6 +33,10 @@ dependencies:
   # FCM / firebase_messaging BELUM AKTIF — JANGAN tambahkan firebase_*
   # sampai Riki menyetujui project Firebase.
   flutter_local_notifications: ^17.0.0
+  # Zona waktu untuk pengingat survei terjadwal (Phase 37). Sudah ada
+  # di pubspec.lock sebagai dependensi transitif plugin notifikasi;
+  # dinyatakan langsung supaya bisa diimpor.
+  timezone: ^0.9.4
 
   # --- Utilitas ---
   intl: ^0.20.2

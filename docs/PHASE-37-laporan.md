@@ -99,3 +99,65 @@ penyewa <-> pemilik. Ditambahkan di ronde yang sama:
   penyewa salah ditolak, klausul 0033 tetap jalan, chat kartu
   tidak bertabrakan, thread ganda ditolak indeks unik. Test
   330/330, analyze 0 error 0 warning.
+
+---
+
+## Tambahan: jadwal survei Kontrakan (Riki 11 Des 2026 17:11 WIB)
+
+"Buatkan juga fitur jadwal survey mereka."
+
+- **Migrasi 0035**: kolom `survey_proposed_at` /
+  `survey_proposed_by` / `survey_agreed_at` di kontrakan_orders +
+  RPC `kontrakan_survey_schedule` (SECURITY DEFINER, satu-satunya
+  jalan mengubahnya — pola kontrakan_transition). Validasi:
+  pemanggil penyewa/pemilik pesanan itu, alur survei, status
+  menunggu_bayar/menunggu_konfirmasi/menunggu_survei, usulan besok
+  s.d. +14 hari jam 08.00–17.00 WIB, setuju hanya pihak bukan
+  pengusul, usulan baru mengosongkan kesepakatan lama.
+  `run-push-0035.sh` menerapkan 0033 → 0034 → 0035 (satu perintah).
+- **Penyewa** mengusulkan jadwal saat memilih "Survei dulu" di
+  detail kontrakan (pemilih tanggal + chip jam 08–17), tersimpan
+  sesudah order dibuat; negosiasi berlanjut di kartu pesanan kedua
+  pihak (Setujui jadwal / Usulkan jadwal lain) sampai sepakat.
+  Keadaan selalu jelas: belum ada usulan / menunggu pemilik /
+  menunggu penyewa / disepakati + tampil di kedua kartu.
+- **Pengingat**: notifikasi lokal terjadwal 2 jam sebelum survei
+  (mode tidak-exact, tanpa izin alarm khusus), dijadwalkan di HP
+  masing-masing saat kesepakatan dibuat/terlihat. Keterbatasan
+  jujur tanpa FCM: aplikasi mati total / belum dibuka lagi sesudah
+  kesepakatan tidak bisa dijamin berbunyi.
+- Bukti: Postgres lokal RPC 13 kasus (usul/setuju/bolak-balik,
+  setuju-sendiri ditolak, orang luar ditolak, waktu lampau/hari
+  ini/>14 hari/jam 19 ditolak, alur direct ditolak, status deal
+  ditolak). Test 338/338, analyze 0/0.
+
+## Tambahan: konfirmasi pin checkout (Riki 11 Des 2026 17:17 WIB)
+
+Kekhawatiran: pin asal ketuk / GPS meleset mengantar Navigasi
+mitra ke titik salah.
+
+- Pin yang baru ditandai (ketuk peta / lokasi saat ini) memunculkan
+  **langkah konfirmasi**: peta diperbesar (zoom 17), instruksi
+  "Geser pin tepat ke rumahmu", tombol **"Ya, ini rumah saya"**
+  (+ Hapus pin). Pesanan tidak bisa dibuat selama pin belum
+  dikonfirmasi; hanya pin terkonfirmasi yang tersimpan. Pin alamat
+  tersimpan dianggap sudah terkonfirmasi; mengubahnya butuh
+  konfirmasi lagi.
+- **Akurasi GPS buruk (> 30 m)** diberi peringatan merah untuk
+  menggeser/ketuk pin manual (akurasi dari Geolocator diteruskan
+  pemilih lokasi).
+- Alamat tertulis tetap wajib di UI checkout (validator ≥ 10
+  karakter, sudah berlaku) meskipun ada pin; constraint database
+  tetap pengaman belakang, tidak diubah.
+- Detail pesanan mitra: alamat + patokan tetap utama; pin berlabel
+  **"Pin ditandai pelanggan"** + petunjuk konfirmasi via Chat
+  Pelanggan bila ragu. Navigasi tetap pin bila ada, alamat bila
+  tidak.
+
+Satu APK untuk semuanya (chat jasa + chat kontrakan + jadwal
+survei + konfirmasi pin) — Riki cukup pasang sekali. Perintah
+database untuk Riki:
+
+```bash
+bash supabase/run-push-0035.sh
+```

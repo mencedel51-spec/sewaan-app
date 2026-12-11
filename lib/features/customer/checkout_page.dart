@@ -7,6 +7,7 @@ import 'package:sewaan/widgets/guarantee_banner.dart';
 
 import '../../core/booking_address.dart';
 import '../../core/money.dart';
+import '../../core/pin_confirmation.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
 import '../../data/models/saved_address.dart';
@@ -18,6 +19,7 @@ import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
 import '../booking/booking_detail_page.dart';
 import '../maps/service_location_picker.dart';
+import '../maps/sewaan_map.dart';
 import '../payment/qris_payment_page.dart';
 
 /// Phase 5: checkout for one partner offer.
@@ -73,6 +75,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
   // tersimpan bila ada pinnya, atau dari ketukan pelanggan di peta.
   double? _pinLat;
   double? _pinLng;
+
+  // Konfirmasi pin (Phase 37, kekhawatiran Riki 11 Des 17:17 WIB):
+  // pin yang baru ditandai harus dikonfirmasi ("Ya, ini rumah saya")
+  // sebelum pesanan dibuat; hanya pin terkonfirmasi yang tersimpan.
+  // Pin alamat tersimpan dianggap sudah terkonfirmasi.
+  bool _pinConfirmed = false;
+  double? _pinAccuracyMeters;
+  int _pinPickerEpoch = 0;
+
+  bool get _hasPin => _pinLat != null && _pinLng != null;
 
   @override
   void initState() {
@@ -146,8 +158,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
       _addressController.text = fill.address;
       _landmarkController.text = fill.landmark ?? '';
       // Pin ikut alamat tersimpan (null bila alamat itu tidak punya pin).
+      // Pin tersimpan dianggap sudah terkonfirmasi pelanggan.
       _pinLat = fill.lat;
       _pinLng = fill.lng;
+      _pinConfirmed = fill.lat != null && fill.lng != null;
+      _pinAccuracyMeters = null;
     });
   }
 
@@ -159,6 +174,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
       // Alamat baru = mulai dari pin kosong; pelanggan menandai sendiri.
       _pinLat = null;
       _pinLng = null;
+      _pinConfirmed = false;
+      _pinAccuracyMeters = null;
     });
   }
 
@@ -179,6 +196,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    // Konfirmasi pin (Phase 37): pin yang belum dikonfirmasi tidak
+    // boleh ikut tersimpan — pelanggan harus memastikan titiknya.
+    if (!pinAllowsSubmit(hasPin: _hasPin, pinConfirmed: _pinConfirmed)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(pinNotConfirmedMessage)),
+      );
+      return;
+    }
     if (_scheduledAt.isBefore(
       DateTime.now().add(const Duration(minutes: 30)),
     )) {
@@ -444,7 +469,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ),
                 const SizedBox(height: 8),
                 ServiceLocationPicker(
-                  key: ValueKey(_selectedSavedAddress?.id ?? 'baru'),
+                  key: ValueKey(
+                    '${_selectedSavedAddress?.id ?? 'baru'}-$_pinPickerEpoch',
+                  ),
                   initialLat: _pinLat,
                   initialLng: _pinLng,
                   title: 'Tandai titik rumah Anda',
@@ -452,11 +479,107 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       'Ketuk peta untuk menandai titik rumah Anda, atau gunakan lokasi Anda saat ini. Pin ini membantu mitra menemukan rumah Anda.',
                   privacyNote:
                       'Privasi: pin ini hanya terlihat oleh mitra pemilik pesanan ini (dan admin).',
-                  onChanged: (LatLng point) => setState(() {
-                    _pinLat = point.latitude;
-                    _pinLng = point.longitude;
-                  }),
+                  onChangedWithAccuracy: (point, accuracyMeters) =>
+                      setState(() {
+                        _pinLat = point.latitude;
+                        _pinLng = point.longitude;
+                        // Pin baru/berubah wajib dikonfirmasi ulang.
+                        _pinConfirmed = false;
+                        _pinAccuracyMeters = accuracyMeters;
+                      }),
                 ),
+                // Langkah konfirmasi pin (Phase 37): peta diperbesar,
+                // instruksi menggeser pin tepat ke rumah, peringatan
+                // akurasi GPS buruk. Hanya pin terkonfirmasi yang
+                // tersimpan bersama pesanan.
+                if (_hasPin && !_pinConfirmed) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Konfirmasi pin lokasi',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Geser pin tepat ke rumahmu — ketuk titik rumahmu '
+                    'di peta besar ini sampai pinnya pas.',
+                  ),
+                  if (pinAccuracyWarning(_pinAccuracyMeters) != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      pinAccuracyWarning(_pinAccuracyMeters)!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 300,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SewaanMap(
+                        key: ValueKey('konfirmasi-$_pinLat-$_pinLng'),
+                        center: LatLng(_pinLat!, _pinLng!),
+                        zoom: 17,
+                        markers: [
+                          homeMarker(
+                            point: LatLng(_pinLat!, _pinLng!),
+                            label: 'Rumah saya',
+                          ),
+                        ],
+                        onTap: (point) => setState(() {
+                          _pinLat = point.latitude;
+                          _pinLng = point.longitude;
+                          _pinAccuracyMeters = null;
+                        }),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () =>
+                              setState(() => _pinConfirmed = true),
+                          icon: const Icon(Icons.check),
+                          label: const Text('Ya, ini rumah saya'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() {
+                          _pinLat = null;
+                          _pinLng = null;
+                          _pinConfirmed = false;
+                          _pinAccuracyMeters = null;
+                          _pinPickerEpoch++;
+                        }),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Hapus pin'),
+                      ),
+                    ],
+                  ),
+                ] else if (_hasPin && _pinConfirmed) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'Pin lokasi terkonfirmasi. Ketuk peta di atas '
+                          'bila ingin mengubahnya.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 // Foto depan rumah (Phase 21, opsional): membantu mitra
                 // menemukan rumah. Diunggah saat pesanan dibuat; mitra

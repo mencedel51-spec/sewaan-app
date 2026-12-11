@@ -20,6 +20,12 @@ class KontrakanOrder {
   final String? payoutNote;
   final DateTime createdAt;
 
+  /// Jadwal survei (migrasi 0035): usulan berjalan + pengusulnya +
+  /// waktu yang disepakati. Null sebelum 0035 di-push / belum ada.
+  final DateTime? surveyProposedAt;
+  final String? surveyProposedBy;
+  final DateTime? surveyAgreedAt;
+
   const KontrakanOrder({
     required this.id,
     required this.orderCode,
@@ -36,6 +42,9 @@ class KontrakanOrder {
     this.payoutAt,
     this.payoutNote,
     required this.createdAt,
+    this.surveyProposedAt,
+    this.surveyProposedBy,
+    this.surveyAgreedAt,
   });
 
   factory KontrakanOrder.fromJson(Map<String, dynamic> json) {
@@ -57,6 +66,9 @@ class KontrakanOrder {
       payoutAt: parse(json['payout_at']),
       payoutNote: json['payout_note'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      surveyProposedAt: parse(json['survey_proposed_at']),
+      surveyProposedBy: json['survey_proposed_by'] as String?,
+      surveyAgreedAt: parse(json['survey_agreed_at']),
     );
   }
 }

@@ -18,6 +18,7 @@ import '../../widgets/loading.dart';
 import '../chat/chat_service.dart';
 import '../partner/partner_chat_button.dart';
 import 'kontrakan_status.dart';
+import 'survey_schedule_section.dart';
 
 class KontrakanPartnerOrdersPage extends StatefulWidget {
   const KontrakanPartnerOrdersPage({super.key});
@@ -156,6 +157,11 @@ class _KontrakanPartnerOrdersPageState
                             'penyewa kembali penuh; Anda tidak dipotong '
                             'biaya apa pun.',
                           ),
+                        SurveyScheduleSection(
+                          order: order,
+                          isRenter: false,
+                          onChanged: _reload,
+                        ),
                         if (shouldShowKontrakanChatButton(order.status)) ...[
                           const SizedBox(height: 8),
                           OutlinedButton.icon(
