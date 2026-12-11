@@ -34,7 +34,7 @@ class EmergencyAlertRepository {
           })
           .select('id')
           .single();
-      return Ok((rows as Map<String, dynamic>)['id'] as String);
+      return Ok(rows['id'] as String);
     } catch (e) {
       return Result.fail('Peringatan darurat gagal dikirim: $e');
     }
@@ -52,7 +52,7 @@ class EmergencyAlertRepository {
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-      return Ok(row as EmergencyAlert?);
+      return Ok(row);
     } catch (e) {
       return Result.fail('Tidak bisa memeriksa peringatan aktif: $e');
     }
@@ -128,7 +128,7 @@ class EmergencyAlertRepository {
           .order('recorded_at', ascending: false)
           .limit(1)
           .maybeSingle();
-      return Ok(row as EmergencyAlert?);
+      return Ok(row);
     } catch (e) {
       return Result.fail('Tidak bisa memuat lokasi live: $e');
     }
