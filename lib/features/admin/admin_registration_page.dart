@@ -66,7 +66,7 @@ class _AdminRegistrationPageState extends State<AdminRegistrationPage> {
   Future<void> _saveRule() async {
     final cat = _selCat;
     final kota = _selKota ?? _kotaC.text.trim();
-    if (cat == null || kota.isEmpty) { adminSnack(context, 'Pilih kategori dan wilayah (kota)', error: true); return; }
+    if (cat == null || kota.isEmpty) { adminSnack(context, 'Pilih kategori dan wilayah (kampung)', error: true); return; }
     final rules = Map<String, dynamic>.from(_rules);
     final perCat = Map<String, dynamic>.from(rules[cat] is Map ? rules[cat] as Map : {});
     perCat[kota] = _open;
@@ -81,11 +81,11 @@ class _AdminRegistrationPageState extends State<AdminRegistrationPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Pendaftaran Mitra'), leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).pop())),
       body: _loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('Buka / tutup pendaftaran mitra per kategori per wilayah (kota). Tanpa aturan, pendaftaran dianggap terbuka.', style: TextStyle(color: Colors.grey)),
+        Text('Buka / tutup pendaftaran mitra per kategori per wilayah (kampung). Tanpa aturan, pendaftaran dianggap terbuka.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
         const SizedBox(height: 12),
         DropdownButton<String>(value: _selCat, isExpanded: true, hint: const Text('Pilih kategori'), items: [for (final c in tops) DropdownMenuItem(value: adminStr(c, 'id'), child: Text(adminStr(c, 'name')))], onChanged: (v) => setState(() => _selCat = v)),
-        DropdownButton<String>(value: _selKota, isExpanded: true, hint: const Text('Pilih wilayah (kota)'), items: [for (final k in kotas) DropdownMenuItem(value: k, child: Text(k))], onChanged: (v) => setState(() => _selKota = v)),
-        TextField(controller: _kotaC, decoration: const InputDecoration(labelText: 'Atau ketik kota baru', hintText: 'contoh: Bandung')),
+        DropdownButton<String>(value: _selKota, isExpanded: true, hint: const Text('Pilih wilayah (kampung)'), items: [for (final k in kotas) DropdownMenuItem(value: k, child: Text(k))], onChanged: (v) => setState(() => _selKota = v)),
+        TextField(controller: _kotaC, decoration: const InputDecoration(labelText: 'Atau ketik kampung baru', hintText: 'contoh: Kampung Sewan')),
         SwitchListTile(title: const Text('Pendaftaran dibuka'), value: _open, onChanged: (v) => setState(() => _open = v)),
         FilledButton(onPressed: _saveRule, child: const Text('Simpan aturan')),
         const SizedBox(height: 16), const Text('Mitra aktif per kategori per wilayah', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
