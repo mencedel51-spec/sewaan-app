@@ -383,3 +383,57 @@ CONSTRAINT (langkah terpisah).
 4. Target peluncuran jam 15:00 sudah tidak keburu; peluncuran
    tetap ditahan sampai uji ulang ini lolos.
 
+
+---
+
+## 7. Penutup ronde (11 Des 2026 sore) — SEMUA UJI LIVE LOLOS
+
+Tenggat 15:00 dan 17:00 tidak keburu; Riki beristirahat dulu
+(belum tidur dari semalam), lalu melanjutkan sore harinya.
+Hasil akhirnya, semua di HP Riki sendiri:
+
+1. **Peringatan pesanan sungguhan LOLOS** (16:35 WIB): begitu
+   MITRA dibuka dengan APK 36b+36c, pesanan 0018 (dibuat 12:30,
+   tertahan pending sejak siang karena bug lama) langsung bunyi +
+   getar + layar ORDERAN BARU terbuka sendiri. Riki menerimanya;
+   status completed (terverifikasi cloud). Janji Phase 18 ditepati.
+2. **Alamat kosong ditolak LOLOS** (16:37 WIB): aplikasi konsumen
+   baru menolak dengan pesan "Alamat pengerjaan wajib diisi
+   (minimal 10 karakter), atau pilih alamat tersimpan, atau
+   tandai pin lokasi di peta." Tidak ada pesanan tercipta.
+3. **Mode senyap LOLOS** (16:41 WIB, Riki: "Udah.. sesuai yg aku
+   mau"): pesanan baru di mode senyap berbunyi + bergetar.
+
+Database dibersihkan tuntas:
+
+- Cleanup 0013–0017: Riki menjalankan (12:57 WIB), DELETE 5+5,
+  verifikasi 0/0 dua pihak.
+- Cleanup 6 pelanggar lama (0002, 0003, 0007, 0009, 0010, 0012):
+  disetujui Riki (termasuk 0010 yang payment-nya PAID — Riki
+  menegaskan tidak memakai saldo sungguhan). Percobaan pertama
+  GAGAL + rollback bersih (16:44 WIB): FK notifications.booking_id
+  SET NULL memicu UPDATE yang ditolak guard_notifications_update();
+  ada 9 baris notifications terkait (conversations +
+  partner_emergency_alerts 0 baris). Perbaikan: hapus 9
+  notifications dulu, lalu 6 payments, lalu 6 bookings — teruji
+  lokal dengan trigger guard ditiru (commit `15803ab`). Riki
+  menjalankan ulang (17:04 WIB): DELETE 9/6/6, verifikasi 0/0/0.
+- VALIDATE CONSTRAINT bookings_location_required: pelanggar 0,
+  convalidated = t (terverifikasi dua pihak). Aturan alamat kini
+  terkunci penuh untuk semua baris.
+- Pending tersisa hanya 0004 + 0005 (keduanya ada pin, tidak
+  membeku) — Riki menolaknya di aplikasi supaya berhenti berbunyi.
+
+**Seluruh penghalang teknis peluncuran beres.** Tersisa: keputusan
+peluncuran Riki + rekrutmen mitra (~40, pendekatan langsung) +
+susur kampung.
+
+Catatan antrean perbaikan kecil (bukan penghalang): (1) header
+kartu pesanan masuk — teks "SEWAAN / SEWAAN MITRA" tumpang tindih
+dengan "ORDERAN BARU"; (2) nama pelanggan tampil generik
+"Pelanggan" (Info Pelanggan jalan: "5 pesanan selesai") — periksa
+resolusi nama untuk pesanan dari akun lain; (3) checkout
+menampilkan "Biaya layanan: Dihitung server" + "Total dibayar:
+Minimal Rp 75.000" — biaya layanan terkunci Rp0, tampilkan
+"Biaya layanan: Rp0" + total pasti; (4) pesan error mentah
+PostgrestException di transitionBooking perlu pesan ramah.
