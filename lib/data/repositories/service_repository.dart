@@ -53,6 +53,38 @@ class ServiceRepository {
   /// Partner display data is loaded separately from the public
   /// `partner_profiles_public` view (customers only ever see verified
   /// partners there, per the RLS policy on partner_services).
+  /// Jarak mitra terverifikasi dari satu titik (Phase 33 — Terdekat).
+  /// Memakai RPC `nearest_partners` (migrasi 0011): jarak dihitung
+  /// server-side dari koordinat presisi mitra; yang dikembalikan
+  /// hanya id mitra + jarak km (koordinat presisi tidak keluar dari
+  /// server). Mengembalikan peta id profil mitra -> jarak km.
+  /// Mitra yang tidak ada di hasil (belum mengatur lokasi layanan)
+  /// tidak masuk peta — pengurutan menaruhnya paling bawah.
+  Future<Result<Map<String, double>>> nearestDistances({
+    required double latitude,
+    required double longitude,
+    int limit = 50,
+  }) async {
+    try {
+      final rows = await SewaanSupabase.client.rpc(
+        'nearest_partners',
+        params: {'p_lat': latitude, 'p_lng': longitude, 'p_limit': limit},
+      );
+      final distances = <String, double>{};
+      for (final row in rows as List<dynamic>) {
+        final map = row as Map<String, dynamic>;
+        final id = map['id']?.toString();
+        final km = (map['distance_km'] as num?)?.toDouble();
+        if (id != null && id.isNotEmpty && km != null) {
+          distances[id] = km;
+        }
+      }
+      return Result.ok(distances);
+    } catch (e) {
+      return Result.fail('Tidak bisa menghitung jarak mitra: $e');
+    }
+  }
+
   Future<Result<List<PartnerService>>> partnerServicesForService(String serviceId) async {
     try {
       final rows = await SewaanSupabase.client

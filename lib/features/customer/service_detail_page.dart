@@ -7,12 +7,15 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
+import '../../core/partner_sort.dart';
 import '../../core/result.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/partner.dart';
 import '../../data/models/service.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
+import '../maps/live_location_service.dart';
+import 'partner_sort_control.dart';
 
 /// Phase 5: service detail — the service itself plus every available
 /// partner offer for it. Tapping a partner opens the partner detail;
@@ -29,6 +32,76 @@ class ServiceDetailPage extends StatefulWidget {
 class _ServiceDetailPageState extends State<ServiceDetailPage> {
   final _services = ServiceRepository();
   late Future<_Loaded> _future;
+
+  /// Phase 33 (Urutkan Mitra): default Termurah — sama dengan urutan
+  /// database selama ini, jadi pelanggan yang tidak menyentuh kontrol
+  /// tidak merasakan perubahan.
+  PartnerSort _sort = PartnerSort.cheapest;
+
+  /// Jarak mitra dari pelanggan (km), dari RPC nearest_partners.
+  /// null = belum pernah dihitung (Terdekat belum dipilih).
+  Map<String, double>? _distances;
+  bool _distanceBusy = false;
+  String? _distanceError;
+
+  /// Memilih urutan. Terdekat butuh lokasi pelanggan + RPC — baru
+  /// dihitung saat pertama kali dipilih (bukan saat halaman dibuka,
+  /// supaya tidak ada prompt lokasi tanpa diminta). Gagal (GPS mati /
+  /// izin ditolak / RPC gagal) -> urutan TETAP di pilihan lama dan
+  /// kesalahan ditampilkan jujur, bukan daftar yang salah urut.
+  Future<void> _onSortSelected(PartnerSort sort) async {
+    if (sort != PartnerSort.nearest) {
+      setState(() {
+        _sort = sort;
+        _distanceError = null;
+      });
+      return;
+    }
+    if (_distances != null) {
+      setState(() {
+        _sort = sort;
+        _distanceError = null;
+      });
+      return;
+    }
+    setState(() {
+      _distanceBusy = true;
+      _distanceError = null;
+    });
+    try {
+      final position = await LiveLocationService().currentPosition();
+      final result = await _services.nearestDistances(
+        latitude: position.latitude,
+        longitude: position.longitude,
+      );
+      if (!mounted) return;
+      switch (result) {
+        case Ok(:final value):
+          setState(() {
+            _distances = value;
+            _sort = sort;
+            _distanceBusy = false;
+          });
+        case Fail(:final message):
+          setState(() {
+            _distanceError = message;
+            _distanceBusy = false;
+          });
+      }
+    } on LocationPermissionException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _distanceError = e.message;
+        _distanceBusy = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _distanceError = 'Tidak dapat mengambil lokasi Anda: $e';
+        _distanceBusy = false;
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -77,6 +150,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           }
           final loaded = snapshot.data!;
           final service = loaded.service;
+          final sorted = sortPartnerOffers(
+            loaded.offers,
+            _sort,
+            distancesKm: _distances,
+          );
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -112,6 +190,37 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
+              // Phase 33: kontrol urutan (Termurah / Terdekat /
+              // Rating Tertinggi).
+              PartnerSortControl(
+                sort: _sort,
+                onChanged: _onSortSelected,
+                busy: _distanceBusy,
+              ),
+              if (_distanceBusy) ...[
+                const SizedBox(height: 12),
+                const LinearProgressIndicator(),
+              ],
+              if (_distanceError != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.red.shade300),
+                  ),
+                  child: Text(
+                    _distanceError!,
+                    style: TextStyle(
+                      color: Colors.red.shade900,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
               if (loaded.offers.isEmpty)
                 const SewaanEmptyState(
                   icon: Icons.person_off_outlined,
@@ -119,9 +228,13 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   subtitle: 'Belum ada mitra yang menawarkan layanan ini. Coba lagi nanti.',
                 )
               else
-                for (final offer in loaded.offers)
+                for (final offer in sorted)
                   _OfferCard(
                     offer: offer,
+                    distanceKm: _sort == PartnerSort.nearest &&
+                            _distances != null
+                        ? _distances![offer.partnerId]
+                        : null,
                     onTap: () => context.push('/customer/mitra/${offer.id}'),
                     onBook: () =>
                         context.push('/customer/checkout/${offer.id}'),
@@ -145,11 +258,16 @@ class _OfferCard extends StatelessWidget {
     required this.offer,
     required this.onTap,
     required this.onBook,
+    this.distanceKm,
   });
 
   final PartnerService offer;
   final VoidCallback onTap;
   final VoidCallback onBook;
+
+  /// Jarak mitra dari pelanggan (km) — hanya terisi saat urutan
+  /// Terdekat aktif dan jarak mitra ini diketahui.
+  final double? distanceKm;
 
   @override
   Widget build(BuildContext context) {
@@ -206,6 +324,11 @@ class _OfferCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
+              ],
+              // Phase 33: jarak (perkiraan) saat urutan Terdekat aktif.
+              if (distanceKm != null) ...[
+                const SizedBox(height: 8),
+                PartnerDistanceLabel(distanceKm: distanceKm!),
               ],
               const SizedBox(height: 8),
               if (partner != null)
