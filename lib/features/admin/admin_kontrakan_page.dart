@@ -1,14 +1,14 @@
-// SEWAAN — Admin Kontrakan (Phase 16).
+// SEWAAN — Admin Kontrakan (Phase 16 + alur 0037).
 //
-// Admin menangani escrow kontrakan:
-// - menunggu_konfirmasi → konfirmasi pembayaran (survei → menunggu_survei,
-//   langsung → deal).
-// - survei_tidak_cocok → tandai refund PENUH selesai.
-// - deal → tandai dana diteruskan ke pemilik (manual oleh admin/Riki,
-//   dipotong biaya layanan; catat bukti transfer di catatan).
-// Semua perubahan status lewat RPC kontrakan_transition() (tidak ada
-// update langsung). Halaman ini juga menampilkan daftar listing untuk
-// pengawasan.
+// Admin menangani uang kontrakan:
+// - menunggu_konfirmasi → verifikasi QRIS, tandai terbayar ditahan.
+// - menunggu_bayar / menunggu_pembayaran → konfirmasi tunai
+//   diterima admin langsung.
+// - terbayar_ditahan → setelah serah terima kunci, tandai dana
+//   diteruskan ke pemilik (manual, dipotong biaya layanan), atau
+//   refund penuh bila deal batal.
+// - survei_tidak_cocok (alur lama) → refund penuh.
+// Semua perubahan status lewat RPC kontrakan_transition().
 import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
@@ -228,7 +228,8 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
             ),
             Text(
               '${kontrakanFlowLabel(order.flow)} • '
-              '${kontrakanStatusLabel(order.status)}',
+              '${kontrakanDisplayStatusLabel(order.status, surveyAgreedAt: order.surveyAgreedAt)}'
+              '${order.paymentMethod != null ? ' • ${order.paymentMethod == 'tunai_admin' ? 'Tunai ke admin' : 'QRIS'}' : ''}',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w600,
@@ -238,39 +239,48 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
               Text('Catatan dana: ${order.payoutNote}'),
             if (order.status == 'menunggu_konfirmasi')
               const Text(
-                'Penyewa mengaku sudah transfer. Periksa rekening SEWAAN '
-                'sebelum mengonfirmasi.',
+                'Penyewa mengaku sudah bayar QRIS. Periksa mutasi '
+                'QRIS SEWAAN sebelum mengonfirmasi.',
+              ),
+            if (order.status == 'menunggu_bayar' ||
+                order.status == 'menunggu_pembayaran')
+              const Text(
+                'Belum terbayar. Bila penyewa membayar tunai ke '
+                'Anda (admin), konfirmasi penerimaan di sini.',
               ),
             if (order.status == 'survei_tidak_cocok')
               const Text(
                 'Survei tidak cocok — refund PENUH ke penyewa, tanpa '
                 'potongan. Pemilik tidak dipotong biaya.',
               ),
-            if (order.status == 'deal')
+            if (order.status == 'terbayar_ditahan' ||
+                order.status == 'deal')
               const Text(
-                'Deal disepakati. Teruskan dana ke pemilik secara manual '
-                'dipotong biaya layanan, lalu tandai di sini.',
+                'Uang ditahan SEWAAN. Setelah serah terima kunci, '
+                'teruskan dana ke pemilik (tunai/transfer) dipotong '
+                'biaya layanan, lalu tandai di sini. Bila deal '
+                'batal, refund penuh ke penyewa.',
               ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               children: [
-                if (actions.contains('konfirmasi_survei'))
+                if (actions.contains('konfirmasi_qris'))
                   FilledButton(
                     onPressed: _busyId == order.id
                         ? null
-                        : () => _transition(order, 'menunggu_survei'),
-                    child: const Text('Konfirmasi bayar — lanjut survei'),
+                        : () => _transition(order, 'terbayar_ditahan'),
+                    child: const Text('QRIS masuk — tandai terbayar'),
                   ),
-                if (actions.contains('konfirmasi_deal'))
+                if (actions.contains('konfirmasi_tunai'))
                   FilledButton(
                     onPressed: _busyId == order.id
                         ? null
-                        : () => _transition(order, 'deal'),
-                    child: const Text('Konfirmasi bayar — deal'),
+                        : () => _transition(order, 'terbayar_ditahan'),
+                    child: const Text('Tunai diterima — tandai terbayar'),
                   ),
                 if (actions.contains('refund'))
-                  FilledButton(
+                  OutlinedButton(
                     onPressed: _busyId == order.id
                         ? null
                         : () => _transition(order, 'refund'),

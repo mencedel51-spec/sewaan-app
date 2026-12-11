@@ -1,8 +1,9 @@
-// SEWAAN — Model: KontrakanOrder (tabel kontrakan_orders, migrasi 0022).
+// SEWAAN — Model: KontrakanOrder (tabel kontrakan_orders, migrasi
+// 0022 + 0035 jadwal survei + 0037 alur survei gratis).
 //
-// Order escrow kontrakan: penyewa bayar dulu via transfer manual, SEWAAN
-// menahan dana sampai survei/deal selesai. Status hanya berubah lewat
-// kontrakan_transition() di database.
+// Alur 0037: survei dulu gratis, setelah cocok bayar tunai ke
+// admin / QRIS, uang ditahan SEWAAN sampai serah terima kunci.
+// Status hanya berubah lewat kontrakan_transition() di database.
 class KontrakanOrder {
   final String id;
   final String orderCode;
@@ -15,6 +16,9 @@ class KontrakanOrder {
   final String status;
   final DateTime? transferClaimedAt;
   final DateTime? paidAt;
+
+  /// Metode pembayaran (migrasi 0037): 'tunai_admin' / 'qris'.
+  final String? paymentMethod;
   final DateTime? refundedAt;
   final DateTime? payoutAt;
   final String? payoutNote;
@@ -38,6 +42,7 @@ class KontrakanOrder {
     required this.status,
     this.transferClaimedAt,
     this.paidAt,
+    this.paymentMethod,
     this.refundedAt,
     this.payoutAt,
     this.payoutNote,
@@ -62,6 +67,7 @@ class KontrakanOrder {
       status: json['status'] as String,
       transferClaimedAt: parse(json['transfer_claimed_at']),
       paidAt: parse(json['paid_at']),
+      paymentMethod: json['payment_method'] as String?,
       refundedAt: parse(json['refunded_at']),
       payoutAt: parse(json['payout_at']),
       payoutNote: json['payout_note'] as String?,

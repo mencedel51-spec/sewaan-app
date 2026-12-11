@@ -35,6 +35,8 @@ void main() {
         'menunggu_bayar',
         'menunggu_konfirmasi',
         'menunggu_survei',
+        'menunggu_pembayaran',
+        'terbayar_ditahan',
         'deal',
         'survei_tidak_cocok',
         'refund',
@@ -53,7 +55,7 @@ void main() {
 
   group('kontrakanFlowLabel', () {
     test('survey = Survei dulu, direct = Bayar langsung', () {
-      expect(kontrakanFlowLabel('survey'), 'Survei dulu');
+      expect(kontrakanFlowLabel('survey'), 'Survei dulu (gratis)');
       expect(kontrakanFlowLabel('direct'), 'Bayar langsung');
     });
   });
@@ -76,10 +78,14 @@ void main() {
       );
     });
 
-    test('menunggu_survei: deal + survei_tidak_cocok', () {
+    test('menunggu_survei gratis: cocok + tidak cocok + batal', () {
       expect(
         kontrakanRenterActions('menunggu_survei'),
-        ['deal', 'survei_tidak_cocok'],
+        ['cocok', 'survei_tidak_cocok', 'batal'],
+      );
+      expect(
+        kontrakanRenterActions('menunggu_pembayaran'),
+        ['bayar', 'batal'],
       );
     });
 
@@ -91,30 +97,38 @@ void main() {
   });
 
   group('kontrakanAdminActions', () {
-    test('menunggu_konfirmasi: ikut alur (survei vs langsung)', () {
+    test('klaim QRIS dikonfirmasi admin; tunai diterima admin', () {
       expect(
         kontrakanAdminActions('menunggu_konfirmasi', 'survey'),
-        ['konfirmasi_survei'],
+        ['konfirmasi_qris'],
       );
       expect(
-        kontrakanAdminActions('menunggu_konfirmasi', 'direct'),
-        ['konfirmasi_deal'],
+        kontrakanAdminActions('menunggu_pembayaran', 'survey'),
+        ['konfirmasi_tunai'],
+      );
+      expect(
+        kontrakanAdminActions('menunggu_bayar', 'direct'),
+        ['konfirmasi_tunai'],
       );
     });
 
-    test('survei_tidak_cocok: refund; deal: dana_diteruskan', () {
+    test('terbayar ditahan: diteruskan / refund; tidak cocok: refund', () {
       expect(
         kontrakanAdminActions('survei_tidak_cocok', 'survey'),
         ['refund'],
       );
       expect(
+        kontrakanAdminActions('terbayar_ditahan', 'survey'),
+        ['dana_diteruskan', 'refund'],
+      );
+      expect(
         kontrakanAdminActions('deal', 'survey'),
-        ['dana_diteruskan'],
+        ['dana_diteruskan', 'refund'],
       );
     });
 
     test('status lain: tidak ada aksi admin', () {
-      expect(kontrakanAdminActions('menunggu_bayar', 'survey'), isEmpty);
+      expect(kontrakanAdminActions('menunggu_survei', 'survey'), isEmpty);
       expect(kontrakanAdminActions('refund', 'survey'), isEmpty);
     });
   });

@@ -130,7 +130,7 @@ class _KontrakanPartnerOrdersPageState
                         ),
                         Text(
                           '${kontrakanFlowLabel(order.flow)} • '
-                          '${kontrakanStatusLabel(order.status)}',
+                          '${kontrakanDisplayStatusLabel(order.status, surveyAgreedAt: order.surveyAgreedAt)}',
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
@@ -138,13 +138,24 @@ class _KontrakanPartnerOrdersPageState
                         ),
                         if (order.status == 'menunggu_survei')
                           const Text(
-                            'Penyewa akan datang survei. Sepakati waktunya '
-                            'lewat chat, tunjukkan kontrakan apa adanya.',
+                            'Penyewa akan datang survei (gratis, belum '
+                            'bayar). Sepakati waktunya lewat chat, '
+                            'tunjukkan kontrakan apa adanya.',
                           ),
-                        if (order.status == 'deal')
+                        if (order.status == 'menunggu_pembayaran' ||
+                            order.status == 'menunggu_konfirmasi')
                           const Text(
-                            'Deal disepakati. Admin meneruskan dana ke Anda '
-                            'secara manual dipotong biaya layanan.',
+                            'Penyewa cocok dan sedang membayar ke '
+                            'SEWAAN (tunai ke admin / QRIS). Jangan '
+                            'meminta pembayaran langsung ke Anda.',
+                          ),
+                        if (order.status == 'terbayar_ditahan' ||
+                            order.status == 'deal')
+                          const Text(
+                            'Uang penyewa sudah diterima dan ditahan '
+                            'SEWAAN. Sepakati serah terima kunci; '
+                            'setelah itu admin meneruskan dana ke Anda '
+                            'dipotong biaya layanan.',
                           ),
                         if (order.status == 'dana_diteruskan')
                           const Text(
@@ -156,6 +167,11 @@ class _KontrakanPartnerOrdersPageState
                             'Penyewa tidak cocok setelah survei. Uang '
                             'penyewa kembali penuh; Anda tidak dipotong '
                             'biaya apa pun.',
+                          ),
+                        if (order.status == 'batal')
+                          const Text(
+                            'Pesanan dibatalkan sebelum ada pembayaran. '
+                            'Tidak ada biaya apa pun untuk Anda.',
                           ),
                         SurveyScheduleSection(
                           order: order,

@@ -7,15 +7,17 @@ void main() {
   group('shouldShowKontrakanChatButton (Phase 37)', () {
     test('tampil selama koordinasi survei/deal', () {
       for (final s in <String>[
-        'menunggu_konfirmasi',
         'menunggu_survei',
+        'menunggu_pembayaran',
+        'menunggu_konfirmasi',
+        'terbayar_ditahan',
         'deal',
       ]) {
         expect(shouldShowKontrakanChatButton(s), isTrue, reason: s);
       }
     });
 
-    test('tidak tampil sebelum bayar / status akhir / tidak cocok', () {
+    test('tidak tampil jalur langsung sebelum bayar / akhir / tidak cocok', () {
       for (final s in <String>[
         'menunggu_bayar',
         'survei_tidak_cocok',
@@ -55,6 +57,37 @@ void main() {
       expect(sql, contains('kontrakan_order_id is not null'));
       expect(sql, contains('o.renter_id = conversations.customer_id'));
       expect(sql, contains('l.owner_id'));
+    });
+  });
+
+  group('alur kontrakan baru (migrasi 0037)', () {
+    test('label tampil: survei dijadwalkan bila sudah sepakat', () {
+      expect(
+        kontrakanDisplayStatusLabel('menunggu_survei'),
+        'Menunggu survei',
+      );
+      expect(
+        kontrakanDisplayStatusLabel(
+          'menunggu_survei',
+          surveyAgreedAt: DateTime(2026, 12, 13, 10),
+        ),
+        'Survei dijadwalkan',
+      );
+      expect(
+        kontrakanDisplayStatusLabel('terbayar_ditahan'),
+        'Terbayar — ditahan SEWAAN',
+      );
+    });
+
+    test('migrasi 0037: survei gratis + tunai admin + QRIS', () {
+      final sql = File(
+        'supabase/migrations/0037_kontrakan_survey_first_flow.sql',
+      ).readAsStringSync();
+      expect(sql, contains('menunggu_pembayaran'));
+      expect(sql, contains('terbayar_ditahan'));
+      expect(sql, contains('tunai_admin'));
+      expect(sql, contains('kontrakan_orders_initial_status'));
+      expect(sql, contains('coalesce(auth.uid(), p_actor_id)'));
     });
   });
 }

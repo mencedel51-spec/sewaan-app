@@ -1,20 +1,24 @@
-// SEWAAN — Pembayaran Kontrakan (transfer manual, Phase 16).
+// SEWAAN — Pembayaran Kontrakan (alur 0037, keputusan Riki
+// 11 Des 2026 18:34 WIB).
 //
-// Kontrakan TANPA tunai: penyewa transfer ke rekening SEWAAN
-// (platform_settings, sama seperti transfer manual pesanan jasa), lalu
-// ketuk "Saya Sudah Transfer". Status tetap menunggu_konfirmasi sampai
-// ADMIN mengonfirmasi (kontrakan_transition). Dana ditahan SEWAAN sebagai
-// escrow sampai survei/deal selesai.
+// Setelah survei cocok (atau jalur langsung), penyewa memilih:
+// - QRIS: scan QR merchant SEWAAN, isi nominal persis, lalu ketuk
+//   "Saya Sudah Bayar" -> menunggu_konfirmasi, admin memverifikasi.
+// - Tunai ke Admin: bayar tunai langsung ke admin SEWAAN (Riki);
+//   admin mengonfirmasi penerimaan di Admin Dashboard. Penyewa
+//   tidak menekan apa pun untuk tunai.
+// Uang ditahan SEWAAN (terbayar_ditahan) sampai serah terima
+// kunci, lalu diteruskan ke pemilik. JANGAN bayar langsung ke
+// pemilik di luar alur ini.
 import 'package:flutter/material.dart';
 
-import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../data/models/kontrakan_order.dart';
 import '../../data/repositories/kontrakan_repository.dart';
-import '../../data/repositories/payment_repository.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/primary_button.dart';
+import '../payment/qris_payment.dart';
 import 'kontrakan_status.dart';
 
 class KontrakanPaymentPage extends StatefulWidget {
@@ -29,7 +33,6 @@ class KontrakanPaymentPage extends StatefulWidget {
 class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
   final _repo = KontrakanRepository();
   late Future<Result<KontrakanOrder>> _order;
-  late Future<List<ManualBankAccount>> _accounts;
   bool _loading = false;
   String? _error;
   String? _doneMessage;
@@ -38,13 +41,9 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
   void initState() {
     super.initState();
     _order = _repo.getOrder(widget.orderId);
-    _accounts = PaymentRepository().manualBankAccounts().then((r) {
-      if (r.isFail) throw Exception(r.message);
-      return r.value!;
-    });
   }
 
-  Future<void> _markTransferred() async {
+  Future<void> _markPaidQris() async {
     setState(() {
       _loading = true;
       _error = null;
@@ -61,8 +60,9 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
     }
     setState(() {
       _doneMessage =
-          'Terima kasih! Transfer Anda akan diperiksa admin. Setelah '
-          'dikonfirmasi, dana ditahan SEWAAN sampai survei/deal selesai.';
+          'Terima kasih! Pembayaran QRIS Anda akan diperiksa admin. '
+          'Setelah dikonfirmasi, uang ditahan SEWAAN sampai serah '
+          'terima kunci.';
       _order = _repo.getOrder(widget.orderId);
     });
   }
@@ -81,7 +81,8 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
           if (result is Fail<KontrakanOrder>) {
             return SewaanErrorView(
               message: result.message,
-              onRetry: () => setState(() => _order = _repo.getOrder(widget.orderId)),
+              onRetry: () =>
+                  setState(() => _order = _repo.getOrder(widget.orderId)),
             );
           }
           final order = (result as Ok<KontrakanOrder>?)?.value;
@@ -92,107 +93,94 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
               subtitle: 'Mungkin pesanan sudah dibatalkan.',
             );
           }
-          final claimed = order.status != 'menunggu_bayar';
-          return Padding(
+          final canClaim = order.status == 'menunggu_bayar' ||
+              order.status == 'menunggu_pembayaran';
+          final scheme = Theme.of(context).colorScheme;
+          return ListView(
             padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Jumlah yang harus ditransfer: ${formatRupiah(order.rentAmount)}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+            children: [
+              Text(
+                'Jumlah yang dibayar: ${formatRupiah(order.rentAmount)}',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Kode pesanan (tulis di berita transfer): ${order.orderCode}',
+              ),
+              const SizedBox(height: 8),
+              Text('Kode pesanan: ${order.orderCode}'),
+              Text(
+                'Alur: ${kontrakanFlowLabel(order.flow)} • '
+                'Status: ${kontrakanStatusLabel(order.status)}',
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Pilihan 1 — QRIS',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Scan kode QR berikut dengan aplikasi pembayaran apa '
+                'pun, isi nominal PERSIS seperti jumlah di atas, lalu '
+                'ketuk "Saya Sudah Bayar".',
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: Image.asset(
+                  qrisQrAsset,
+                  width: 260,
+                  height: 260,
+                  fit: BoxFit.contain,
                 ),
-                Text(
-                  'Alur: ${kontrakanFlowLabel(order.flow)} • '
-                  'Status: ${kontrakanStatusLabel(order.status)}',
-                ),
+              ),
+              Center(child: Text('Merchant: $qrisMerchantName')),
+              const SizedBox(height: 16),
+              Text(
+                'Pilihan 2 — Tunai ke Admin',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Bayar tunai langsung ke admin SEWAAN (bukan ke '
+                'pemilik). Admin akan mengonfirmasi penerimaan di '
+                'aplikasi dan status pesanan berubah menjadi '
+                '"Terbayar — ditahan SEWAAN". Minta tanda terima '
+                'atau foto serah terima uangnya.',
+              ),
+              if (_doneMessage != null) ...[
                 const SizedBox(height: 16),
-                const Text(
-                  'Transfer ke salah satu rekening berikut, dengan jumlah '
-                  'PERSIS seperti di atas:',
-                  style: TextStyle(fontSize: 16),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: FutureBuilder<List<ManualBankAccount>>(
-                    future: _accounts,
-                    builder: (context, snap) {
-                      if (snap.connectionState == ConnectionState.waiting) {
-                        return const SewaanLoading(
-                          message: 'Memuat rekening tujuan...',
-                        );
-                      }
-                      if (snap.hasError || (snap.data ?? []).isEmpty) {
-                        return const SewaanEmptyState(
-                          icon: Icons.account_balance,
-                          title: 'Rekening belum diatur',
-                          subtitle: 'Admin SEWAAN belum mengisi rekening '
-                              'tujuan. Silakan hubungi bantuan.',
-                        );
-                      }
-                      return ListView.builder(
-                        itemCount: snap.data!.length,
-                        itemBuilder: (context, index) {
-                          final account = snap.data![index];
-                          return Card(
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.account_balance,
-                                size: 32,
-                              ),
-                              title: Text(account.bank),
-                              subtitle: Text(
-                                '${account.accountNumber}\n'
-                                'a.n. ${account.holder}',
-                              ),
-                              isThreeLine: true,
-                            ),
-                          );
-                        },
-                      );
-                    },
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ),
-                if (_doneMessage != null)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE6F7F1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      _doneMessage!,
-                      style: const TextStyle(color: SewaanColors.onLight),
-                    ),
+                  child: Text(
+                    _doneMessage!,
+                    style: TextStyle(color: scheme.onPrimaryContainer),
                   ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_error!, style: const TextStyle(color: Colors.red)),
-                ],
-                const SizedBox(height: 12),
-                if (!claimed)
-                  PrimaryButton(
-                    label: 'Saya Sudah Transfer',
-                    onPressed: _markTransferred,
-                    isLoading: _loading,
-                    icon: Icons.check_circle,
-                  ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Dana Anda ditahan SEWAAN sampai survei/deal selesai. '
-                  'Bila survei tidak cocok, uang kembali penuh tanpa '
-                  'potongan. Simpan bukti transfer Anda.',
-                  style: TextStyle(fontSize: 14),
                 ),
               ],
-            ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: TextStyle(color: scheme.error)),
+              ],
+              const SizedBox(height: 16),
+              if (canClaim)
+                PrimaryButton(
+                  label: 'Saya Sudah Bayar (QRIS)',
+                  onPressed: _markPaidQris,
+                  isLoading: _loading,
+                  icon: Icons.check_circle,
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                'Uang Anda ditahan SEWAAN sampai serah terima kunci, '
+                'baru diteruskan ke pemilik. Bila deal batal setelah '
+                'bayar, uang kembali penuh. Jangan membayar langsung '
+                'ke pemilik di luar alur ini.',
+                style: TextStyle(fontSize: 14),
+              ),
+            ],
           );
         },
       ),

@@ -1,10 +1,10 @@
 // SEWAAN — Panduan mitra Sewa Kontrakan (halaman statis di SEWAAN MITRA).
 //
-// Isi dari PDF "Panduan Mitra Sewa Kontrakan" (10 Des 2026): alur lengkap
-// 6 langkah, biaya layanan berjenjang (dipotong dari pemilik, hanya pada
-// deal pertama), cara membuat listing, saat ada pelanggan, pencairan dana
-// manual oleh admin, aturan penting (tanpa deposit, SEWAAN hanya wadah),
-// tanya-jawab, dan daftar periksa sebelum listing tayang.
+// Alur baru 11 Des 2026 (migrasi 0037): pelanggan survei dulu
+// GRATIS; setelah cocok bayar ke SEWAAN (tunai ke admin / QRIS);
+// uang ditahan sampai serah terima kunci lalu diteruskan ke
+// pemilik dipotong biaya layanan berjenjang. Pemilik wajib
+// terverifikasi KTP.
 
 import 'package:flutter/material.dart';
 
@@ -24,11 +24,11 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
           ),
           SizedBox(height: 8),
           Text(
-            'Prinsip utamanya sederhana: pelanggan membayar dulu lewat '
-            'aplikasi, tanpa tunai. SEWAAN menahan dana itu sebagai pihak '
-            'ketiga sampai pelanggan selesai survei dan menyatakan cocok. '
-            'Jadi pemilik tidak perlu menagih langsung, dan pelanggan merasa '
-            'aman.',
+            'Prinsip utamanya sederhana: pelanggan survei dulu gratis, '
+            'tanpa bayar apa pun. Kalau cocok, pelanggan membayar ke '
+            'SEWAAN (tunai ke admin atau QRIS) dan uangnya ditahan '
+            'SEWAAN sampai serah terima kunci. Jadi pelanggan berani '
+            'datang survei, dan pemilik tidak perlu menagih langsung.',
           ),
           SizedBox(height: 20),
           _Section(
@@ -36,16 +36,18 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
             body:
                 '1. Pasang listing — isi foto kontrakan, deskripsi lengkap, '
                 'dan harga sewa di aplikasi mitra.\n\n'
-                '2. Pelanggan memilih — survei dulu, atau langsung bayar '
-                'untuk menyewa.\n\n'
-                '3. Bayar lewat aplikasi — dana ditahan SEWAAN, belum '
-                'diteruskan ke pemilik.\n\n'
-                '4. Survei / deal — kalau survei dan cocok, deal berjalan. '
-                'Kalau tidak cocok, uang pelanggan kembali penuh.\n\n'
-                '5. Dana diteruskan — setelah deal, SEWAAN meneruskan dana '
-                'ke pemilik dipotong biaya layanan.\n\n'
-                '6. Selesai — serah terima kunci dilakukan pemilik dan '
-                'penyewa. Simpan bukti percakapan di aplikasi.',
+                '2. Pelanggan memilih — survei dulu gratis, atau langsung '
+                'bayar untuk menyewa.\n\n'
+                '3. Survei — sepakati jadwal lewat aplikasi, tunjukkan '
+                'kontrakan apa adanya. Belum ada uang bergerak.\n\n'
+                '4. Cocok lalu bayar — pelanggan membayar ke SEWAAN '
+                '(tunai ke admin / QRIS); uang ditahan SEWAAN. Tidak '
+                'cocok = selesai, tanpa biaya untuk siapa pun.\n\n'
+                '5. Serah terima kunci — sepakati waktu dan catat kondisi '
+                'kontrakan bersama penyewa.\n\n'
+                '6. Dana diteruskan — setelah serah terima kunci, admin '
+                'SEWAAN meneruskan dana ke pemilik (tunai/transfer) '
+                'dipotong biaya layanan.',
           ),
           _Section(
             title: 'Biaya layanan',
@@ -83,36 +85,40 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 'kontrakan sudah terisi, segera ubah statusnya supaya '
                 'pelanggan tidak kecewa.\n\n'
                 'Penting: jangan menulis harga berbeda di luar aplikasi, dan '
-                'jangan meminta pelanggan membayar tunai langsung ke pemilik. '
-                'Semua pembayaran lewat aplikasi, supaya dana tercatat dan '
-                'aman untuk kedua pihak.',
+                'jangan meminta pelanggan membayar langsung ke pemilik. '
+                'Pembayaran hanya ke SEWAAN (tunai ke admin / QRIS), supaya '
+                'dana tercatat dan aman untuk kedua pihak. Pemilik wajib '
+                'terverifikasi KTP sebelum listing tayang.',
           ),
           _Section(
             title: 'Langkah 2 — Saat ada pelanggan',
             body:
-                'Pelanggan memilih survei dulu:\n'
-                '1. Pelanggan membayar lewat aplikasi, lalu memilih survei '
-                'dulu.\n'
-                '2. Sepakati waktu survei lewat aplikasi. Sambut pelanggan '
-                'dan tunjukkan kontrakan apa adanya.\n'
-                '3. Kalau pelanggan cocok, deal berjalan dan dana diteruskan '
-                'ke pemilik dipotong biaya layanan.\n'
-                '4. Kalau pelanggan tidak cocok, uang pelanggan kembali '
-                'penuh tanpa potongan. Pemilik tidak dikenai biaya apa pun.\n\n'
+                'Pelanggan memilih survei dulu (gratis):\n'
+                '1. Pesanan masuk berstatus menunggu survei — pelanggan '
+                'belum membayar apa pun.\n'
+                '2. Sepakati jadwal survei lewat aplikasi (fitur jadwal + '
+                'chat). Sambut pelanggan dan tunjukkan kontrakan apa '
+                'adanya.\n'
+                '3. Kalau pelanggan cocok, ia membayar ke SEWAAN (tunai ke '
+                'admin / QRIS) dan uang ditahan SEWAAN.\n'
+                '4. Kalau pelanggan tidak cocok, pesanan batal bersih. '
+                'Tidak ada uang bergerak dan pemilik tidak dikenai biaya '
+                'apa pun.\n\n'
                 'Pelanggan langsung bayar:\n'
-                '1. Pelanggan membayar lewat aplikasi tanpa survei lebih dulu.\n'
-                '2. Setelah deal terkonfirmasi, SEWAAN meneruskan dana ke '
-                'pemilik dipotong biaya layanan.\n'
+                '1. Pelanggan membayar ke SEWAAN tanpa survei lebih dulu.\n'
+                '2. Uang ditahan SEWAAN sampai serah terima kunci.\n'
                 '3. Sepakati waktu serah terima kunci dan catat kondisi '
-                'kontrakan saat serah terima.',
+                'kontrakan saat serah terima, lalu admin meneruskan dana '
+                'ke pemilik dipotong biaya layanan.',
           ),
           _Section(
             title: 'Pencairan dana ke pemilik',
             body:
-                'Dana diteruskan oleh admin SEWAAN secara manual setelah deal '
-                'terkonfirmasi, dipotong biaya layanan. Pastikan nama dan '
-                'nomor rekening/e-wallet yang diberikan ke admin sudah benar, '
-                'supaya tidak salah kirim.',
+                'Dana diteruskan oleh admin SEWAAN secara manual setelah '
+                'serah terima kunci, dipotong biaya layanan — tunai atau '
+                'transfer, sesuai kesepakatan dengan admin. Bila transfer, '
+                'pastikan nama dan nomor rekening/e-wallet yang diberikan '
+                'ke admin sudah benar, supaya tidak salah kirim.',
           ),
           _Section(
             title: 'Aturan penting yang perlu diketahui',
@@ -130,17 +136,19 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
             title: 'Tanya-jawab singkat',
             body:
                 'Pelanggan survei tapi tidak jadi, saya rugi?\n'
-                'Tidak. Uang pelanggan kembali penuh dari dana yang ditahan '
-                'SEWAAN, dan pemilik tidak dipotong biaya apa pun. Kontrakan '
-                'bisa ditawarkan lagi ke pelanggan berikutnya.\n\n'
+                'Tidak. Survei gratis dan belum ada uang bergerak; pemilik '
+                'tidak dipotong biaya apa pun. Kontrakan bisa ditawarkan '
+                'lagi ke pelanggan berikutnya.\n\n'
                 'Boleh pelanggan bayar tunai ke saya langsung?\n'
-                'Tidak. Semua pembayaran lewat aplikasi. Di luar aplikasi, '
-                'SEWAAN tidak bisa menahan dana, tidak bisa membantu refund, '
-                'dan tidak punya catatan transaksinya.\n\n'
+                'Tidak. Pembayaran hanya ke SEWAAN — tunai ke admin atau '
+                'QRIS. Di luar alur itu SEWAAN tidak bisa menahan dana, '
+                'tidak bisa membantu refund, dan tidak punya catatan '
+                'transaksinya.\n\n'
                 'Kapan dana saya terima?\n'
-                'Setelah deal terkonfirmasi, admin SEWAAN meneruskan dana '
-                'secara manual ke pemilik, dipotong biaya layanan. Pastikan '
-                'data rekening/e-wallet yang diberikan sudah benar.\n\n'
+                'Setelah serah terima kunci, admin SEWAAN meneruskan dana '
+                'secara manual ke pemilik (tunai/transfer), dipotong biaya '
+                'layanan. Pastikan data rekening/e-wallet yang diberikan '
+                'sudah benar.\n\n'
                 'Kontrakan saya sudah terisi, bagaimana?\n'
                 'Segera ubah status listing supaya tidak lagi ditawarkan.\n\n'
                 'Ada kerusakan selama masa sewa?\n'

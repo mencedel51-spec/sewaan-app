@@ -1,9 +1,12 @@
-// SEWAAN — Pesanan Kontrakan Saya (pelanggan, Phase 16).
+// SEWAAN — Pesanan Kontrakan Saya (pelanggan, Phase 16 + alur 0037).
 //
-// Daftar order escrow milik penyewa, dengan aksi sesuai status:
-// - menunggu_bayar → "Bayar" (ke halaman transfer) + "Batalkan"
-// - menunggu_survei → "Saya cocok, deal" + "Survei tidak cocok"
-// Status lain hanya tampil (menunggu konfirmasi admin / refund / selesai).
+// Daftar order milik penyewa, dengan aksi sesuai status:
+// - menunggu_survei (gratis) → jadwal survei + "Saya cocok" /
+//   "Survei tidak cocok" / "Batalkan"
+// - menunggu_pembayaran / menunggu_bayar → "Bayar" (QRIS / tunai
+//   admin) + "Batalkan"
+// Status lain hanya tampil (menunggu konfirmasi admin / ditahan /
+// refund / selesai).
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -133,12 +136,34 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                           '${kontrakanFlowLabel(order.flow)}',
                         ),
                         Text(
-                          kontrakanStatusLabel(order.status),
+                          kontrakanDisplayStatusLabel(
+                            order.status,
+                            surveyAgreedAt: order.surveyAgreedAt,
+                          ),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        if (order.status == 'menunggu_survei')
+                          const Text(
+                            'Survei gratis — belum perlu bayar apa pun. '
+                            'Sepakati jadwal dengan pemilik, lalu '
+                            'nyatakan cocok atau tidak cocok.',
+                          ),
+                        if (order.status == 'menunggu_pembayaran')
+                          const Text(
+                            'Anda cocok dengan kontrakan ini. Lanjutkan '
+                            'pembayaran: QRIS atau tunai ke admin '
+                            'SEWAAN. Uang ditahan SEWAAN sampai serah '
+                            'terima kunci.',
+                          ),
+                        if (order.status == 'terbayar_ditahan')
+                          const Text(
+                            'Pembayaran diterima dan ditahan SEWAAN. '
+                            'Sepakati serah terima kunci dengan '
+                            'pemilik lewat chat.',
+                          ),
                         if (order.status == 'survei_tidak_cocok')
                           const Text(
                             'Admin akan mengembalikan uang Anda penuh.',
@@ -177,12 +202,15 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                                     : () => _transition(order, 'batal'),
                                 child: const Text('Batalkan'),
                               ),
-                            if (actions.contains('deal'))
+                            if (actions.contains('cocok'))
                               FilledButton(
                                 onPressed: _busyId == order.id
                                     ? null
-                                    : () => _transition(order, 'deal'),
-                                child: const Text('Saya cocok, deal'),
+                                    : () => _transition(
+                                          order,
+                                          'menunggu_pembayaran',
+                                        ),
+                                child: const Text('Saya cocok, lanjut bayar'),
                               ),
                             if (actions.contains('survei_tidak_cocok'))
                               OutlinedButton(

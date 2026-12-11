@@ -1,10 +1,10 @@
-// SEWAAN — Detail kontrakan + pilih alur sewa (Phase 16).
+// SEWAAN — Detail kontrakan + pilih alur sewa (Phase 16 + 0037).
 //
 // Menampilkan foto, deskripsi lengkap, harga, alamat, status siap
-// disurvei. Penyewa memilih alur: "Survei dulu" atau "Bayar langsung",
-// lalu menekan "Sewa Kontrakan" — order dibuat (status menunggu_bayar)
-// dan pelanggan diarahkan ke halaman pembayaran transfer manual.
-// TANPA tunai: pembayaran kontrakan hanya transfer manual lewat aplikasi.
+// disurvei. Penyewa memilih alur: "Survei dulu — gratis" (pesanan
+// langsung menunggu survei, usul jadwal, tanpa bayar) atau "Bayar
+// langsung" (ke halaman bayar QRIS / tunai ke admin). Uang ditahan
+// SEWAAN sampai serah terima kunci.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -80,7 +80,21 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
       }
     }
     if (!mounted) return;
-    context.push('/customer/kontrakan/bayar/${order.id}');
+    // Alur 0037: survei gratis -> langsung ke pesanan saya (atur
+    // jadwal + chat pemilik); bayar langsung -> halaman bayar.
+    if (_flow == 'survey') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pesanan survei dibuat — gratis, belum perlu bayar. '
+            'Sepakati jadwal survei dengan pemilik.',
+          ),
+        ),
+      );
+      context.push('/customer/kontrakan/pesanan');
+    } else {
+      context.push('/customer/kontrakan/bayar/${order.id}');
+    }
   }
 
   Future<void> _pickSurveyProposal() async {
@@ -189,11 +203,13 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
                 child: Column(
                   children: [
                     RadioListTile<String>(
-                      title: const Text('Survei dulu'),
+                      title: const Text('Survei dulu — gratis'),
                       subtitle: const Text(
-                        'Bayar dulu lewat aplikasi, lalu datang melihat '
-                        'kontrakan. Uang ditahan SEWAAN; bila tidak cocok, '
-                        'refund penuh.',
+                        'Datang melihat kontrakan dulu, TANPA bayar apa '
+                        'pun. Kalau cocok, baru bayar (tunai ke admin '
+                        'SEWAAN atau QRIS) dan uang ditahan SEWAAN '
+                        'sampai serah terima kunci. Tidak cocok = '
+                        'selesai, tidak ada uang bergerak.',
                       ),
                       value: 'survey',
                     ),
@@ -201,7 +217,9 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
                       title: const Text('Bayar langsung'),
                       subtitle: const Text(
                         'Sudah yakin dari foto dan deskripsi — langsung '
-                        'sepakati sewa tanpa survei.',
+                        'bayar tanpa survei (tunai ke admin SEWAAN atau '
+                        'QRIS). Uang ditahan SEWAAN sampai serah terima '
+                        'kunci.',
                       ),
                       value: 'direct',
                     ),
@@ -259,8 +277,10 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Pembayaran kontrakan hanya lewat aplikasi (transfer manual), '
-                'tanpa tunai. Jangan membayar di luar aplikasi.',
+                'Pemilik kontrakan terverifikasi KTP oleh SEWAAN. '
+                'Jangan membayar langsung ke pemilik di luar alur ini '
+                '— pembayaran tunai hanya ke admin SEWAAN, dan uang '
+                'ditahan SEWAAN sampai kunci serah terima.',
                 style: TextStyle(fontSize: 14),
               ),
             ],

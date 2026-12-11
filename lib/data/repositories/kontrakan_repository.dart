@@ -203,7 +203,12 @@ class KontrakanRepository {
             'service_fee': fee,
             'owner_amount': listing.price - fee,
             'flow': flow,
-            'status': 'menunggu_bayar',
+            // Alur 0037: survei gratis langsung menunggu survei;
+            // langsung menunggu bayar. Server (trigger 0037)
+            // memaksa nilai yang sama apa pun yang dikirim klien.
+            'status': flow == 'survey'
+                ? 'menunggu_survei'
+                : 'menunggu_bayar',
           })
           .select()
           .single();

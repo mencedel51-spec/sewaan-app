@@ -193,3 +193,46 @@ yang sudah ada dilewati):
 ```bash
 bash supabase/run-push-0036.sh
 ```
+
+---
+
+## Tambahan: alur kontrakan baru — survei gratis, bayar belakangan (Riki 18:34 WIB)
+
+Dari lapangan/Facebook: penyewa tidak mau transfer duluan, takut
+listing palsu / DP hilang. Aturan lama "bayar dulu, tanpa tunai"
+dilonggarkan khusus kontrakan atas keputusan Riki.
+
+- **Survei gratis**: pesanan jalur survei langsung
+  `menunggu_survei` (trigger server memaksa status awal + cap
+  pembayaran kosong — klien tidak bisa membuat pesanan "sudah
+  bayar"). Jadwal survei 0035 + chat pemilik sejak awal. Tidak
+  cocok = `batal`, tidak ada uang bergerak.
+- **Cocok → `menunggu_pembayaran`**, penyewa memilih **Tunai ke
+  Admin** (admin konfirmasi penerimaan di dashboard) atau **QRIS**
+  (klaim "Saya Sudah Bayar" + verifikasi admin; QR merchant asli
+  yang sama dengan checkout jasa — rekening dummy lama dibuang).
+- **`terbayar_ditahan`**: uang ditahan SEWAAN sampai serah terima
+  kunci, lalu admin meneruskan ke pemilik (tunai/transfer) dipotong
+  biaya bertingkat sama (≤500rb: 20rb; 500rb–1jt: 30rb; >1jt:
+  50rb), tercatat catatan pencairan. Sudah bayar tapi deal batal →
+  refund penuh tercatat.
+- Jalur langsung tanpa survei tetap ada. Status jelas kedua sisi:
+  menunggu survei / survei dijadwalkan / cocok-menunggu pembayaran /
+  menunggu konfirmasi admin / terbayar ditahan SEWAAN / selesai /
+  batal. Baris lama alur lama (sudah bayar) tetap tertangani.
+- Keamanan: `kontrakan_transition` kini memakai `auth.uid()`
+  (p_actor_id hanya cadangan) — tidak bisa lagi mengaku admin.
+- Panduan pelanggan + mitra ditulis ulang ke alur baru (survei
+  gratis, tunai ke admin, ditahan sampai kunci, pemilik
+  terverifikasi KTP).
+- Bukti: Postgres lokal 20/20 (survei tanpa bayar, cocok, klaim
+  QRIS, konfirmasi hanya admin, tunai hanya admin, pencairan hanya
+  setelah terbayar, refund tercatat, legacy, p_actor_id palsu
+  ditolak). Test 342/342, analyze 0/0.
+
+Perintah database untuk Riki (0033–0037 berurutan, yang sudah ada
+dilewati — menggantikan perintah 0036):
+
+```bash
+bash supabase/run-push-0037.sh
+```
