@@ -1,10 +1,9 @@
 // SEWAAN — Panduan pelanggan Sewa Kontrakan (halaman statis di aplikasi).
 //
-// Alur baru 11 Des 2026 (migrasi 0037): survei dulu GRATIS tanpa
-// bayar; setelah cocok baru bayar (tunai ke admin SEWAAN atau
-// QRIS); uang ditahan SEWAAN sampai serah terima kunci; pemilik
-// terverifikasi KTP; tanpa deposit; biaya layanan ditanggung
-// pemilik (bukan pelanggan).
+// Alur final 11 Des 2026 (0037+0038): survei dulu GRATIS; setelah
+// cocok bayar dua jalur — QRIS ditahan SEWAAN, atau tunai langsung
+// ke pemilik saat serah terima kunci disaksikan online. Tidak ada
+// tunai ke admin (operasi online). Pemilik terverifikasi KTP.
 
 import 'package:flutter/material.dart';
 
@@ -26,8 +25,9 @@ class KontrakanGuideCustomerPage extends StatelessWidget {
           Text(
             'Survei dulu gratis, bayar belakangan. Anda melihat kontrakan '
             'secara langsung sebelum mengeluarkan uang sepeser pun. Kalau '
-            'cocok, pembayaran dilakukan ke SEWAAN (tunai ke admin atau '
-            'QRIS) dan ditahan sampai serah terima kunci.',
+            'cocok, ada dua cara bayar: QRIS yang ditahan SEWAAN sampai '
+            'serah terima kunci, atau tunai langsung ke pemilik saat '
+            'kunci diserahkan.',
           ),
           SizedBox(height: 20),
           _Section(
@@ -55,23 +55,21 @@ class KontrakanGuideCustomerPage extends StatelessWidget {
             number: '3',
             title: 'Setelah cocok: cara membayar',
             body:
-                '1. Tunai ke admin SEWAAN — bayar tunai langsung ke admin '
-                'SEWAAN (bukan ke pemilik). Admin mengonfirmasi penerimaan '
-                'di aplikasi; minta tanda terima atau foto serah terima '
-                'uangnya.\n\n'
-                '2. QRIS — scan kode QR SEWAAN di aplikasi, isi nominal '
-                'persis harga sewa, lalu ketuk "Saya Sudah Bayar". Admin '
-                'memverifikasi pembayaran Anda.\n\n'
-                '3. Tunai langsung ke pemilik saat serah terima kunci — '
-                'hanya setelah survei, tukar uang dan kunci bersamaan, '
-                'lalu Anda dan pemilik sama-sama konfirmasi di aplikasi '
-                'dan mengunggah foto serah terima/kwitansi. Admin '
-                'memverifikasi dari dashboard.\n\n'
-                'Untuk pilihan 1 dan 2, uang ditahan SEWAAN sampai serah '
-                'terima kunci, lalu diteruskan ke pemilik dipotong biaya '
-                'layanan dari bagian pemilik — bukan ditambahkan ke harga '
-                'yang Anda bayar.\n\n'
-                'Penting, jujur apa adanya: pilihan 3 tanpa uang ditahan, '
+                '1. QRIS, uang ditahan SEWAAN — scan kode QR SEWAAN di '
+                'aplikasi, isi nominal persis harga sewa, lalu ketuk '
+                '"Saya Sudah Bayar". Admin memverifikasi, uang ditahan '
+                'SEWAAN sampai serah terima kunci, lalu diteruskan ke '
+                'pemilik dipotong biaya layanan dari bagian pemilik — '
+                'bukan ditambahkan ke harga yang Anda bayar. Deal batal '
+                'sebelum kunci serah terima = refund penuh.\n\n'
+                '2. Tunai langsung ke pemilik saat serah terima kunci, '
+                'disaksikan online — hanya setelah survei, tukar uang '
+                'dan kunci bersamaan, lalu Anda menekan "Saya sudah bayar '
+                'tunai ke pemilik", pemilik menekan "Saya sudah terima '
+                'uang dan serahkan kunci", dan foto bukti diunggah. '
+                'Admin memverifikasi dari dashboard dan pesanan selesai '
+                'dengan catatan resmi untuk kedua pihak.\n\n'
+                'Penting, jujur apa adanya: pilihan 2 tanpa uang ditahan, '
                 'jadi tanpa refund SEWAAN. Perlindungannya berupa '
                 'pencegahan: survei dulu, tukar uang-kunci bersamaan, '
                 'tercatat di aplikasi, dan pemilik terverifikasi KTP. '
@@ -88,9 +86,9 @@ class KontrakanGuideCustomerPage extends StatelessWidget {
                 'Karena survei gratis dan Anda belum membayar apa pun, '
                 'tidak ada uang yang perlu dikembalikan — pesanan selesai '
                 'begitu saja.\n\n'
-                'Bila Anda sudah membayar lalu deal batal sebelum serah '
-                'terima kunci, uang yang ditahan SEWAAN dikembalikan PENUH, '
-                'tanpa potongan.',
+                'Bila Anda sudah membayar via QRIS lalu deal batal '
+                'sebelum serah terima kunci, uang yang ditahan SEWAAN '
+                'dikembalikan PENUH, tanpa potongan.',
           ),
           _Section(
             number: '5',
@@ -115,8 +113,8 @@ class KontrakanGuideCustomerPage extends StatelessWidget {
           SizedBox(height: 8),
           Text(
             'Singkatnya: pilih kontrakan, survei dulu gratis, kalau cocok '
-            'baru bayar ke SEWAAN (tunai ke admin atau QRIS), dan uang '
-            'Anda aman ditahan sampai kunci serah terima.',
+            'bayar via QRIS ditahan SEWAAN atau tunai ke pemilik saat '
+            'kunci diserahkan. Jangan transfer DP sebelum survei.',
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
         ],

@@ -3,7 +3,7 @@
 // Menampilkan foto, deskripsi lengkap, harga, alamat, status siap
 // disurvei. Penyewa memilih alur: "Survei dulu — gratis" (pesanan
 // langsung menunggu survei, usul jadwal, tanpa bayar) atau "Bayar
-// langsung" (ke halaman bayar QRIS / tunai ke admin). Uang ditahan
+// langsung" (ke halaman bayar QRIS). Uang QRIS ditahan
 // SEWAAN sampai serah terima kunci.
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -206,10 +206,11 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
                       title: const Text('Survei dulu — gratis'),
                       subtitle: const Text(
                         'Datang melihat kontrakan dulu, TANPA bayar apa '
-                        'pun. Kalau cocok, baru bayar (tunai ke admin '
-                        'SEWAAN atau QRIS) dan uang ditahan SEWAAN '
-                        'sampai serah terima kunci. Tidak cocok = '
-                        'selesai, tidak ada uang bergerak.',
+                        'pun. Kalau cocok, baru bayar: QRIS ditahan '
+                        'SEWAAN sampai serah terima kunci, atau tunai '
+                        'langsung ke pemilik saat serah terima kunci. '
+                        'Tidak cocok = selesai, tidak ada uang '
+                        'bergerak.',
                       ),
                       value: 'survey',
                     ),
@@ -217,9 +218,8 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
                       title: const Text('Bayar langsung'),
                       subtitle: const Text(
                         'Sudah yakin dari foto dan deskripsi — langsung '
-                        'bayar tanpa survei (tunai ke admin SEWAAN atau '
-                        'QRIS). Uang ditahan SEWAAN sampai serah terima '
-                        'kunci.',
+                        'bayar tanpa survei via QRIS. Uang ditahan '
+                        'SEWAAN sampai serah terima kunci.',
                       ),
                       value: 'direct',
                     ),
@@ -278,9 +278,9 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
               const SizedBox(height: 8),
               const Text(
                 'Pemilik kontrakan terverifikasi KTP oleh SEWAAN. '
-                'Jangan membayar langsung ke pemilik di luar alur ini '
-                '— pembayaran tunai hanya ke admin SEWAAN, dan uang '
-                'ditahan SEWAAN sampai kunci serah terima.',
+                'Bayar hanya dua jalur resmi: QRIS ditahan SEWAAN, '
+                'atau tunai ke pemilik saat serah terima kunci '
+                'setelah survei. Jangan transfer DP sebelum survei.',
                 style: TextStyle(fontSize: 14),
               ),
             ],

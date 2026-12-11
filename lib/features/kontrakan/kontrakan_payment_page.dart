@@ -1,15 +1,14 @@
 // SEWAAN — Pembayaran Kontrakan (alur 0037, keputusan Riki
 // 11 Des 2026 18:34 WIB).
 //
-// Setelah survei cocok (atau jalur langsung), penyewa memilih:
-// - QRIS: scan QR merchant SEWAAN, isi nominal persis, lalu ketuk
-//   "Saya Sudah Bayar" -> menunggu_konfirmasi, admin memverifikasi.
-// - Tunai ke Admin: bayar tunai langsung ke admin SEWAAN (Riki);
-//   admin mengonfirmasi penerimaan di Admin Dashboard. Penyewa
-//   tidak menekan apa pun untuk tunai.
-// Uang ditahan SEWAAN (terbayar_ditahan) sampai serah terima
-// kunci, lalu diteruskan ke pemilik. JANGAN bayar langsung ke
-// pemilik di luar alur ini.
+// Dua jalur bayar FINAL (Riki 18:53 WIB; tunai ke admin dihapus,
+// operasi online):
+// - QRIS: scan QR merchant SEWAAN, isi nominal persis, ketuk
+//   "Saya Sudah Bayar" -> admin verifikasi -> uang ditahan SEWAAN
+//   sampai serah terima kunci lalu diteruskan ke pemilik.
+// - Tunai langsung ke pemilik saat serah terima kunci (hanya
+//   setelah survei cocok): dua konfirmasi + foto, admin
+//   memverifikasi online. Tanpa uang ditahan = tanpa refund.
 import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
@@ -135,23 +134,10 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
                 ),
               ),
               Center(child: Text('Merchant: $qrisMerchantName')),
-              const SizedBox(height: 16),
-              Text(
-                'Pilihan 2 — Tunai ke Admin',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Bayar tunai langsung ke admin SEWAAN (bukan ke '
-                'pemilik). Admin akan mengonfirmasi penerimaan di '
-                'aplikasi dan status pesanan berubah menjadi '
-                '"Terbayar — ditahan SEWAAN". Minta tanda terima '
-                'atau foto serah terima uangnya.',
-              ),
               if (order.status == 'menunggu_pembayaran') ...[
                 const SizedBox(height: 16),
                 Text(
-                  'Pilihan 3 — Tunai langsung ke pemilik saat serah '
+                  'Pilihan 2 — Tunai langsung ke pemilik saat serah '
                   'terima kunci',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -204,10 +190,11 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
                 ),
               const SizedBox(height: 8),
               const Text(
-                'Uang Anda ditahan SEWAAN sampai serah terima kunci, '
-                'baru diteruskan ke pemilik. Bila deal batal setelah '
-                'bayar, uang kembali penuh. Jangan membayar langsung '
-                'ke pemilik di luar alur ini.',
+                'Jalur QRIS: uang ditahan SEWAAN sampai serah terima '
+                'kunci, baru diteruskan ke pemilik; deal batal = '
+                'refund penuh. Jalur tunai ke pemilik: tanpa uang '
+                'ditahan, tanpa refund SEWAAN. Jangan membayar di '
+                'luar dua jalur ini.',
                 style: TextStyle(fontSize: 14),
               ),
             ],

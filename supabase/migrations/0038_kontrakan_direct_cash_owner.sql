@@ -2,12 +2,13 @@
 -- serah terima kunci (paket kepercayaan kontrakan dikunci Riki
 -- 11 Des 2026 18:40 WIB, melengkapi alur 0037).
 --
--- Pilihan bayar setelah survei cocok kini tiga:
---   (a) Tunai ke Admin — ditahan sampai serah terima kunci (0037).
---   (b) QRIS — ditahan sampai serah terima kunci (0037).
---   (c) Tunai langsung ke pemilik SAAT serah terima kunci.
+-- Pilihan bayar setelah survei cocok FINAL dua jalur (Riki
+-- 18:53 WIB, tunai ke admin dihapus — operasi online):
+--   (a) QRIS — ditahan SEWAAN sampai serah terima kunci (0037).
+--   (b) Tunai langsung ke pemilik SAAT serah terima kunci,
+--       disaksikan online (migrasi ini).
 --
--- Mekanisme (c), admin tidak hadir fisik:
+-- Mekanisme (b), admin tidak hadir fisik:
 --   - Penyewa konfirmasi di aplikasi: "Saya sudah bayar tunai ke
 --     pemilik" (renter_cash_confirmed_at).
 --   - Pemilik konfirmasi: "Saya sudah terima uang dan serahkan
@@ -23,12 +24,12 @@
 --     pemilik DIBEKUKAN (tidak tampil publik + tidak bisa dipesan)
 --     sampai admin mencatat pelunasan (fee_paid_at).
 --
--- Batas tegas: (c) hanya setelah survei cocok (dari
+-- Batas tegas: (b) hanya setelah survei cocok (dari
 -- menunggu_pembayaran), tukar uang-kunci bersamaan, tercatat di
 -- aplikasi. Tanpa uang ditahan = tanpa refund SEWAAN; perlindungan
 -- berupa pencegahan (survei dulu, pemilik terverifikasi KTP).
--- Sekali jalur (c) dimulai, jalur (a)/(b) tertutup untuk pesanan
--- itu (dan sebaliknya), supaya tidak ada pembayaran ganda.
+-- Sekali jalur (b) dimulai, jalur QRIS tertutup untuk pesanan itu
+-- (dan sebaliknya), supaya tidak ada pembayaran ganda.
 
 alter table public.kontrakan_orders
   add column if not exists renter_cash_confirmed_at timestamptz,
@@ -42,7 +43,7 @@ alter table public.kontrakan_orders
   drop constraint if exists kontrakan_orders_payment_method_check;
 alter table public.kontrakan_orders
   add constraint kontrakan_orders_payment_method_check
-  check (payment_method in ('tunai_admin', 'qris', 'tunai_pemilik'));
+  check (payment_method in ('qris', 'tunai_pemilik'));
 
 alter table public.kontrakan_orders
   drop constraint if exists kontrakan_orders_status_check;
@@ -243,22 +244,14 @@ begin
     where id = p_order_id;
 
   elsif p_to_status = 'terbayar_ditahan' then
-    -- HANYA admin: QRIS terverifikasi / tunai diterima admin.
-    -- Tertutup bila jalur tunai ke pemilik sudah dimulai.
+    -- HANYA admin: QRIS terverifikasi dari klaim penyewa. Tidak
+    -- ada jalur tunai ke admin (operasi online).
     if not v_is_admin then
       raise exception 'Hanya admin yang bisa mengonfirmasi pembayaran.';
     end if;
     if v_order.status = 'menunggu_konfirmasi' then
       update public.kontrakan_orders
       set status = 'terbayar_ditahan',
-          paid_at = now(),
-          updated_at = now()
-      where id = p_order_id;
-    elsif v_order.status in ('menunggu_bayar', 'menunggu_pembayaran')
-      and v_order.payment_method is null then
-      update public.kontrakan_orders
-      set status = 'terbayar_ditahan',
-          payment_method = 'tunai_admin',
           paid_at = now(),
           updated_at = now()
       where id = p_order_id;
@@ -270,7 +263,7 @@ begin
     'konfirmasi_tunai_pemilik_penyewa',
     'konfirmasi_tunai_pemilik_pemilik'
   ) then
-    -- Jalur (c): hanya setelah survei cocok. Masing-masing pihak
+    -- Jalur (b): hanya setelah survei cocok. Masing-masing pihak
     -- mengonfirmasi bagiannya; dua konfirmasi + foto memajukan ke
     -- menunggu verifikasi admin. Satu pihak saja menggantung.
     if v_order.status <> 'menunggu_pembayaran'

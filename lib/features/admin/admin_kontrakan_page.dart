@@ -2,8 +2,7 @@
 //
 // Admin menangani uang kontrakan:
 // - menunggu_konfirmasi → verifikasi QRIS, tandai terbayar ditahan.
-// - menunggu_bayar / menunggu_pembayaran → konfirmasi tunai
-//   diterima admin langsung.
+     // (Tidak ada tunai ke admin — operasi online.)
 // - terbayar_ditahan → setelah serah terima kunci, tandai dana
 //   diteruskan ke pemilik (manual, dipotong biaya layanan), atau
 //   refund penuh bila deal batal.
@@ -278,12 +277,6 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
                 'Penyewa mengaku sudah bayar QRIS. Periksa mutasi '
                 'QRIS SEWAAN sebelum mengonfirmasi.',
               ),
-            if (order.status == 'menunggu_bayar' ||
-                order.status == 'menunggu_pembayaran')
-              const Text(
-                'Belum terbayar. Bila penyewa membayar tunai ke '
-                'Anda (admin), konfirmasi penerimaan di sini.',
-              ),
             if (order.status == 'survei_tidak_cocok')
               const Text(
                 'Survei tidak cocok — refund PENUH ke penyewa, tanpa '
@@ -307,13 +300,6 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
                         ? null
                         : () => _transition(order, 'terbayar_ditahan'),
                     child: const Text('QRIS masuk — tandai terbayar'),
-                  ),
-                if (actions.contains('konfirmasi_tunai'))
-                  FilledButton(
-                    onPressed: _busyId == order.id
-                        ? null
-                        : () => _transition(order, 'terbayar_ditahan'),
-                    child: const Text('Tunai diterima — tandai terbayar'),
                   ),
                 if (actions.contains('refund'))
                   OutlinedButton(

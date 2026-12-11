@@ -155,9 +155,9 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                         if (order.status == 'menunggu_pembayaran')
                           const Text(
                             'Anda cocok dengan kontrakan ini. Lanjutkan '
-                            'pembayaran: QRIS atau tunai ke admin '
-                            'SEWAAN. Uang ditahan SEWAAN sampai serah '
-                            'terima kunci.',
+                            'pembayaran: QRIS ditahan SEWAAN sampai '
+                            'serah terima kunci, atau tunai langsung '
+                            'ke pemilik saat serah terima kunci.',
                           ),
                         if (order.status == 'terbayar_ditahan')
                           const Text(

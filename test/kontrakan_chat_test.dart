@@ -79,13 +79,13 @@ void main() {
       );
     });
 
-    test('migrasi 0037: survei gratis + tunai admin + QRIS', () {
+    test('migrasi 0037: survei gratis + QRIS ditahan', () {
       final sql = File(
         'supabase/migrations/0037_kontrakan_survey_first_flow.sql',
       ).readAsStringSync();
       expect(sql, contains('menunggu_pembayaran'));
       expect(sql, contains('terbayar_ditahan'));
-      expect(sql, contains('tunai_admin'));
+      expect(sql, contains("'qris'"));
       expect(sql, contains('kontrakan_orders_initial_status'));
       expect(sql, contains('coalesce(auth.uid(), p_actor_id)'));
     });

@@ -280,3 +280,28 @@ dilewati — menggantikan perintah 0037):
 ```bash
 bash supabase/run-push-0038.sh
 ```
+
+---
+
+## Koreksi final: tunai ke admin DIHAPUS (Riki 18:53 WIB)
+
+Operasi SEWAAN online — admin tidak mengumpulkan uang tunai
+fisik. Jalur pembayaran kontrakan FINAL dua saja:
+(a) **QRIS ditahan SEWAAN** sampai serah terima kunci, diteruskan
+ke pemilik dikurangi biaya bertingkat, refund penuh bila deal
+batal; (b) **tunai langsung ke pemilik saat serah terima kunci,
+disaksikan online** (dua konfirmasi + foto + verifikasi admin,
+fee pemilik maks 1x24 jam, listing beku sampai lunas, tanpa
+refund SEWAAN). Bagian "tunai ke admin" pada dua bagian laporan
+di atas tidak berlaku lagi.
+
+0037/0038 belum ter-push ke cloud (cloud baru 0033–0035), jadi
+keduanya disunting langsung: tidak ada `tunai_admin` di database,
+aplikasi, maupun panduan. Admin tidak bisa mengonfirmasi
+pembayaran tanpa klaim QRIS (terbukti Postgres lokal). Label
+wilayah kampung di Pendaftaran Mitra admin ikut ronde ini.
+Test 345/345, analyze 0/0. Perintah database tetap:
+
+```bash
+bash supabase/run-push-0038.sh
+```

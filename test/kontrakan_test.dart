@@ -97,19 +97,13 @@ void main() {
   });
 
   group('kontrakanAdminActions', () {
-    test('klaim QRIS dikonfirmasi admin; tunai diterima admin', () {
+    test('klaim QRIS dikonfirmasi admin; tidak ada tunai ke admin', () {
       expect(
         kontrakanAdminActions('menunggu_konfirmasi', 'survey'),
         ['konfirmasi_qris'],
       );
-      expect(
-        kontrakanAdminActions('menunggu_pembayaran', 'survey'),
-        ['konfirmasi_tunai'],
-      );
-      expect(
-        kontrakanAdminActions('menunggu_bayar', 'direct'),
-        ['konfirmasi_tunai'],
-      );
+      expect(kontrakanAdminActions('menunggu_pembayaran', 'survey'), isEmpty);
+      expect(kontrakanAdminActions('menunggu_bayar', 'direct'), isEmpty);
     });
 
     test('terbayar ditahan: diteruskan / refund; tidak cocok: refund', () {

@@ -146,9 +146,9 @@ class _KontrakanPartnerOrdersPageState
                         if (order.status == 'menunggu_pembayaran' ||
                             order.status == 'menunggu_konfirmasi')
                           const Text(
-                            'Penyewa cocok dan sedang membayar ke '
-                            'SEWAAN (tunai ke admin / QRIS). Jangan '
-                            'meminta pembayaran langsung ke Anda.',
+                            'Penyewa cocok dan sedang membayar: QRIS '
+                            'ditahan SEWAAN, atau tunai langsung ke '
+                            'Anda saat serah terima kunci.',
                           ),
                         if (order.status == 'terbayar_ditahan' ||
                             order.status == 'deal')

@@ -9,13 +9,16 @@
 --      diatur lewat fitur 0035. Tidak cocok = batal, tidak ada
 --      uang bergerak.
 --   2. Setelah survei dan cocok (menunggu_pembayaran), penyewa
---      memilih: TUNAI KE ADMIN (admin mengonfirmasi penerimaan)
---      atau QRIS (klaim penyewa + konfirmasi admin).
+--      membayar via QRIS (klaim penyewa + konfirmasi admin), uang
+--      ditahan SEWAAN. (Jalur tunai langsung ke pemilik saat serah
+--      terima kunci ada di migrasi 0038. Tunai ke admin TIDAK ada:
+--      operasi SEWAAN online, admin tidak mengumpulkan uang fisik
+--      — keputusan Riki 11 Des 2026 18:53 WIB.)
 --   3. Uang ditahan SEWAAN/admin (terbayar_ditahan) sampai serah
 --      terima kunci, lalu diteruskan ke pemilik dikurangi biaya
 --      layanan bertingkat yang sama (dana_diteruskan, manual).
 --   4. Jalur langsung tanpa survei tetap ada (menunggu_bayar ->
---      QRIS/tunai admin -> terbayar_ditahan).
+--      QRIS -> terbayar_ditahan).
 --   5. Sudah bayar tapi deal batal -> refund penuh oleh admin.
 --
 -- Status lama 'deal' + 'survei_tidak_cocok' dipertahankan di
@@ -33,7 +36,7 @@
 -- Kolom metode pembayaran + status baru.
 alter table public.kontrakan_orders
   add column if not exists payment_method text
-    check (payment_method in ('tunai_admin', 'qris'));
+    check (payment_method in ('qris'));
 
 alter table public.kontrakan_orders
   drop constraint if exists kontrakan_orders_status_check;
@@ -120,21 +123,14 @@ begin
     where id = p_order_id;
 
   elsif p_to_status = 'terbayar_ditahan' then
-    -- HANYA admin: QRIS terverifikasi (dari klaim) atau tunai
-    -- diterima langsung oleh admin. Uang kini ditahan SEWAAN.
+    -- HANYA admin: QRIS terverifikasi dari klaim penyewa. Uang
+    -- kini ditahan SEWAAN. Tidak ada jalur tunai ke admin.
     if not v_is_admin then
       raise exception 'Hanya admin yang bisa mengonfirmasi pembayaran.';
     end if;
     if v_order.status = 'menunggu_konfirmasi' then
       update public.kontrakan_orders
       set status = 'terbayar_ditahan',
-          paid_at = now(),
-          updated_at = now()
-      where id = p_order_id;
-    elsif v_order.status in ('menunggu_bayar', 'menunggu_pembayaran') then
-      update public.kontrakan_orders
-      set status = 'terbayar_ditahan',
-          payment_method = 'tunai_admin',
           paid_at = now(),
           updated_at = now()
       where id = p_order_id;

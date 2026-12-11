@@ -56,7 +56,6 @@ bool kontrakanIsFinalStatus(String status) => switch (status) {
 
 /// Label jalur bayar kontrakan (0037 + 0038).
 String kontrakanPaymentMethodLabel(String? method) => switch (method) {
-  'tunai_admin' => 'Tunai ke admin',
   'qris' => 'QRIS',
   'tunai_pemilik' => 'Tunai langsung ke pemilik',
   _ => 'Belum dipilih',
@@ -120,8 +119,6 @@ List<String> kontrakanAdminActions(String status, String flow) =>
     switch (status) {
       // Klaim QRIS penyewa: verifikasi lalu tandai terbayar.
       'menunggu_konfirmasi' => ['konfirmasi_qris'],
-      // Tunai diterima admin langsung (belum ada klaim QRIS).
-      'menunggu_bayar' || 'menunggu_pembayaran' => ['konfirmasi_tunai'],
       'survei_tidak_cocok' => ['refund'],
       'terbayar_ditahan' || 'deal' => ['dana_diteruskan', 'refund'],
       'menunggu_verifikasi_serah_terima' => ['verifikasi_serah_terima'],

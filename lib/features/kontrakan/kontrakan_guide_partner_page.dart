@@ -1,10 +1,10 @@
 // SEWAAN — Panduan mitra Sewa Kontrakan (halaman statis di SEWAAN MITRA).
 //
-// Alur baru 11 Des 2026 (migrasi 0037): pelanggan survei dulu
-// GRATIS; setelah cocok bayar ke SEWAAN (tunai ke admin / QRIS);
-// uang ditahan sampai serah terima kunci lalu diteruskan ke
-// pemilik dipotong biaya layanan berjenjang. Pemilik wajib
-// terverifikasi KTP.
+// Alur final 11 Des 2026 (0037+0038): pelanggan survei dulu
+// GRATIS; setelah cocok bayar dua jalur — QRIS ditahan SEWAAN,
+// atau tunai langsung ke pemilik saat serah terima kunci
+// disaksikan online. Tidak ada tunai ke admin (operasi online).
+// Pemilik wajib terverifikasi KTP.
 
 import 'package:flutter/material.dart';
 
@@ -26,8 +26,9 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
           Text(
             'Prinsip utamanya sederhana: pelanggan survei dulu gratis, '
             'tanpa bayar apa pun. Kalau cocok, pelanggan membayar ke '
-            'SEWAAN (tunai ke admin atau QRIS) dan uangnya ditahan '
-            'SEWAAN sampai serah terima kunci. Jadi pelanggan berani '
+            'QRIS yang ditahan SEWAAN sampai serah terima kunci, atau '
+            'tunai langsung ke pemilik saat kunci diserahkan. Jadi '
+            'pelanggan berani '
             'datang survei, dan pemilik tidak perlu menagih langsung.',
           ),
           SizedBox(height: 20),
@@ -40,8 +41,8 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 'bayar untuk menyewa.\n\n'
                 '3. Survei — sepakati jadwal lewat aplikasi, tunjukkan '
                 'kontrakan apa adanya. Belum ada uang bergerak.\n\n'
-                '4. Cocok lalu bayar — pelanggan membayar ke SEWAAN '
-                '(tunai ke admin / QRIS); uang ditahan SEWAAN. Tidak '
+                '4. Cocok lalu bayar — QRIS ditahan SEWAAN, atau tunai '
+                'langsung ke pemilik saat serah terima kunci. Tidak '
                 'cocok = selesai, tanpa biaya untuk siapa pun.\n\n'
                 '5. Serah terima kunci — sepakati waktu dan catat kondisi '
                 'kontrakan bersama penyewa.\n\n'
@@ -85,11 +86,11 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 'kontrakan sudah terisi, segera ubah statusnya supaya '
                 'pelanggan tidak kecewa.\n\n'
                 'Penting: jangan menulis harga berbeda di luar aplikasi. '
-                'Pembayaran hanya tiga jalur resmi: tunai ke admin SEWAAN, '
-                'QRIS, atau tunai langsung ke pemilik saat serah terima '
-                'kunci setelah survei (dengan konfirmasi dua pihak + foto '
-                'di aplikasi). Pemilik wajib terverifikasi KTP sebelum '
-                'listing tayang.',
+                'Pembayaran hanya dua jalur resmi: QRIS ditahan SEWAAN, '
+                'atau tunai langsung ke pemilik saat serah terima kunci '
+                'setelah survei (konfirmasi dua pihak + foto di aplikasi, '
+                'admin memverifikasi online). Pemilik wajib terverifikasi '
+                'KTP sebelum listing tayang.',
           ),
           _Section(
             title: 'Langkah 2 — Saat ada pelanggan',
@@ -100,13 +101,14 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 '2. Sepakati jadwal survei lewat aplikasi (fitur jadwal + '
                 'chat). Sambut pelanggan dan tunjukkan kontrakan apa '
                 'adanya.\n'
-                '3. Kalau pelanggan cocok, ia membayar ke SEWAAN (tunai ke '
-                'admin / QRIS) dan uang ditahan SEWAAN.\n'
+                '3. Kalau pelanggan cocok, ia membayar via QRIS ditahan '
+                'SEWAAN, atau tunai langsung ke Anda saat serah terima '
+                'kunci.\n'
                 '4. Kalau pelanggan tidak cocok, pesanan batal bersih. '
                 'Tidak ada uang bergerak dan pemilik tidak dikenai biaya '
                 'apa pun.\n\n'
                 'Pelanggan langsung bayar:\n'
-                '1. Pelanggan membayar ke SEWAAN tanpa survei lebih dulu.\n'
+                '1. Pelanggan membayar via QRIS tanpa survei lebih dulu.\n'
                 '2. Uang ditahan SEWAAN sampai serah terima kunci.\n'
                 '3. Sepakati waktu serah terima kunci dan catat kondisi '
                 'kontrakan saat serah terima, lalu admin meneruskan dana '

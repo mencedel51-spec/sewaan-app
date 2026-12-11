@@ -17,7 +17,7 @@ class KontrakanOrder {
   final DateTime? transferClaimedAt;
   final DateTime? paidAt;
 
-  /// Metode pembayaran (migrasi 0037): 'tunai_admin' / 'qris'.
+  /// Metode pembayaran: 'qris' (0037) / 'tunai_pemilik' (0038).
   final String? paymentMethod;
   final DateTime? refundedAt;
   final DateTime? payoutAt;
