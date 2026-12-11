@@ -175,6 +175,17 @@ void main() {
       expect(okAgain.lastPollError, isNull);
     });
 
+    test('lastPollAlerted: 0 awal; recordPoll membedakan "baru" vs '
+        '"dikirim"', () {
+      const diag = AlertDiagnostics();
+      expect(diag.lastPollAlerted, 0);
+      final seen = diag.copyWith(lastPollFresh: 4, lastPollAlerted: 0);
+      expect(seen.lastPollFresh, 4);
+      expect(seen.lastPollAlerted, 0);
+      final sent = seen.copyWith(lastPollAlerted: 4);
+      expect(sent.lastPollAlerted, 4);
+    });
+
     test('lastAlertSummary: jam + getar + tampil', () {
       final diag = AlertDiagnostics(
         lastAlertAt: DateTime(2026, 12, 11, 10, 39, 48),

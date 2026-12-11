@@ -456,18 +456,41 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       pendingCount: pendingIds.length,
       freshCount: fresh.length,
     );
+    // Phase 36b (diagnosis 11 Des 2026, pesanan 0017): polling
+    // mencatat "8 pending, 4 baru" tapi TIDAK ADA peringatan untuk
+    // pesanan sungguhan — padahal tombol tes membuktikan show() +
+    // getar sehat. Artinya jalur OTOMATIS berhenti di tengah (antara
+    // recordPoll di atas dan loop peringatan di bawah) TANPA JEJAK.
+    // Sejak ronde ini SETIAP langkah dibungkus try/catch sendiri:
+    // kegagalan satu langkah TIDAK BOLEH mematikan langkah lain, dan
+    // kegagalan itu DICATAT (lastPollError) beserta jumlah peringatan
+    // yang benar-benar terkirim (lastPollAlerted). Bila fresh > 0
+    // tapi alerted = 0, kartu diagnostik menunjukkan di langkah mana
+    // berhentinya.
+    var alerted = 0;
+    String? stepError;
     // Phase 28: sampaikan notifikasi kotak masuk (mis. penolakan /
     // konfirmasi pembayaran admin) — JALAN SELALU, bukan hanya bila
     // ada orderan baru. Gagal di sini tidak boleh mematikan polling.
-    await PartnerOrderNotifier.instance.deliverUnreadInbox();
+    try {
+      await PartnerOrderNotifier.instance.deliverUnreadInbox();
+    } catch (e) {
+      stepError ??= 'inbox: $e';
+    }
     // Phase 29: batalkan notifikasi orderan yang sudah tidak pending
     // (diterima/ditolak/dibatalkan pihak lain) supaya pengingat
     // ongoing tidak tertinggal; bersihkan juga hitungan ulangnya.
+    // Per-ID: satu pembatalan gagal tidak boleh menghentikan yang lain.
     for (final id in staleAlertedIds(
       pendingIds: pendingIds,
       notifiedIds: notifiedSet,
     )) {
-      await PartnerOrderNotifier.instance.cancelNewOrder(id);
+      try {
+        await PartnerOrderNotifier.instance.cancelNewOrder(id);
+      } catch (e) {
+        stepError ??= 'batal $id: $e';
+        continue;
+      }
       _alertCounts.remove(id);
     }
     // Phase 29: pengingat berkala gaya ojol — pesanan yang masih
@@ -480,30 +503,71 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     )) {
       final count = _alertCounts[id] ?? 0;
       if (!shouldRepeatAlert(alertCount: count)) continue;
-      final order = orders.firstWhere((b) => b['id'] == id);
-      await PartnerOrderNotifier.instance.showNewOrder(
-        bookingId: id,
-        code: (order['booking_code'] as String?) ?? 'Orderan baru',
-        totalLabel: formatRupiah((order['total_price'] as num?)?.toInt() ?? 0),
-      );
+      try {
+        final order = orders.firstWhere((b) => b['id'] == id);
+        await PartnerOrderNotifier.instance.showNewOrder(
+          bookingId: id,
+          code: (order['booking_code'] as String?) ?? 'Orderan baru',
+          totalLabel: formatRupiah(
+            (order['total_price'] as num?)?.toInt() ?? 0,
+          ),
+        );
+      } catch (e) {
+        stepError ??= 'ulang $id: $e';
+        continue;
+      }
       _alertCounts[id] = count + 1;
     }
-    if (fresh.isEmpty) return;
-    for (final id in fresh) {
-      final order = orders.firstWhere((b) => b['id'] == id);
-      await PartnerOrderNotifier.instance.showNewOrder(
-        bookingId: id,
-        code: (order['booking_code'] as String?) ?? 'Orderan baru',
-        totalLabel: formatRupiah((order['total_price'] as num?)?.toInt() ?? 0),
+    if (fresh.isEmpty) {
+      // Tidak ada yang baru — tetap catat hasil akhir polling
+      // (alerted 0, error langkah bila ada) supaya kartu diagnostik
+      // tidak menampilkan angka "baru" dari polling yang jalurnya
+      // berhenti di tengah.
+      PartnerOrderNotifier.instance.recordPoll(
+        at: DateTime.now(),
+        pendingCount: pendingIds.length,
+        freshCount: 0,
+        alertedCount: 0,
+        error: stepError,
       );
+      return;
+    }
+    for (final id in fresh) {
+      try {
+        final order = orders.firstWhere((b) => b['id'] == id);
+        await PartnerOrderNotifier.instance.showNewOrder(
+          bookingId: id,
+          code: (order['booking_code'] as String?) ?? 'Orderan baru',
+          totalLabel: formatRupiah(
+            (order['total_price'] as num?)?.toInt() ?? 0,
+          ),
+        );
+      } catch (e) {
+        stepError ??= 'peringatan $id: $e';
+        continue;
+      }
       // Peringatan pertama = hitungan 1; pengulangan di atas
       // menghitung dari sini sampai maks 10.
       _alertCounts[id] = 1;
+      alerted++;
     }
     // Catat PERSISTEN sebelum refresh UI, supaya restart di tengah
     // jalan tidak membunyikan ulang pesanan yang sama.
     _notifiedIds = mergeNotifiedIds(existing: _notifiedIds, fresh: fresh);
-    await PartnerNotifiedOrderStore.save(_notifiedIds);
+    try {
+      await PartnerNotifiedOrderStore.save(_notifiedIds);
+    } catch (e) {
+      stepError ??= 'simpan: $e';
+    }
+    // Catat hasil akhir polling: berapa peringatan yang benar-benar
+    // terkirim + error langkah bila ada.
+    PartnerOrderNotifier.instance.recordPoll(
+      at: DateTime.now(),
+      pendingCount: pendingIds.length,
+      freshCount: fresh.length,
+      alertedCount: alerted,
+      error: stepError,
+    );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -524,7 +588,16 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     if (toOpen.isNotEmpty) {
       final first = toOpen.first;
       _autoOpenedIds.add(first);
-      if (mounted) context.push(incomingOrderRoute(first));
+      if (mounted) {
+        try {
+          context.push(incomingOrderRoute(first));
+        } catch (e) {
+          PartnerOrderNotifier.instance.recordPoll(
+            at: DateTime.now(),
+            error: 'buka layar $first: $e',
+          );
+        }
+      }
     }
   }
 
@@ -778,7 +851,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         final poll = diag.lastPollAt;
         final pollText = poll == null
             ? 'Polling belum pernah jalan.'
-            : 'Polling terakhir ${_twoDigits(poll.hour)}:${_twoDigits(poll.minute)}:${_twoDigits(poll.second)} — ${diag.lastPollPending} pending, ${diag.lastPollFresh} baru.';
+            : 'Polling terakhir ${_twoDigits(poll.hour)}:${_twoDigits(poll.minute)}:${_twoDigits(poll.second)} — ${diag.lastPollPending} pending, ${diag.lastPollFresh} baru, peringatan dikirim ${diag.lastPollAlerted}.';
         final alertText =
             diag.lastAlertSummary ??
             'Belum ada percobaan peringatan orderan.';

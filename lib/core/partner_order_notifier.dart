@@ -350,10 +350,14 @@ class PartnerOrderNotifier {
   /// gagal". [error] != null = polling GAGAL (myBookings bukan Ok) —
   /// kegagalan polling harus terlihat, bukan senyap (temuan uji live
   /// 11 Des 2026). Polling sukses menghapus error terakhir.
+  /// [alertedCount] = jumlah peringatan yang benar-benar dikirim
+  /// polling ini (diisi di akhir _pollNewOrders; 0 bila jalurnya
+  /// berhenti sebelum loop peringatan).
   void recordPoll({
     required DateTime at,
     int? pendingCount,
     int? freshCount,
+    int? alertedCount,
     String? error,
   }) {
     _updateDiagnostics(
@@ -361,6 +365,7 @@ class PartnerOrderNotifier {
         lastPollAt: at,
         lastPollPending: pendingCount,
         lastPollFresh: freshCount,
+        lastPollAlerted: alertedCount,
         lastPollError: error,
         clearPollError: error == null,
       ),
@@ -581,6 +586,7 @@ class AlertDiagnostics {
     this.lastPollAt,
     this.lastPollPending = 0,
     this.lastPollFresh = 0,
+    this.lastPollAlerted = 0,
     this.lastPollError,
   });
 
@@ -602,6 +608,15 @@ class AlertDiagnostics {
   final int lastPollPending;
   final int lastPollFresh;
 
+  /// Jumlah peringatan orderan baru yang BENAR-BENAR dikirim polling
+  /// terakhir (bukan hanya jumlah "baru" yang terlihat). Diagnosis
+  /// 11 Des 2026: polling 12:25:31 mencatat "8 pending, 4 baru"
+  /// tapi TIDAK ADA peringatan untuk pesanan sungguhan — angka ini
+  /// membedakan "polling melihat orderan baru" vs "peringatan
+  /// benar-benar dikirim". Bila fresh > 0 tapi alerted = 0, jalurnya
+  /// berhenti di tengah (lihat lastPollError).
+  final int lastPollAlerted;
+
   /// Kegagalan polling terakhir (myBookings bukan Ok) — null = polling
   /// terakhir sukses / belum pernah gagal. Polling yang gagal diam-diam
   /// return tanpa peringatan (temuan uji live 11 Des 2026: harus
@@ -619,6 +634,7 @@ class AlertDiagnostics {
     DateTime? lastPollAt,
     int? lastPollPending,
     int? lastPollFresh,
+    int? lastPollAlerted,
     String? lastPollError,
 
     /// true = hapus error polling terakhir (polling sukses lagi).
@@ -637,6 +653,7 @@ class AlertDiagnostics {
       lastPollAt: lastPollAt ?? this.lastPollAt,
       lastPollPending: lastPollPending ?? this.lastPollPending,
       lastPollFresh: lastPollFresh ?? this.lastPollFresh,
+      lastPollAlerted: lastPollAlerted ?? this.lastPollAlerted,
       lastPollError: clearPollError
           ? null
           : (lastPollError ?? this.lastPollError),
