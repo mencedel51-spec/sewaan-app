@@ -166,6 +166,15 @@ void main() {
       expect(next.initError, isNull);
     });
 
+    test('lastPollError: dicatat saat polling gagal, dihapus saat sukses',
+        () {
+      const diag = AlertDiagnostics();
+      final failed = diag.copyWith(lastPollError: 'Gagal memuat pesanan.');
+      expect(failed.lastPollError, 'Gagal memuat pesanan.');
+      final okAgain = failed.copyWith(clearPollError: true);
+      expect(okAgain.lastPollError, isNull);
+    });
+
     test('lastAlertSummary: jam + getar + tampil', () {
       final diag = AlertDiagnostics(
         lastAlertAt: DateTime(2026, 12, 11, 10, 39, 48),
@@ -194,6 +203,45 @@ void main() {
       expect(diag.lastAlertShowOk, isFalse);
       expect(diag.lastAlertVibrateOk, isFalse);
       expect(diag.lastAlertError, contains('belum siap'));
+    });
+  });
+
+  group('showTestAlert tanpa init (Phase 36, temuan 1)', () {
+    test('mencatat diagnostik "belum siap" + id tes, tanpa ubah '
+        'lastAlertCycle', () async {
+      final notifier = PartnerOrderNotifier.instance;
+      final before = notifier.lastAlertCycle.value;
+      await notifier.showTestAlert();
+      final diag = notifier.diagnostics.value;
+      expect(diag.lastAlertBookingId, 'tes-notifikasi');
+      expect(diag.lastAlertShowOk, isFalse);
+      expect(diag.lastAlertVibrateOk, isFalse);
+      expect(diag.lastAlertError, contains('belum siap'));
+      // Tes TIDAK boleh mereset hitung mundur layar pesanan masuk.
+      expect(notifier.lastAlertCycle.value, before);
+    });
+  });
+
+  group('recordPoll (Phase 36, temuan 1)', () {
+    test('gagal -> lastPollError terisi; sukses -> terhapus', () {
+      final notifier = PartnerOrderNotifier.instance;
+      notifier.recordPoll(
+        at: DateTime(2026, 12, 11, 10, 40),
+        error: 'Gagal memuat pesanan.',
+      );
+      expect(
+        notifier.diagnostics.value.lastPollError,
+        'Gagal memuat pesanan.',
+      );
+      notifier.recordPoll(
+        at: DateTime(2026, 12, 11, 10, 41),
+        pendingCount: 1,
+        freshCount: 1,
+      );
+      final diag = notifier.diagnostics.value;
+      expect(diag.lastPollError, isNull);
+      expect(diag.lastPollPending, 1);
+      expect(diag.lastPollFresh, 1);
     });
   });
 }

@@ -399,7 +399,19 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     // Muat daftar yang sudah dinotifikasi SEBELUM polling pertama:
     // bila polling jalan dengan daftar kosong, semua pesanan pending
     // lama akan dibunyikan ulang.
-    _notifiedIds = await PartnerNotifiedOrderStore.load();
+    // Phase 36: bila memuat daftar GAGAL, jangan diam-diam matikan
+    // polling — mulai dengan daftar kosong (semua pending lama akan
+    // dibunyikan sekali, itu lebih baik daripada tidak ada peringatan
+    // sama sekali) + catat kegagalannya di diagnostik.
+    try {
+      _notifiedIds = await PartnerNotifiedOrderStore.load();
+    } catch (e) {
+      _notifiedIds = <String>[];
+      PartnerOrderNotifier.instance.recordPoll(
+        at: DateTime.now(),
+        error: 'Gagal memuat daftar yang sudah dinotifikasi: $e',
+      );
+    }
     if (!mounted) return;
     _notifiedLoaded = true;
     _pollTimer = Timer.periodic(
@@ -416,7 +428,16 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     final result = await _repo.myBookings(partnerId);
     if (!mounted) return;
     if (partnerId != _pollPartnerId) return;
-    if (result is! Ok<List<Map<String, dynamic>>>) return;
+    if (result is! Ok<List<Map<String, dynamic>>>) {
+      // Phase 36: kegagalan polling HARUS terlihat (temuan uji live
+      // 11 Des 2026) — sebelumnya polling diam-diam return tanpa
+      // peringatan apa pun. Dicatat di diagnostik (kartu di Beranda).
+      PartnerOrderNotifier.instance.recordPoll(
+        at: DateTime.now(),
+        error: result.message ?? 'Gagal memuat pesanan.',
+      );
+      return;
+    }
     // Daftar belum dimuat — jangan bunyikan apa-apa dulu.
     if (!_notifiedLoaded) return;
     final orders = result.value;
@@ -793,6 +814,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
                     style: const TextStyle(color: SewaanColors.onLightSoft),
                   ),
                 ],
+                if (diag.lastPollError != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Polling gagal: ${diag.lastPollError}',
+                    style: const TextStyle(color: SewaanColors.onLightSoft),
+                  ),
+                ],
                 if (diag.initError != null) ...[
                   const SizedBox(height: 4),
                   Text(
@@ -808,6 +836,32 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
                     style: TextStyle(color: SewaanColors.onLightSoft),
                   ),
                 ],
+                const SizedBox(height: 12),
+                // Phase 36: tombol Tes Notifikasi — memanggil
+                // showTestAlert (bunyi + getar, tanpa membuat pesanan)
+                // supaya Riki bisa menguji di HP-nya sendiri. Hasilnya
+                // tampil di kartu ini (baris "Peringatan terakhir").
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await PartnerOrderNotifier.instance.showTestAlert();
+                    if (!context.mounted) return;
+                    final d =
+                        PartnerOrderNotifier.instance.diagnostics.value;
+                    final vibrate = d.lastAlertVibrateOk == true
+                        ? 'getar OK'
+                        : 'getar GAGAL';
+                    final shown = d.lastAlertShowOk == true
+                        ? 'tampil OK'
+                        : 'tampil GAGAL';
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Tes notifikasi: $vibrate, $shown.'),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.notifications_active),
+                  label: const Text('Tes Notifikasi'),
+                ),
               ],
             ),
           ),

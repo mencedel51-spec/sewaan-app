@@ -347,17 +347,75 @@ class PartnerOrderNotifier {
   /// polling 30 detik). Tampil di kartu diagnostik supaya mitra bisa
   /// membedakan "polling tidak jalan" vs "polling jalan tapi tidak
   /// ada orderan baru" vs "orderan baru terdeteksi tapi peringatan
-  /// gagal".
+  /// gagal". [error] != null = polling GAGAL (myBookings bukan Ok) —
+  /// kegagalan polling harus terlihat, bukan senyap (temuan uji live
+  /// 11 Des 2026). Polling sukses menghapus error terakhir.
   void recordPoll({
     required DateTime at,
-    required int pendingCount,
-    required int freshCount,
+    int? pendingCount,
+    int? freshCount,
+    String? error,
   }) {
     _updateDiagnostics(
       diagnostics.value.copyWith(
         lastPollAt: at,
         lastPollPending: pendingCount,
         lastPollFresh: freshCount,
+        lastPollError: error,
+        clearPollError: error == null,
+      ),
+    );
+  }
+
+  /// Peringatan UJI (tombol "Tes Notifikasi" di Beranda Mitra, Phase
+  /// 36): menampilkan notifikasi + getar langsung TANPA membuat
+  /// pesanan, supaya Riki bisa menguji di HP-nya sendiri apakah bunyi
+  /// / getar / tampil jalan. Tanpa payload (diketuk pun tidak membuka
+  /// apa-apa) dan TANPA menyentuh lastAlertCycle (supaya hitung mundur
+  /// layar "pesanan masuk" yang sedang berjalan tidak direset).
+  /// Hasilnya dicatat di [diagnostics] seperti peringatan asli.
+  Future<void> showTestAlert() async {
+    if (!_ready) {
+      _updateDiagnostics(
+        diagnostics.value.copyWith(
+          lastAlertAt: DateTime.now(),
+          lastAlertBookingId: 'tes-notifikasi',
+          lastAlertVibrateOk: false,
+          lastAlertShowOk: false,
+          lastAlertError:
+              'Notifier belum siap (init gagal / belum selesai).',
+        ),
+      );
+      return;
+    }
+    var vibrateOk = false;
+    try {
+      vibrateOk = await StrongVibration.vibrateNewOrder();
+    } catch (_) {
+      vibrateOk = false;
+    }
+    var showOk = false;
+    String? error;
+    try {
+      await _plugin.show(
+        0,
+        'Tes notifikasi SEWAAN MITRA',
+        'Bila kamu melihat ini + merasakan getar, peringatan orderan '
+            'berfungsi.',
+        NotificationDetails(android: newOrderDetails),
+      );
+      showOk = true;
+    } catch (e) {
+      showOk = false;
+      error = e.toString();
+    }
+    _updateDiagnostics(
+      diagnostics.value.copyWith(
+        lastAlertAt: DateTime.now(),
+        lastAlertBookingId: 'tes-notifikasi',
+        lastAlertVibrateOk: vibrateOk,
+        lastAlertShowOk: showOk,
+        lastAlertError: error,
       ),
     );
   }
@@ -491,6 +549,7 @@ class AlertDiagnostics {
     this.lastPollAt,
     this.lastPollPending = 0,
     this.lastPollFresh = 0,
+    this.lastPollError,
   });
 
   /// init() notifier melempar (null = init sukses / belum dicoba).
@@ -511,6 +570,12 @@ class AlertDiagnostics {
   final int lastPollPending;
   final int lastPollFresh;
 
+  /// Kegagalan polling terakhir (myBookings bukan Ok) — null = polling
+  /// terakhir sukses / belum pernah gagal. Polling yang gagal diam-diam
+  /// return tanpa peringatan (temuan uji live 11 Des 2026: harus
+  /// terlihat, bukan senyap).
+  final String? lastPollError;
+
   AlertDiagnostics copyWith({
     String? initError,
     bool? notificationsEnabled,
@@ -522,6 +587,12 @@ class AlertDiagnostics {
     DateTime? lastPollAt,
     int? lastPollPending,
     int? lastPollFresh,
+    String? lastPollError,
+
+    /// true = hapus error polling terakhir (polling sukses lagi).
+    /// copyWith memakai `??` sehingga null tidak bisa menghapus —
+    /// perlu flag eksplisit ini.
+    bool clearPollError = false,
   }) {
     return AlertDiagnostics(
       initError: initError ?? this.initError,
@@ -534,6 +605,9 @@ class AlertDiagnostics {
       lastPollAt: lastPollAt ?? this.lastPollAt,
       lastPollPending: lastPollPending ?? this.lastPollPending,
       lastPollFresh: lastPollFresh ?? this.lastPollFresh,
+      lastPollError: clearPollError
+          ? null
+          : (lastPollError ?? this.lastPollError),
     );
   }
 

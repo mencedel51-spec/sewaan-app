@@ -31,17 +31,27 @@ import '../payment/qris_payment_page.dart';
 /// checkout (DIKUNCI Riki 10 Des 2026 08:58 WIB: Tunai + QRIS Shopee).
 /// Virtual account / e-wallet belum tersedia.
 class CheckoutPage extends StatefulWidget {
-  const CheckoutPage({required this.partnerServiceId, super.key});
+  const CheckoutPage({
+    required this.partnerServiceId,
+    this.serviceRepository,
+    this.bookingRepository,
+    this.addressRepository,
+    super.key,
+  });
 
   final String partnerServiceId;
+  final ServiceRepository? serviceRepository;
+  final BookingRepository? bookingRepository;
+  final AddressRepository? addressRepository;
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
-  final _services = ServiceRepository();
-  final _bookings = BookingRepository();
+  late final ServiceRepository _services;
+  late final BookingRepository _bookings;
+  late final AddressRepository _addresses;
   final _formKey = GlobalKey<FormState>();
   final _addressController = TextEditingController();
   final _notesController = TextEditingController();
@@ -56,7 +66,6 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String _paymentMethod = 'cash';
   int _quantity = 1;
   bool _submitting = false;
-  final AddressRepository _addresses = AddressRepository();
   List<SavedAddress> _savedAddresses = <SavedAddress>[];
   SavedAddress? _selectedSavedAddress;
   bool _loadingAddresses = false;
@@ -68,6 +77,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   void initState() {
     super.initState();
+    // Repository bisa di-override dari konstruktor (hanya untuk test
+    // widget Phase 36); pemakaian normal memakai repository asli.
+    _services = widget.serviceRepository ?? ServiceRepository();
+    _bookings = widget.bookingRepository ?? BookingRepository();
+    _addresses = widget.addressRepository ?? AddressRepository();
     _future = _load();
     _loadSavedAddresses();
   }
