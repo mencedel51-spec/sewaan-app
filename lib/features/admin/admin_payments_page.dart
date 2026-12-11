@@ -1,3 +1,4 @@
+import '../../core/supabase_client.dart';
 import 'package:flutter/material.dart';
 import '../partner/reject_reason.dart';
 import 'admin_service.dart';
@@ -70,7 +71,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
         Text('Bukti transfer: ${adminStr(p, 'proof_storage_path').isEmpty ? '-' : adminStr(p, 'proof_storage_path')}'),
         Text('Dibuat: ${adminDate(adminStr(p, 'created_at'))}'),
         Text('Dibayar: ${adminDate(adminStr(p, 'paid_at'))}'),
-        if (isCash) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Pembayaran tunai: konfirmasi tunai DINONAKTIFKAN sampai pemilik menjawab Q-a..Q-d. Pembayaran ini hanya bisa dilihat, tidak bisa dikonfirmasi dari sini.', style: TextStyle(color: Colors.red))),
+        if (isCash) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Konfirmasi tunai dua pihak (0042): mitra ${adminStr(p, 'cash_partner_confirmed_at').isEmpty ? 'belum' : 'sudah'} konfirmasi, pelanggan ${adminStr(p, 'cash_customer_confirmed_at').isEmpty ? 'belum' : 'sudah'} konfirmasi.${adminStr(p, 'cash_admin_note').isEmpty ? '' : ' Ditandai Lunas manual oleh admin: ${adminStr(p, 'cash_admin_note')} (${adminDate(adminStr(p, 'cash_admin_marked_at'))}).'}')),
         if (!isCash) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Konfirmasi hanya untuk transfer manual (bank transfer / e-wallet / QRIS) setelah dana terverifikasi di rekening.', style: TextStyle(fontSize: 12, color: Colors.grey))),
       ])),
       actions: [
@@ -112,6 +113,23 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
           if (!await adminConfirm(context, 'Konfirmasi pembayaran?', 'Tandai pembayaran ${idr(adminNum(p, 'amount'))} sebagai LUNAS. Pastikan dana sudah masuk.')) return;
           try { await AdminApi.confirmManualPayment(adminStr(p, 'id')); if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Pembayaran dikonfirmasi lunas'); _load(); } catch (e) { adminSnack(context, 'Gagal: $e', error: true); }
         }, child: const Text('Konfirmasi lunas')),
+        if (isCash && adminStr(p, 'status') != 'paid') FilledButton(onPressed: () async {
+          final note = await askRejectReason(
+            context,
+            title: 'Tandai Lunas manual',
+            description: 'Untuk sengketa/keadaan khusus. Tercatat siapa dan kapan. Pesanan harus tunai dan selesai.',
+            fieldLabel: 'Catatan (wajib)',
+            hint: 'cth: sengketa diputuskan, uang terbukti diterima',
+            confirmLabel: 'Tandai Lunas',
+          );
+          if (note == null) return;
+          try {
+            await SewaanSupabase.client.rpc('admin_mark_cash_paid', params: {'p_booking_id': adminStr(p, 'booking_id'), 'p_note': note});
+            if (ctx.mounted) Navigator.of(ctx).pop();
+            adminSnack(context, 'Ditandai Lunas manual');
+            _load();
+          } catch (e) { adminSnack(context, 'Gagal: $e', error: true); }
+        }, child: const Text('Tandai Lunas manual')),
       ],
     ));
   }

@@ -27,6 +27,7 @@ import '../../widgets/loading.dart';
 import '../booking/accept_gate.dart';
 import '../booking/booking_location.dart';
 import '../booking/booking_timeline.dart';
+import '../booking/cash_confirmation_section.dart';
 import '../booking/order_help.dart';
 import '../chat/chat_service.dart';
 import 'partner_chat_button.dart';
@@ -321,6 +322,14 @@ class _PartnerBookingDetailPageState
             Text('Total: ${formatRupiah(booking.totalPrice)}'),
             Text('Jumlah: ${booking.quantity}'),
             Text('Bayar: ${labelMetodeBayar(booking.paymentMethod)}'),
+            if (booking.paymentMethod == 'cash' &&
+                booking.status == 'completed') ...[
+              const SizedBox(height: 8),
+              CashConfirmationSection(
+                bookingId: booking.id,
+                isPartner: true,
+              ),
+            ],
             if (booking.paymentMethod == 'qris' &&
                 booking.status == 'completed')
               Text(

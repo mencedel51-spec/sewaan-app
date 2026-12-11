@@ -390,3 +390,22 @@ ListView menelan gestur gulir sehingga tombol praktis tidak
 terjangkau. Baris tombol kini tampil di atas DAN di bawah peta
 konfirmasi. Widget test checkout membuktikan tombol tampil 2x
 dan ketukan mengonfirmasi pin.
+
+---
+
+## Fitur: konfirmasi tunai dua pihak (Riki 22:52 WIB)
+
+- Migrasi 0042: stempel konfirmasi mitra/pelanggan di payments,
+  RPC confirm_cash_payment (urutan bebas; keduanya -> paid +
+  Lunas; satu pihak -> lonceng pihak lain; berlaku surut
+  termasuk pesanan lama unpaid) + admin_mark_cash_paid (catatan
+  wajib, tercatat siapa+kapan). Server menolak QRIS, belum
+  selesai, bukan pemilik, lunas kedua. Guard payments dilewati
+  lewat flag internal seperti pola 0003.
+- Detail pesanan mitra: "Uang tunai sudah diterima"; pelanggan:
+  "Saya sudah bayar tunai"; status menunggu terlihat kedua pihak.
+- Admin Pembayaran: status konfirmasi + "Tandai Lunas manual".
+- Dompet Mitra: Penghasilan hanya pembayaran Lunas; tunai
+  menunggu konfirmasi tampil terpisah.
+- Bukti Postgres lokal 10/10 (dengan guard payments ditiru).
+  Test 352/352, analyze 0/0. Perintah: run-push-0042.sh.

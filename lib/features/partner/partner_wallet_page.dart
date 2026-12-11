@@ -1,9 +1,9 @@
 // SEWAAN MITRA - Partner wallet (Dompet Mitra).
 // Earnings, order history and income from the SAME backend: bookings
 // (partner_amount, commission_amount), payments and commissions.
-// Cash first: cash payments stay visible as cash income; nothing here
-// marks cash as PAID (that rule is still waiting for the owner's
-// Q-a-Q-d answers). Honest empty states when there are no orders yet.
+// Penghasilan hanya pembayaran Lunas; tunai Lunas lewat
+// konfirmasi dua pihak (0042). Tunai belum lunas tampil terpisah
+// sebagai menunggu konfirmasi.
 import 'package:flutter/material.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
@@ -75,17 +75,28 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
                 results[2] is Ok<List<Map<String, dynamic>>>
             ? (results[2] as Ok<List<Map<String, dynamic>>>).value
             : <Map<String, dynamic>>[];
+        // Penghasilan hanya dari pembayaran Lunas (0042: tunai
+        // masuk setelah konfirmasi dua pihak / tandai admin).
+        final paidBookingIds = <String>{
+          for (final p in payments)
+            if (p['status'] == 'paid') p['booking_id'] as String,
+        };
         var completedEarned = 0;
         var completedCount = 0;
         var cashEarned = 0;
+        var cashWaiting = 0;
         var commissionTotal = 0;
         for (final b in bookings) {
           if (b['status'] == 'completed') {
             completedCount++;
-            completedEarned += (b['partner_amount'] as num?)?.toInt() ?? 0;
-            commissionTotal += (b['commission_amount'] as num?)?.toInt() ?? 0;
-            if (b['payment_method'] == 'cash') {
-              cashEarned += (b['partner_amount'] as num?)?.toInt() ?? 0;
+            final amount = (b['partner_amount'] as num?)?.toInt() ?? 0;
+            if (paidBookingIds.contains(b['id'])) {
+              completedEarned += amount;
+              commissionTotal +=
+                  (b['commission_amount'] as num?)?.toInt() ?? 0;
+              if (b['payment_method'] == 'cash') cashEarned += amount;
+            } else if (b['payment_method'] == 'cash') {
+              cashWaiting += amount;
             }
           }
         }
@@ -104,7 +115,13 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
                         style: Theme.of(context).textTheme.headlineSmall),
                     const SizedBox(height: 8),
                     Text('$completedCount pesanan selesai'),
-                    Text('Tunai (cash): ${formatRupiah(cashEarned)}'),
+                    Text('Tunai Lunas: ${formatRupiah(cashEarned)}'),
+                    if (cashWaiting > 0)
+                      Text(
+                        'Tunai menunggu konfirmasi: '
+                        '${formatRupiah(cashWaiting)} — buka detail '
+                        'pesanan untuk mengonfirmasi.',
+                      ),
                     Text('Komisi platform: ${formatRupiah(commissionTotal)}'),
                   ],
                 ),

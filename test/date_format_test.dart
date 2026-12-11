@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sewaan/core/date_format.dart';
 import 'package:sewaan/data/repositories/payout_repository.dart';
+import 'package:sewaan/features/booking/cash_confirmation_section.dart';
 
 void main() {
   group('format jadwal + label bayar (perbaikan kecil 11 Des)', () {
@@ -49,6 +50,34 @@ void main() {
           accountName: 'Riki Saputra',
         ),
         isNotNull,
+      );
+    });
+
+    test('label konfirmasi tunai dua pihak', () {
+      const belum = CashPaymentState(status: 'unpaid');
+      expect(
+        cashConfirmationLabel(isPartner: true, state: belum),
+        'Belum ada konfirmasi tunai',
+      );
+      final mitraSaja = CashPaymentState(
+        status: 'unpaid',
+        partnerConfirmedAt: DateTime(2026, 12, 11, 22),
+      );
+      expect(
+        cashConfirmationLabel(isPartner: true, state: mitraSaja),
+        'Menunggu konfirmasi pelanggan',
+      );
+      expect(
+        cashConfirmationLabel(isPartner: false, state: mitraSaja),
+        contains('Mitra menyatakan'),
+      );
+      final lunas = CashPaymentState(
+        status: 'paid',
+        paidAt: DateTime(2026, 12, 11, 22),
+      );
+      expect(
+        cashConfirmationLabel(isPartner: true, state: lunas),
+        startsWith('Lunas'),
       );
     });
 

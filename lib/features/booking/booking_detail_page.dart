@@ -1,6 +1,7 @@
 // SEWAAN — Detail pesanan + lacak status (scaffold; logika penuh Phase 8).
 // Status diubah HANYA lewat transition_booking() — tombol di sini
 // memanggil BookingRepository.transition(), bukan update langsung.
+import 'cash_confirmation_section.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -130,6 +131,14 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             const SizedBox(height: 8),
             const SizedBox(height: 8),
             Text('Jadwal: ${formatJadwalIndonesia(_booking.scheduledAt)}'),
+            if (_booking.paymentMethod == 'cash' &&
+                _booking.status == 'completed') ...[
+              const SizedBox(height: 12),
+              CashConfirmationSection(
+                bookingId: _booking.id,
+                isPartner: false,
+              ),
+            ],
             const SizedBox(height: 16),
             BookingTimeline(
               bookingId: _booking.id,
