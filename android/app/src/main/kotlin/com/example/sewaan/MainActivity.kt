@@ -124,6 +124,7 @@ class MainActivity : FlutterActivity() {
             }
         }
     }
+    private fun vibrator(): Vibrator? =
         getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     /// Getar satu pola penuh (tanpa ulang). Pola: [tunda, getar,
