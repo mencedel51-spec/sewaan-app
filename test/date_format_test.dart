@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sewaan/core/app_update.dart';
 import 'package:sewaan/core/date_format.dart';
 import 'package:sewaan/data/repositories/payout_repository.dart';
 import 'package:sewaan/features/booking/cash_confirmation_section.dart';
@@ -78,6 +79,51 @@ void main() {
       expect(
         cashConfirmationLabel(isPartner: true, state: lunas),
         startsWith('Lunas'),
+      );
+    });
+
+    test('pengingat pembaruan: baseline tidak palsu, wajib, per hari',
+        () {
+      final now = DateTime(2026, 12, 12, 8);
+      expect(
+        shouldShowUpdateNotice(
+          currentBuild: 2,
+          latestBuild: 2,
+          mandatory: false,
+          lastDismissedAt: null,
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldShowUpdateNotice(
+          currentBuild: 2,
+          latestBuild: 3,
+          mandatory: false,
+          lastDismissedAt: null,
+          now: now,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldShowUpdateNotice(
+          currentBuild: 2,
+          latestBuild: 3,
+          mandatory: false,
+          lastDismissedAt: now.subtract(const Duration(hours: 2)),
+          now: now,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldShowUpdateNotice(
+          currentBuild: 2,
+          latestBuild: 3,
+          mandatory: true,
+          lastDismissedAt: now,
+          now: now,
+        ),
+        isTrue,
       );
     });
 

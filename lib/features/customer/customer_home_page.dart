@@ -8,6 +8,7 @@ import 'package:sewaan/widgets/beranda_category_card.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_update.dart';
 import '../../core/sewa_label.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowAppUpdateNotice(context, isPartner: false);
+    });
     _loadDisplay();
     _startOrderUpdatePolling();
     _categories = CategoryRepository().mainCategories().then((r) {

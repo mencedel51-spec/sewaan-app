@@ -76,6 +76,11 @@ class AdminDashboardPage extends ConsumerWidget {
         Icons.account_balance_wallet,
         'Transfer hasil QRIS ke rekening pencairan mitra.',
       ),
+      (
+        'Pembaruan Aplikasi',
+        Icons.system_update,
+        'Versi terbaru + pengingat update untuk warga.',
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -156,6 +161,8 @@ class AdminDashboardPage extends ConsumerWidget {
                   context.push('/admin/kontrakan');
                 } else if (item.$1 == 'Antrean Pencairan') {
                   context.push('/admin/pencairan');
+                } else if (item.$1 == 'Pembaruan Aplikasi') {
+                  context.push('/admin/pembaruan-aplikasi');
                 }
               },
             ),

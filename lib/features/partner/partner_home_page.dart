@@ -16,6 +16,7 @@ import '../../app/theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_update.dart';
 import '../../core/dnd_access.dart';
 import '../../core/notification_permission.dart';
 import '../../core/emergency_alert.dart';
@@ -96,6 +97,9 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) maybeShowAppUpdateNotice(context, isPartner: true);
+    });
     WidgetsBinding.instance.addObserver(this);
     // Phase 29: aksi dari notifikasi orderan baru (TERIMA / TOLAK /
     // ketuk badan). Callback plugin hanya menyimpan; halaman ini yang

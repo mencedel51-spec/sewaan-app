@@ -40,6 +40,7 @@ import '../features/admin/partner_approval_page.dart';
 import '../features/admin/admin_users_page.dart';
 import '../features/admin/admin_categories_page.dart';
 import '../features/admin/admin_orders_page.dart';
+import '../features/admin/admin_app_update_page.dart';
 import '../features/admin/admin_payout_page.dart';
 import '../features/admin/admin_payments_page.dart';
 import '../features/admin/admin_complaints_page.dart';
@@ -365,6 +366,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pencairan',
             builder: (_, _) => const AdminPayoutPage(),
+          ),
+          GoRoute(
+            path: 'pembaruan-aplikasi',
+            builder: (_, _) => const AdminAppUpdatePage(),
           ),
           // Chat Bantuan (admin membaca/membalas percakapan support).
           GoRoute(

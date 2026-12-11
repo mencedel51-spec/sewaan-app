@@ -409,3 +409,20 @@ dan ketukan mengonfirmasi pin.
   menunggu konfirmasi tampil terpisah.
 - Bukti Postgres lokal 10/10 (dengan guard payments ditiru).
   Test 352/352, analyze 0/0. Perintah: run-push-0042.sh.
+
+---
+
+## Fitur: pemberitahuan pembaruan di dalam aplikasi (Riki 12 Des 00:00 WIB)
+
+- Migrasi 0043: platform_settings app_update_consumer_build /
+  partner_build (baseline 2 = APK rilis ini, tanpa pengingat
+  palsu), app_update_mandatory, app_update_message.
+- Aplikasi build 2 (pubspec 0.3.0+2, konstanta appBuildNumber
+  wajib naik tiap rilis). Beranda kedua APK memeriksa server;
+  build lebih baru -> dialog "Ada pembaruan SEWAAN" + "Unduh
+  pembaruan" ke tautan stabil aplikasi itu; "Nanti saja"
+  diingatkan lagi paling cepat besok. Wajib: dialog tidak bisa
+  ditutup, dengan penjelasan jujur (tidak mengunci total).
+- Admin Dashboard -> Pembaruan Aplikasi: atur build terbaru per
+  aplikasi, wajib/tidak, pesan.
+- Test 353/353, analyze 0/0. Perintah: run-push-0043.sh.
