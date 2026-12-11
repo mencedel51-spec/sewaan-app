@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'admin_guard.dart';
+import '../../data/repositories/emergency_alert_repository.dart';
 import '../chat/chat_service.dart';
 import '../auth/auth_provider.dart';
 
@@ -44,6 +45,11 @@ class AdminDashboardPage extends ConsumerWidget {
         'Konfirmasi transfer manual + rekonsiliasi.',
       ),
       ('Pengaduan', Icons.report_problem, 'Tangani pengaduan dan sengketa.'),
+      (
+        'Peringatan Darurat',
+        Icons.warning_amber,
+        'Mitra dalam situasi tidak aman — lokasi + tindak lanjut.',
+      ),
       ('Laporan', Icons.bar_chart, 'Statistik dan laporan pendapatan.'),
       (
         'Laporan Mingguan',
@@ -101,42 +107,18 @@ class AdminDashboardPage extends ConsumerWidget {
               leading: Icon(item.$2, size: 32),
               title: Text(item.$1),
               subtitle: Text(item.$3),
-              // Badge pesan Bantuan belum dibaca (read_at NULL) di menu ini.
+              // Badge hitungan belum dibaca/aktif di menu ini.
               trailing: item.$1 == 'Chat Bantuan'
-                  ? FutureBuilder<int>(
-                      future: ChatService.totalUnread(forAdmin: true),
-                      builder: (context, snap) {
-                        final unread = snap.data ?? 0;
-                        return Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (unread > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.error,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  '$unread',
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onError,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            const Icon(Icons.chevron_right),
-                          ],
-                        );
-                      },
+                  ? _countBadge(
+                      context,
+                      ChatService.totalUnread(forAdmin: true),
                     )
-                  : const Icon(Icons.chevron_right),
+                  : item.$1 == 'Peringatan Darurat'
+                      ? _countBadge(
+                          context,
+                          EmergencyAlertRepository().countActiveAlerts(),
+                        )
+                      : const Icon(Icons.chevron_right),
               // TODO Phase 7: navigasi ke tiap modul admin.
               onTap: () {
                 if (item.$1 == 'Atur Urutan Kategori') {
@@ -155,6 +137,8 @@ class AdminDashboardPage extends ConsumerWidget {
                   context.push('/admin/pembayaran');
                 } else if (item.$1 == 'Pengaduan') {
                   context.push('/admin/pengaduan');
+                } else if (item.$1 == 'Peringatan Darurat') {
+                  context.push('/admin/peringatan-darurat');
                 } else if (item.$1 == 'Laporan') {
                   context.push('/admin/laporan');
                 } else if (item.$1 == 'Laporan Mingguan') {
@@ -171,6 +155,42 @@ class AdminDashboardPage extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+
+  /// Badge hitungan (pesan belum dibaca / peringatan aktif) + chevron.
+  /// Dipakai menu Chat Bantuan dan Peringatan Darurat.
+  Widget _countBadge(BuildContext context, Future<int> future) {
+    return FutureBuilder<int>(
+      future: future,
+      builder: (context, snap) {
+        final unread = snap.data ?? 0;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (unread > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.error,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$unread',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onError,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            const Icon(Icons.chevron_right),
+          ],
+        );
+      },
     );
   }
 }

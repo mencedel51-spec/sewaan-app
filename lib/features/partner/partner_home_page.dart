@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme.dart';
@@ -16,12 +17,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/dnd_access.dart';
+import '../../core/emergency_alert.dart';
 import '../../core/money.dart';
 import '../../core/partner_notified_orders.dart';
 import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
+import '../maps/live_location_service.dart';
 import '../notification/notification_bell.dart';
+import '../../data/repositories/emergency_alert_repository.dart';
 import '../../data/repositories/partner_repository.dart';
+import 'emergency_button.dart';
 import 'incoming_order_page.dart';
 import '../chat/chat_service.dart';
 import '../auth/auth_provider.dart';
@@ -39,8 +44,16 @@ class PartnerHomePage extends ConsumerStatefulWidget {
 class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     with WidgetsBindingObserver {
   final _repo = PartnerRepository();
+  final _alertRepo = EmergencyAlertRepository();
   late Future<Result<Map<String, dynamic>?>> _profile;
   Timer? _pollTimer;
+
+  /// Phase 35: peringatan darurat AKTIF milik mitra ini (null bila
+  /// tidak ada). Dimuat setelah profil; tombol DARURAT memakai ini
+  /// untuk mencegah duplikat tak sengaja.
+  EmergencyAlert? _activeAlert;
+  bool _emergencyBusy = false;
+  bool _cancelBusy = false;
 
   /// Phase 18: ID pesanan yang sudah dinotifikasi, PERSISTEN
   /// (SharedPreferences). Dulu hanya di memori + seed saat halaman
@@ -88,8 +101,165 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       if (!mounted) return;
       if (result is Ok<Map<String, dynamic>?> && result.value != null) {
         _startPolling(result.value!['id'] as String);
+        _loadActiveAlert(result.value!['id'] as String);
       }
     });
+  }
+
+  /// Phase 35: muat peringatan darurat aktif milik mitra (best-effort
+  /// — gagal tidak boleh merusak Beranda).
+  Future<void> _loadActiveAlert(String partnerId) async {
+    final result = await _alertRepo.myActiveAlert(partnerId);
+    if (!mounted) return;
+    if (result is Ok<EmergencyAlert?>) {
+      setState(() {
+        _activeAlert = result.value;
+      });
+    }
+  }
+
+  /// Phase 35: kirim peringatan darurat.
+  /// - Bila sudah ada peringatan aktif -> tawarkan kirim lagi dengan
+  ///   lokasi terbaru (bukan duplikat diam-diam).
+  /// - Bila belum ada -> dialog konfirmasi dulu (ketukan tak sengaja
+  ///   tidak boleh membangunkan admin).
+  /// - Lokasi: posisi saat ini dulu; gagal -> posisi terakhir yang
+  ///   diketahui; gagal juga -> kirim TANPA lokasi (peringatan tetap
+  ///   lebih baik daripada tidak ada) + beri tahu mitra jujur.
+  /// - booking_id: pesanan aktif mitra saat itu (bila ada), supaya
+  ///   admin bisa melihat lokasi live dari pesanan itu.
+  Future<void> _sendEmergency(String partnerId) async {
+    if (_emergencyBusy) return;
+    final alreadyActive = _activeAlert != null;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kirim peringatan darurat?'),
+        content: Text(
+          alreadyActive
+              ? 'Peringatan daruratmu sudah aktif sejak '
+                  '${emergencyAlertTimeText((_activeAlert!['created_at'] as String?) ?? '')}. '
+                  'Admin sudah diberitahu. Kirim lagi dengan lokasi terbaru?'
+              : emergencyConfirmText,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(alreadyActive ? 'Kirim lagi' : 'Ya, kirim darurat'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() {
+      _emergencyBusy = true;
+    });
+    double? lat;
+    double? lng;
+    var locationKnown = false;
+    try {
+      final position = await LiveLocationService().currentPosition();
+      lat = position.latitude;
+      lng = position.longitude;
+      locationKnown = true;
+    } on LocationPermissionException {
+      // GPS mati / izin ditolak -> coba posisi terakhir.
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null) {
+          lat = last.latitude;
+          lng = last.longitude;
+          locationKnown = true;
+        }
+      } catch (_) {
+        // Tetap kirim tanpa lokasi.
+      }
+    } catch (_) {
+      // Tetap kirim tanpa lokasi.
+    }
+    String? bookingId;
+    try {
+      final ordersResult = await _orders;
+      if (ordersResult is Ok<List<Map<String, dynamic>>>) {
+        for (final b in ordersResult.value) {
+          final status = b['status'] as String?;
+          if (status == 'accepted' ||
+              status == 'on_the_way' ||
+              status == 'in_progress') {
+            bookingId = b['id'] as String?;
+            break;
+          }
+        }
+      }
+    } catch (_) {
+      // Tanpa booking_id pun peringatan tetap dikirim.
+    }
+    final result = await _alertRepo.sendAlert(
+      partnerId: partnerId,
+      bookingId: bookingId,
+      lat: lat,
+      lng: lng,
+    );
+    if (!mounted) return;
+    setState(() {
+      _emergencyBusy = false;
+    });
+    switch (result) {
+      case Ok():
+        await _loadActiveAlert(partnerId);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              locationKnown
+                  ? 'Peringatan darurat terkirim — admin sudah diberitahu.'
+                  : 'Peringatan darurat terkirim, tapi lokasi tidak bisa '
+                      'didapat — admin diberitahu tanpa lokasi. Hubungi '
+                      'admin lewat chat bila bisa.',
+            ),
+          ),
+        );
+      case Fail(:final message):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+    }
+  }
+
+  /// Phase 35: batalkan peringatan darurat aktif milik sendiri
+  /// (situasi sudah aman).
+  Future<void> _cancelEmergency() async {
+    final alertId = _activeAlert?['id'] as String?;
+    if (alertId == null || _cancelBusy) return;
+    setState(() {
+      _cancelBusy = true;
+    });
+    final result = await _alertRepo.resolveAlert(
+      alertId: alertId,
+      note: 'Dibatalkan mitra (situasi sudah aman).',
+    );
+    if (!mounted) return;
+    setState(() {
+      _cancelBusy = false;
+      if (result is Ok) _activeAlert = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result is Ok
+              ? 'Peringatan darurat dibatalkan.'
+              : (result as Fail).message,
+        ),
+      ),
+    );
   }
 
   /// Aksi notifikasi masuk -> konsumsi sekali pakai lalu tangani.
@@ -185,6 +355,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
         _orders = _repo.myBookings(profile.value!['id'] as String);
         _startPolling(profile.value!['id'] as String);
+        _loadActiveAlert(profile.value!['id'] as String);
       }
     });
   }
@@ -588,6 +759,23 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ],
             );
           },
+        ),
+        const SizedBox(height: 16),
+        // Phase 35: Tombol Darurat — selalu terlihat di Beranda Mitra.
+        // Banner dulu bila sudah ada peringatan aktif.
+        if (_activeAlert != null) ...[
+          ActiveEmergencyBanner(
+            sinceText: emergencyAlertTimeText(
+              (_activeAlert!['created_at'] as String?) ?? '',
+            ),
+            onCancel: _cancelEmergency,
+            busy: _cancelBusy,
+          ),
+          const SizedBox(height: 12),
+        ],
+        EmergencyButton(
+          onPressed: () => _sendEmergency(profile['id'] as String),
+          busy: _emergencyBusy,
         ),
         const SizedBox(height: 16),
         // Chat in-app (0009_chat.sql) - mitra membalas chat pelanggan.

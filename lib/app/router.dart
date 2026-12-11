@@ -33,6 +33,7 @@ import '../features/kontrakan/kontrakan_my_listings_page.dart';
 import '../features/kontrakan/kontrakan_partner_orders_page.dart';
 import '../features/partner/partner_home_page.dart';
 import '../features/admin/admin_dashboard_page.dart';
+import '../features/admin/admin_emergency_alerts_page.dart';
 import '../features/admin/admin_kontrakan_page.dart';
 import '../features/admin/category_order_page.dart';
 import '../features/admin/partner_approval_page.dart';
@@ -337,6 +338,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'pengaduan',
             builder: (_, _) => const AdminComplaintsPage(),
+          ),
+          GoRoute(
+            path: 'peringatan-darurat',
+            builder: (_, _) => const AdminEmergencyAlertsPage(),
           ),
           GoRoute(path: 'laporan', builder: (_, _) => const AdminReportsPage()),
           GoRoute(
