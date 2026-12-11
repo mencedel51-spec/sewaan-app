@@ -289,6 +289,8 @@
   masih menunggu Riki sebelum peluncuran sore ini:
   1. Jalankan ulang `bash supabase/run-push-0030.sh`
      (perbaikan sudah di-push, commit `a1f6b1b`).
+     - **Selesai 11 Des 10:16 WIB:** Riki menjalankan ulang;
+       diverifikasi langsung — 0030 ada di cloud.
   2. Jalankan `bash supabase/run-push-0031.sh`.
   3. Uji live (daftar di atas + uji live Phase 32/33/34/31).
 - Sesudah peluncuran: rencana kerja baru Riki 11 Des 08:20

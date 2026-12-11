@@ -55,6 +55,11 @@
   Sebelum itu, pengaturan radius di Profil Mitra gagal disimpan
   (kolom belum ada) dan daftar penawaran tidak menyaring apa
   pun — semua fungsi aplikasi lain tetap jalan.
+  - **Koreksi 11 Des 10:20 WIB:** 0030 SUDAH DI-CLOUD (Riki
+    menjalankan ulang 10:16 WIB; diverifikasi langsung —
+    `schema_migrations` berisi 0029 + 0030 dan kolom
+    `max_service_radius_km` ada di tabel maupun view, di
+    posisi terakhir). Fitur Radius kini aktif di cloud.
 
 ### 2. Pengaturan di Profil Mitra
 - `lib/features/partner/partner_radius_control.dart` (baru):
