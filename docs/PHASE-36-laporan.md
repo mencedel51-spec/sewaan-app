@@ -239,3 +239,147 @@ sudah diunduh tanpa login dan cocok persis ukuran + SHA:
    keputusan Riki.
 
 **Peluncuran TETAP DITAHAN** sampai uji ulang di atas lolos.
+
+---
+
+## 7. Tambahan 11 Des 2026 — Phase 36b + 36c: AKAR MASALAH notifikasi
+
+### Bukti penentu (kartu diagnostik Riki, 12:33 WIB)
+
+- "Polling terakhir 12:33:32 — 10 pending, 6 baru."
+- "Peringatan terakhir: 12:26:17 • getar OK • tampil OK" (dari tombol
+  tes — bukan otomatis).
+
+Polling JALAN dan MELIHAT pesanan baru, tapi `showNewOrder` tidak
+pernah dipanggil untuk pesanan sungguhan. Uji pesanan 0017
+("Jl Kodok Rt 04", alamat valid, dibuat 12:28:33 WIB) juga gagal
+total: tidak ada bunyi/getar, bilah notifikasi hanya berisi kedua
+notifikasi tes.
+
+### Akar masalah: ID notifikasi meluap int 32-bit
+
+`notificationIdForBooking` mengambil 8 digit hex pertama UUID
+pesanan sebagai angka. Tiga pesanan nyata MELUAP (batas int32
+2.147.483.647):
+
+- 0013: 0x82A0532E = 2.191.545.134 — MELUAP
+- 0015: 0xE17C4A44 = 3.783.019.076 — MELUAP
+- 0016: 0xA6A56F01 = 2.795.859.713 — MELUAP
+- 0014: 1.790.087.323 — muat; 0017: 1.003.434.886 — muat.
+
+Platform channel mengirim int sebesar itu sebagai Long, dan kode
+native `flutter_local_notifications` 17.2.4 melempar
+`ClassCastException` di `(Integer) arguments.get(...)` — BAIK di
+`cancel()` MAUPUN di `show()` (`(int) arguments.get("id")`).
+Diverifikasi langsung dari sumber plugin di pub-cache
+(`FlutterLocalNotificationsPlugin.java` baris 1585–1589 dan 1995).
+
+Rantai lengkapnya: daftar "sudah diberitahu" berisi pesanan lama
+(mis. 0011 selesai, 0012 ditolak). Setiap polling menjalankan loop
+pembatalan notifikasi basi — TANPA try/catch. Di ID pertama yang
+meluap, `cancel()` melempar dan seluruh `_pollNewOrders` gugur
+SEBELUM loop peringatan (dan sebelum loop pengingat ulang). Polling
+sempat mencatat "N baru", lalu mati diam-diam — setiap polling,
+selamanya. Tombol tes lolos karena memakai ID 0 dan 2.
+
+Hipotesis lain yang DIPERIKSA dan GUGUR:
+- Baseline/seed yang menelan pesanan: TIDAK ADA — daftar
+  sudah-diberitahu hanya ditulis di satu tempat, SETELAH loop
+  peringatan; polling pertama setelah buka memang dirancang
+  membunyikan pesanan yang masuk saat aplikasi tutup.
+- `lastAlertCycle` hanya didengar incoming_order_page: benar, tapi
+  bukan penyebab — polling memanggil showNewOrder langsung dan
+  Beranda membuka layar pesanan masuk langsung.
+- 0017 "bukan baru": salah — fresh = pending dikurangi daftar
+  sudah-diberitahu; ID 0017 tidak pernah ada di daftar itu.
+- Timer berhenti saat foreground: salah — jalan selama Beranda
+  terpasang.
+- `deliverUnreadInbox` melempar: salah — semua jalurnya try/catch
+  (`inboxMessageFor` null-safe).
+
+Fakta satu HP (Riki 12:31 WIB): Riki memakai SATU HP untuk 2
+aplikasi — MITRA otomatis keluar saat dia pindah ke SEWAAN. Jadi
+saat pesanan dibuat, MITRA memang tidak berjalan; peringatan HANYA
+bisa bunyi saat MITRA dibuka kembali. Ini menjelaskan SKENARIO-nya,
+bukan mekanismenya.
+
+### Perbaikan
+
+- **36b** (commit `32d4155`): tiap langkah polling punya try/catch
+  sendiri (inbox, batal basi per-ID, pengingat ulang per-pesanan,
+  peringatan fresh per-pesanan, simpan daftar, buka layar) —
+  kegagalan satu langkah tidak boleh mematikan yang lain, dan
+  kegagalan DICATAT di diagnostik. Kartu diagnostik kini menampilkan
+  **"peringatan dikirim N"** di samping "N baru".
+- **36c** (commit `2e8ece8`): `notificationIdForBooking` di-mask ke
+  31 bit (`& 0x7FFFFFFF`, 0 → 1) — selalu muat di int32,
+  deterministik per pesanan, ID yang tadinya sudah muat TIDAK
+  BERUBAH. `cancelNewOrder` dibungkus try/catch. Test regresi memakai
+  ID nyata 0013–0017 (muat, stabil, berbeda).
+- Build 36b dibatalkan supaya Riki cukup pasang SATU APK berisi
+  keduanya. Build gabungan **#48722473104** (headSha `2e8ece8`):
+  `success`. Test **321/321**, analyze 0 error 0 warning.
+
+### APK 36b+36c terverifikasi
+
+| | Konsumen | Mitra |
+|---|---|---|
+| Ukuran | 63.311.090 byte (sama persis dengan Phase 36 — kebetulan; isi BERBEDA, SHA membuktikan) | 63.302.990 byte |
+| SHA-256 | `bea502835d99efd7fafadd69363fc5107f78c59300c9446bb6bb243445c88033` | `cadd72e71c9dae8db3bf3c70666519cfa67bd142d2aa4e49d17501d32b39556e` |
+| Package | `com.example.sewaan` | `com.example.sewaan.mitra` |
+| Label | SEWAAN | SEWAAN MITRA |
+| libapp.so arm64 | `3db247d89298f704274b7acdcaf1717e9b18c5faf4a9890fff6febae8503352e` | `02cbef0f9cefec5a71fbc4d584a8f4b40930e30eff35575b6d3d711404da6c4b` |
+| Izin + sidik jari | sama seperti Phase 36 (permanen `5A:D9:35:68…`) | sama |
+
+Release `v0.1-sewaan` diganti; kedua tautan stabil diunduh tanpa
+login dan cocok persis ukuran + SHA. Catatan: unduhan pertama
+tautan konsumen sempat mengembalikan SHA LAMA (cache CDN GitHub —
+ukuran lama dan baru SAMA persis) — unduhan ulang beberapa menit
+kemudian sudah mengembalikan SHA baru. Bila Riki mengunduh dan
+mendapat APK lama, tunggu sebentar lalu unduh ulang.
+
+### Efek samping 0032: pesanan uji MEMBEKU (dan penyelesaiannya)
+
+Riki mengetuk "Terima" pada 0015 (12:27 WIB) dan mendapat
+`PostgrestException ... violates check constraint
+"bookings_location_required", code: 23514`. CHECK NOT VALID tetap
+ditegakkan di SETIAP UPDATE — 0013–0016 tidak bisa Terima/Tolak/
+Batal dari aplikasi. Pesan error mentah itu tampil ke pengguna —
+lokasi: `partner_repository.dart:308` (`transitionBooking`
+mengembalikan `'Status gagal diubah: $e'`) — perlu pesan ramah di
+ronde berikut.
+
+Riki MENYETUJUI penghapusan 0013–0016 (~12:44 WIB), lalu menambah
+0017 ("hapus saja sekalian"). Skrip disiapkan + teruji di Postgres
+lokal (commit `4cdf515`): `supabase/run-cleanup-0013-0017.sh` +
+`supabase/cleanup-0013-0017.sql` — hapus 5 payments dulu (FK
+RESTRICT) lalu 5 bookings, pengaman menggagalkan transaksi bila
+target bukan tepat kelima kode itu / datanya sudah berubah; uji
+lokal: DELETE 5 + DELETE 5, 0 baris tersisa, run kedua ditolak
+pengaman. **BELUM DIJALANKAN di cloud** — Riki yang menjalankan
+dari Termux:
+
+```bash
+bash supabase/run-cleanup-0013-0017.sh
+```
+
+Migrasi 0032 TERKONFIRMASI SUDAH DI CLOUD (list_migrations
+12:44 WIB) — Riki sudah menjalankannya sendiri sebelum 12:27.
+Setelah cleanup berhasil, yang tersisa hanyalah VALIDATE
+CONSTRAINT (langkah terpisah).
+
+### Uji ulang yang ditunggu (APK 36b+36c)
+
+1. Pasang kedua APK baru dari tautan di atas.
+2. Jalankan cleanup di atas (bila belum), lalu buat pesanan
+   sungguhan dengan alamat lengkap saat MITRA foreground — periksa
+   bunyi, getar, layar pesanan masuk otomatis.
+3. **Yang paling menentukan:** buat pesanan di SEWAAN saat MITRA
+   tidak berjalan (skenario satu HP yang sebenarnya), lalu buka
+   MITRA — peringatan HARUS bunyi saat Beranda dibuka, dan kartu
+   diagnostik harus menunjukkan "peringatan dikirim" sama dengan
+   jumlah "baru". Bila masih 0, kirim tangkapan layar kartu
+   diagnostiknya — kini ada baris error langkahnya.
+4. Target peluncuran jam 15:00 sudah tidak keburu; peluncuran
+   tetap ditahan sampai uji ulang ini lolos.
+
