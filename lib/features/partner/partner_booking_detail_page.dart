@@ -27,6 +27,8 @@ import '../booking/accept_gate.dart';
 import '../booking/booking_location.dart';
 import '../booking/booking_timeline.dart';
 import '../booking/order_help.dart';
+import '../chat/chat_service.dart';
+import 'partner_chat_button.dart';
 import 'reject_reason.dart';
 import '../maps/sewaan_map.dart';
 import 'partner_orders_page.dart';
@@ -85,6 +87,7 @@ class _PartnerBookingDetailPageState
   final _repo = PartnerRepository();
   late Future<_Loaded> _future;
   String? _busyAction;
+  bool _openingChat = false;
 
   @override
   void initState() {
@@ -216,6 +219,31 @@ class _PartnerBookingDetailPageState
     final reason = await askRejectReason(context);
     if (reason == null) return;
     await _transition('rejected', note: reason);
+  }
+
+  /// Chat Pelanggan (perintah Riki 11 Des 2026 17:09 WIB): mitra
+  /// memulai chat ke pelanggan dari detail pesanan — thread yang sama
+  /// dengan "Chat Mitra" di sisi pelanggan. Nomor HP/WhatsApp tidak
+  /// ditampilkan. Membuat thread baru butuh migrasi 0033 di cloud;
+  /// kegagalan ditampilkan sebagai pesan ramah, bukan error mentah.
+  Future<void> _openCustomerChat(Booking booking) async {
+    if (_openingChat) return;
+    setState(() => _openingChat = true);
+    try {
+      final conversationId =
+          await ChatService.openCustomerConversationForBooking(booking.id);
+      if (!mounted) return;
+      context.push(partnerChatThreadRoute(conversationId));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chat pelanggan belum bisa dibuka. Coba lagi ya.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingChat = false);
+    }
   }
 
   @override
@@ -469,6 +497,29 @@ class _PartnerBookingDetailPageState
                   label: const Text(
                     'Navigasi - Buka di Google Maps',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+            // Tombol Chat Pelanggan (perintah Riki 11 Des 2026):
+            // mitra memulai chat dari detail pesanan aktif — untuk
+            // konfirmasi sebelum berangkat (aturan anti-pesanan-palsu).
+            // Warna dari tema (kontras aman terang + gelap).
+            if (shouldShowChatCustomerButton(booking.status)) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed:
+                      _openingChat ? null : () => _openCustomerChat(booking),
+                  icon: const Icon(Icons.chat),
+                  label: Text(
+                    _openingChat ? 'Membuka chat...' : 'Chat Pelanggan',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),

@@ -76,7 +76,7 @@ class _ChatListPageState extends State<ChatListPage> {
                 child: Text(
                   widget.forAdmin
                       ? 'Belum ada percakapan Bantuan.\nPercakapan dari pelanggan yang menekan tombol Bantuan akan muncul di sini.'
-                      : 'Belum ada percakapan.\nPesan dari pelanggan akan muncul di sini setelah mereka menghubungi Anda lewat Chat Mitra.',
+                      : 'Belum ada percakapan.\nPesan dari pelanggan akan muncul di sini. Anda juga bisa memulai chat dari tombol Chat Pelanggan di detail pesanan.',
                   textAlign: TextAlign.center,
                 ),
               ),

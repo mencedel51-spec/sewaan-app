@@ -182,8 +182,43 @@ class ChatService {
     }
     final partnerUserId = await _partnerUserId(partnerProfileId);
     return _openPartnerConversation(
-      uid: uid,
+      customerId: uid,
       partnerUserId: partnerUserId,
+      bookingId: bookingId,
+    );
+  }
+
+  /// Buka (atau buat) chat pelanggan untuk satu pesanan, dari sisi
+  /// MITRA (perintah Riki 11 Des 2026 17:09 WIB — tombol "Chat
+  /// Pelanggan" di detail pesanan mitra). Thread-nya SAMA dengan yang
+  /// dilihat pelanggan lewat "Chat Mitra" (kind 'partner', terikat
+  /// booking yang sama). Hanya mitra pemilik pesanan yang boleh:
+  /// partner_profiles.user_id pesanan harus sama dengan pengguna yang
+  /// login. Membuat percakapan baru dari sisi mitra butuh migrasi
+  /// 0033 (kebijakan insert conversations); membuka yang sudah ada
+  /// jalan tanpa migrasi itu.
+  static Future<String> openCustomerConversationForBooking(
+    String bookingId,
+  ) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final booking = await _db
+        .from('bookings')
+        .select('customer_id, partner_id')
+        .eq('id', bookingId)
+        .maybeSingle();
+    final customerId = booking?['customer_id'] as String?;
+    final partnerProfileId = booking?['partner_id'] as String?;
+    if (customerId == null || partnerProfileId == null) {
+      throw Exception('Pesanan ini tidak ditemukan.');
+    }
+    final partnerUserId = await _partnerUserId(partnerProfileId);
+    if (partnerUserId != uid) {
+      throw Exception('Pesanan ini bukan pesanan Anda.');
+    }
+    return _openPartnerConversation(
+      customerId: customerId,
+      partnerUserId: uid,
       bookingId: bookingId,
     );
   }
@@ -197,7 +232,7 @@ class ChatService {
     if (uid == null) throw Exception('Anda belum login.');
     final partnerUserId = await _partnerUserId(partnerProfileId);
     return _openPartnerConversation(
-      uid: uid,
+      customerId: uid,
       partnerUserId: partnerUserId,
       bookingId: null,
     );
@@ -215,7 +250,7 @@ class ChatService {
   }
 
   static Future<String> _openPartnerConversation({
-    required String uid,
+    required String customerId,
     required String partnerUserId,
     required String? bookingId,
   }) async {
@@ -223,7 +258,7 @@ class ChatService {
         .from('conversations')
         .select('id')
         .eq('kind', 'partner')
-        .eq('customer_id', uid)
+        .eq('customer_id', customerId)
         .eq('partner_id', partnerUserId);
     if (bookingId == null) {
       query = query.isFilter('booking_id', null);
@@ -237,7 +272,7 @@ class ChatService {
           .from('conversations')
           .insert({
             'kind': 'partner',
-            'customer_id': uid,
+            'customer_id': customerId,
             'partner_id': partnerUserId,
             'booking_id': bookingId,
           })
@@ -250,7 +285,7 @@ class ChatService {
             .from('conversations')
             .select('id')
             .eq('kind', 'partner')
-            .eq('customer_id', uid)
+            .eq('customer_id', customerId)
             .eq('partner_id', partnerUserId);
         if (bookingId == null) {
           retryQuery = retryQuery.isFilter('booking_id', null);
