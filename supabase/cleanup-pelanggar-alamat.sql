@@ -1,5 +1,8 @@
 -- Bersih-bersih 6 pesanan lama pelanggar aturan alamat.
--- STATUS: MENUNGGU PERSETUJUAN RIKI — JANGAN JALANKAN sebelum disetujui.
+-- DISETUJUI RIKI 11 Des 2026 (termasuk 0010 yang payment-nya PAID —
+-- Riki sudah diberi tahu: bila ia sungguh membayar, uangnya ada di
+-- merchant Shopee-nya sendiri; menghapus hanya menghilangkan catatan
+-- di aplikasi).
 --
 -- Alasan: 6 pesanan ini dibuat 10–11 Des 2026, sebelum migrasi 0032
 -- ada, dengan alamat kosong/terlalu pendek. Selama mereka ada,

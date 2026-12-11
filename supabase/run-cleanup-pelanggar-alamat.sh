@@ -3,13 +3,12 @@
 # 0009, 0010, 0012) dari cloud dengan psql — pola yang sama seperti
 # run-cleanup-0013-0017.sh: password diminta tersembunyi.
 #
-# STATUS: MENUNGGU PERSETUJUAN RIKI — JANGAN JALANKAN sebelum disetujui.
+# STATUS: DISETUJUI RIKI 11 Des 2026.
 # PERINGATAN: pesanan 0010 payment-nya PAID (uang sudah dibayar) —
-# menghapusnya menghapus catatan pembayarannya juga. Script ini
-# menampilkan status payment-nya dulu supaya terlihat sebelum
-# konfirmasi. Alternatifnya: isi alamat keenamnya dengan teks jujur
-# (mereka tidak lagi membeku dan VALIDATE bisa jalan tanpa
-# menghapus apa pun) — tanyakan Riki mana yang dipilih.
+# menghapusnya menghapus catatan pembayarannya juga. Riki sudah
+# diberi tahu (uangnya ada di merchant Shopee-nya sendiri) dan
+# tetap menyetujui. Script ini menampilkan status payment-nya dulu
+# supaya terlihat sebelum konfirmasi.
 #
 # Script ini: (1) menampilkan 6 pesanan + 6 payments yang akan
 # dihapus, (2) meminta konfirmasi ketik YA, (3) menjalankan
