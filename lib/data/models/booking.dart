@@ -40,6 +40,10 @@ class Booking {
   /// perubahan baris lain tidak menggeser pengingat.
   final DateTime? completedAt;
 
+  /// Waktu admin menandai pencairan QRIS sudah ditransfer
+  /// (migrasi 0041); null = menunggu pencairan.
+  final DateTime? payoutAt;
+
   const Booking({
     required this.id,
     required this.bookingCode,
@@ -62,6 +66,7 @@ class Booking {
     this.notes,
     required this.createdAt,
     this.completedAt,
+    this.payoutAt,
     this.housePhotoUrl,
   });
 
@@ -103,7 +108,10 @@ class Booking {
     paymentMethod: json['payment_method'] as String?,
     notes: json['notes'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
-    completedAt: json['completed_at'] == null
+    payoutAt: json['payout_at'] == null
+          ? null
+          : DateTime.parse(json['payout_at'] as String),
+      completedAt: json['completed_at'] == null
         ? null
         : DateTime.parse(json['completed_at'] as String),
     housePhotoUrl: json['house_photo_url'] as String?,

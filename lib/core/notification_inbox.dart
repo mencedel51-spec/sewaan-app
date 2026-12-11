@@ -71,5 +71,6 @@ Future<void> markNotificationsRead(List<String> ids) async {
 /// Mitra admin. Tipe lain belum punya tujuan khusus — informatif.
 String? notificationTapRoute(String? type) {
   if (type == 'verification') return '/admin/verifikasi-mitra';
+  if (type == 'payout') return '/admin/pencairan';
   return null;
 }

@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
 import 'partner_radius_control.dart';
+import 'payout_account_section.dart';
 
 class PartnerProfilePage extends StatefulWidget {
   const PartnerProfilePage({super.key});
@@ -114,6 +115,9 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 },
               ),
               const SizedBox(height: 12),
+              PayoutAccountSection(
+                partnerProfileId: profile['id'] as String,
+              ),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () async {

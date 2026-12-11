@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sewaan/core/date_format.dart';
+import 'package:sewaan/data/repositories/payout_repository.dart';
 
 void main() {
   group('format jadwal + label bayar (perbaikan kecil 11 Des)', () {
@@ -22,6 +23,33 @@ void main() {
       expect(labelMetodeBayar('cash'), 'Tunai');
       expect(labelMetodeBayar('qris'), 'QRIS');
       expect(labelMetodeBayar(null), '-');
+    });
+
+    test('validasi rekening pencairan', () {
+      expect(
+        validatePayoutAccount(
+          providerName: 'DANA',
+          accountNumber: '081234567890',
+          accountName: 'Riki Saputra',
+        ),
+        isNull,
+      );
+      expect(
+        validatePayoutAccount(
+          providerName: '',
+          accountNumber: '081234567890',
+          accountName: 'Riki Saputra',
+        ),
+        isNotNull,
+      );
+      expect(
+        validatePayoutAccount(
+          providerName: 'BCA',
+          accountNumber: '123',
+          accountName: 'Riki Saputra',
+        ),
+        isNotNull,
+      );
     });
 
     test('zona waktu Indonesia', () {

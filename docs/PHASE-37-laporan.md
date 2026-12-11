@@ -350,3 +350,27 @@ bash supabase/run-push-0039.sh
   "Harga sudah termasuk semuanya".
 - Test 349/349, analyze 0/0. Perintah database: run-push-0040.sh
   (0033–0040).
+
+---
+
+## Fitur: rekening pencairan mitra + antrean pencairan admin (Riki 20:57 WIB)
+
+- Migrasi 0041: `partner_payout_accounts` (bank/e-wallet
+  DANA/OVO/GoPay/ShopeePay, nomor, nama pemilik sesuai KTP) +
+  jejak perubahan; RLS hanya admin + mitra pemilik. Pemilik
+  kontrakan memakai profil mitra yang sama.
+- Antrean Pencairan admin (Dashboard -> Antrean Pencairan):
+  jasa QRIS selesai terkonfirmasi (nominal partner_amount) +
+  kontrakan QRIS ditahan/deal (owner_amount, sudah dikurangi
+  biaya bertingkat); tujuan siap salin; "Tandai Sudah
+  Ditransfer" sekali saja (RPC admin_mark_booking_payout;
+  kontrakan tetap dana_diteruskan). Tunai tidak masuk antrean.
+- Lonceng admin saat pesanan QRIS selesai + saat kontrakan
+  terbayar ditahan; ketuk -> Antrean Pencairan. Transfer manual
+  di detik yang sama setelah konfirmasi.
+- Mitra melihat status pencairan di detail pesanan (menunggu /
+  sudah cair + waktu).
+- Bukti Postgres lokal 10/10 (RLS rekening, lonceng, tandai
+  sekali, tunai ditolak, QRIS belum terkonfirmasi ditolak).
+  Test 350/350, analyze 0/0. Perintah: run-push-0041.sh
+  (0033–0041). Ronde perbaikan kecil ikut build yang sama.

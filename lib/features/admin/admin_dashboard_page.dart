@@ -71,6 +71,11 @@ class AdminDashboardPage extends ConsumerWidget {
         Icons.home,
         'Listing + escrow sewa kontrakan.',
       ),
+      (
+        'Antrean Pencairan',
+        Icons.account_balance_wallet,
+        'Transfer hasil QRIS ke rekening pencairan mitra.',
+      ),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -149,6 +154,8 @@ class AdminDashboardPage extends ConsumerWidget {
                   context.push('/admin/pengaturan-tampilan');
                 } else if (item.$1 == 'Kontrakan') {
                   context.push('/admin/kontrakan');
+                } else if (item.$1 == 'Antrean Pencairan') {
+                  context.push('/admin/pencairan');
                 }
               },
             ),

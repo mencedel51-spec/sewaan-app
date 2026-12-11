@@ -321,6 +321,15 @@ class _PartnerBookingDetailPageState
             Text('Total: ${formatRupiah(booking.totalPrice)}'),
             Text('Jumlah: ${booking.quantity}'),
             Text('Bayar: ${labelMetodeBayar(booking.paymentMethod)}'),
+            if (booking.paymentMethod == 'qris' &&
+                booking.status == 'completed')
+              Text(
+                booking.payoutAt == null
+                    ? 'Pencairan: menunggu transfer admin ke '
+                          'rekening pencairan Anda.'
+                    : 'Pencairan: sudah cair '
+                          '${formatJadwalIndonesia(booking.payoutAt!)}.',
+              ),
             // Phase 17: status klaim pembayaran, supaya mitra tahu
             // kenapa Terima (belum) bisa ditekan.
             if (booking.paymentMethod != null &&
