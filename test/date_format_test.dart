@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sewaan/core/app_update.dart';
 import 'package:sewaan/core/date_format.dart';
+import 'package:sewaan/core/gender_match.dart';
 import 'package:sewaan/data/repositories/payout_repository.dart';
 import 'package:sewaan/features/booking/cash_confirmation_section.dart';
 
@@ -125,6 +126,27 @@ void main() {
         ),
         isTrue,
       );
+    });
+
+    test('pencocokan gender urut', () {
+      expect(
+        genderMatches(customerGender: 'female', accepted: 'female'),
+        isTrue,
+      );
+      expect(
+        genderMatches(customerGender: 'male', accepted: 'female'),
+        isFalse,
+      );
+      expect(
+        genderMatches(customerGender: 'male', accepted: 'all'),
+        isTrue,
+      );
+      expect(
+        genderMatches(customerGender: null, accepted: 'female'),
+        isFalse,
+      );
+      expect(acceptedGenderLabel('female'), 'Khusus pelanggan perempuan');
+      expect(acceptedGenderLabel('all'), isNull);
     });
 
     test('zona waktu Indonesia', () {

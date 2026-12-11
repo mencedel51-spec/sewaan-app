@@ -426,3 +426,23 @@ dan ketukan mengonfirmasi pin.
 - Admin Dashboard -> Pembaruan Aplikasi: atur build terbaru per
   aplikasi, wajib/tidak, pesan.
 - Test 353/353, analyze 0/0. Perintah: run-push-0043.sh.
+
+---
+
+## Fitur: pencocokan gender Urut/Pijit (Riki 12 Des 02:01 WIB)
+
+- Migrasi 0044: users.gender, partner_profiles.
+  accepted_customer_gender (default 'all' — mitra lama tidak
+  berubah), services.gender_match_required (aktif hanya
+  urut-pijit; umum untuk layanan sensitif lain). Trigger server
+  menolak pesanan tidak cocok + gender belum diisi, pesan ramah
+  warga. View publik menambah accepted_customer_gender di akhir.
+- Profil Mitra: "Menerima pelanggan Urut/Pijit: Laki-laki saja /
+  Perempuan saja / Semua". Profil pelanggan: Jenis kelamin
+  (hanya pencocokan, tidak publik). Detail Urut/Pijit: hanya
+  mitra cocok yang tampil, label "Khusus pelanggan perempuan/
+  laki-laki", kartu penjelasan + pengisian bila belum diisi.
+- Build aplikasi naik ke 3 (0.3.0+3). Angka server pembaruan
+  TIDAK dinaikkan sendiri — keputusan admin/Riki (laporkan: 3).
+- Bukti Postgres lokal 5/5. Test 354/354, analyze 0/0.
+  Perintah: run-push-0044.sh.

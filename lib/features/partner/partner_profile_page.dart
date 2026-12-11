@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
+import '../customer/gender_sections.dart';
 import 'partner_radius_control.dart';
 import 'payout_account_section.dart';
 
@@ -30,6 +31,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
   /// saat pertama dimuat; sebelum migrasi 0030 kolom belum ada ->
   /// null -> "Tanpa batas".
   double? _radius;
+  String _acceptedGender = 'all';
   bool _loaded = false;
 
   @override
@@ -74,6 +76,8 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
             _bio.text = (profile['bio'] as String?) ?? '';
             _radius =
                 (profile['max_service_radius_km'] as num?)?.toDouble();
+            _acceptedGender =
+                profile['accepted_customer_gender'] as String? ?? 'all';
           }
           final status =
               (profile['verification_status'] as String?) ?? 'pending';
@@ -115,6 +119,15 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 },
               ),
               const SizedBox(height: 12),
+              AcceptedGenderControl(
+                value: _acceptedGender,
+                onChanged: (selected) {
+                  setState(() {
+                    _acceptedGender = selected;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
               PayoutAccountSection(
                 partnerProfileId: profile['id'] as String,
               ),
@@ -125,6 +138,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                     'display_name': _name.text.trim(),
                     'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
                     'max_service_radius_km': _radius,
+                    'accepted_customer_gender': _acceptedGender,
                   });
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(

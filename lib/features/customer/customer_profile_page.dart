@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'gender_sections.dart';
 import 'saved_addresses_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -331,6 +332,8 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                const MyGenderSection(),
                 const SizedBox(height: 16),
                 Card(
                   child: Padding(

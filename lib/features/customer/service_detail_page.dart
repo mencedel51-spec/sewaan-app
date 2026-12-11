@@ -7,6 +7,7 @@ import 'partner_rating_card.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/gender_match.dart';
 import '../../core/money.dart';
 import '../../core/partner_radius.dart';
 import '../../core/partner_sort.dart';
@@ -17,6 +18,7 @@ import '../../data/models/service.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
 import '../maps/live_location_service.dart';
+import 'gender_sections.dart';
 import 'partner_sort_control.dart';
 
 /// Phase 5: service detail — the service itself plus every available
@@ -154,9 +156,12 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         throw Exception(message);
     }
     final offersResult = await _services.partnerServicesForService(service.id);
+    final gender = service.genderMatchRequired
+        ? (await GenderRepository().myGender()).value
+        : null;
     switch (offersResult) {
       case Ok(:final value):
-        return _Loaded(service: service, offers: value);
+        return _Loaded(service: service, offers: value, myGender: gender);
       case Fail(:final message):
         throw Exception(message);
     }
@@ -188,8 +193,20 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           // Phase 34: saring dulu menurut radius layanan mitra
           // (penawaran di luar radius tidak tampil), lalu urutkan
           // yang tampil (Phase 33).
+          // 0044: Urut/Pijit hanya menampilkan mitra yang
+          // menerima gender pelanggan ini.
+          final genderFiltered = service.genderMatchRequired
+              ? loaded.offers
+                    .where(
+                      (o) => genderMatches(
+                        customerGender: loaded.myGender,
+                        accepted: o.partner?.acceptedCustomerGender,
+                      ),
+                    )
+                    .toList()
+              : loaded.offers;
           final radiusFiltered = filterOffersByRadius(
-            loaded.offers,
+            genderFiltered,
             distancesKm: _distances,
           );
           final sorted = sortPartnerOffers(
@@ -277,6 +294,24 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                         ),
                   ),
                 ),
+              if (service.genderMatchRequired &&
+                  loaded.myGender == null) ...[
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'Demi kenyamanan dan keamanan bersama, '
+                      'mitra Urut/Pijit menerima pelanggan '
+                      'sesuai jenis kelamin. Isi dulu jenis '
+                      'kelamin Anda di bawah ini supaya daftar '
+                      'mitra yang cocok tampil.',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const MyGenderSection(),
+                const SizedBox(height: 12),
+              ],
               if (loaded.offers.isEmpty)
                 const SewaanEmptyState(
                   icon: Icons.person_off_outlined,
@@ -304,9 +339,10 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 }
 
 class _Loaded {
-  const _Loaded({required this.service, required this.offers});
+  const _Loaded({required this.service, required this.offers, this.myGender});
   final Service service;
   final List<PartnerService> offers;
+  final String? myGender;
 }
 
 class _OfferCard extends StatelessWidget {
@@ -372,6 +408,20 @@ class _OfferCard extends StatelessWidget {
                   ),
                 ],
               ),
+              if (acceptedGenderLabel(
+                    partner?.acceptedCustomerGender,
+                  ) !=
+                  null) ...[
+                const SizedBox(height: 8),
+                Chip(
+                  avatar: const Icon(Icons.verified_user, size: 18),
+                  label: Text(
+                    acceptedGenderLabel(
+                      partner?.acceptedCustomerGender,
+                    )!,
+                  ),
+                ),
+              ],
               if (offer.description != null &&
                   offer.description!.isNotEmpty) ...[
                 const SizedBox(height: 8),

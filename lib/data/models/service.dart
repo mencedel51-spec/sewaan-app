@@ -14,6 +14,7 @@ class Service {
     this.unitText,
     this.imageUrl,
     this.isActive = true,
+    this.genderMatchRequired = false,
   });
 
   factory Service.fromJson(Map<String, dynamic> json) => Service(
@@ -26,6 +27,7 @@ class Service {
         unitText: json['unit'] as String?,
         imageUrl: json['image_url'] as String?,
         isActive: json['is_active'] as bool? ?? true,
+        genderMatchRequired: json['gender_match_required'] as bool? ?? false,
       );
 
   final String id;
@@ -37,6 +39,9 @@ class Service {
   final String? unitText;
   final String? imageUrl;
   final bool isActive;
+
+  /// 0044: layanan sensitif (Urut/Pijit) — pencocokan gender.
+  final bool genderMatchRequired;
 }
 
 class PartnerService {

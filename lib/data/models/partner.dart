@@ -31,6 +31,10 @@ class Partner {
   /// Dibaca dari view partner_profiles_public (migrasi 0030).
   final double? maxServiceRadiusKm;
 
+  /// 0044: pilihan mitra menerima pelanggan Urut/Pijit
+  /// ('all'/'male'/'female').
+  final String acceptedCustomerGender;
+
   const Partner({
     required this.profileId,
     this.userId,
@@ -44,6 +48,7 @@ class Partner {
     this.latPublic,
     this.lngPublic,
     this.maxServiceRadiusKm,
+    this.acceptedCustomerGender = 'all',
   });
 
   bool get isVerifiedAndOnline => verificationStatus == 'verified' && isOnline;
@@ -66,5 +71,7 @@ class Partner {
         lngPublic: (json['lng_public'] as num?)?.toDouble(),
         maxServiceRadiusKm:
             (json['max_service_radius_km'] as num?)?.toDouble(),
+        acceptedCustomerGender:
+            json['accepted_customer_gender'] as String? ?? 'all',
       );
 }
