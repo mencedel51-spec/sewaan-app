@@ -841,26 +841,25 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
                 // showTestAlert (bunyi + getar, tanpa membuat pesanan)
                 // supaya Riki bisa menguji di HP-nya sendiri. Hasilnya
                 // tampil di kartu ini (baris "Peringatan terakhir").
+                // Dua varian: DENGAN layar penuh (seperti orderan asli)
+                // dan TANPA layar penuh — diagnosis 11 Des 2026: izin
+                // "notifikasi layar penuh" di HP Riki MATI, dan ada
+                // kemungkinan show() dengan fullScreenIntent justru
+                // gagal total di Infinix Android 14 ini. Bila varian
+                // tanpa layar penuh tampil tapi yang layar penuh tidak,
+                // fullScreenIntent adalah penyebabnya.
                 OutlinedButton.icon(
-                  onPressed: () async {
-                    await PartnerOrderNotifier.instance.showTestAlert();
-                    if (!context.mounted) return;
-                    final d =
-                        PartnerOrderNotifier.instance.diagnostics.value;
-                    final vibrate = d.lastAlertVibrateOk == true
-                        ? 'getar OK'
-                        : 'getar GAGAL';
-                    final shown = d.lastAlertShowOk == true
-                        ? 'tampil OK'
-                        : 'tampil GAGAL';
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Tes notifikasi: $vibrate, $shown.'),
-                      ),
-                    );
-                  },
+                  onPressed: () =>
+                      _runTestAlert(context, fullScreenIntent: true),
                   icon: const Icon(Icons.notifications_active),
                   label: const Text('Tes Notifikasi'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      _runTestAlert(context, fullScreenIntent: false),
+                  icon: const Icon(Icons.notification_important),
+                  label: const Text('Tes (tanpa layar penuh)'),
                 ),
               ],
             ),
@@ -868,6 +867,29 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         );
       },
     );
+  }
+
+  /// Menjalankan satu varian tes notifikasi lalu melaporkan hasilnya
+  /// lewat SnackBar (getar + tampil OK/GAGAL).
+  Future<void> _runTestAlert(
+    BuildContext context, {
+    required bool fullScreenIntent,
+  }) async {
+    await PartnerOrderNotifier.instance.showTestAlert(
+      fullScreenIntent: fullScreenIntent,
+    );
+    if (!context.mounted) return;
+    final d = PartnerOrderNotifier.instance.diagnostics.value;
+    final vibrate = d.lastAlertVibrateOk == true
+        ? 'getar OK'
+        : 'getar GAGAL';
+    final shown = d.lastAlertShowOk == true ? 'tampil OK' : 'tampil GAGAL';
+    final variant = fullScreenIntent
+        ? 'Tes notifikasi (layar penuh)'
+        : 'Tes (tanpa layar penuh)';
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('$variant: $vibrate, $shown.')));
   }
 
   String _twoDigits(int v) => v.toString().padLeft(2, '0');

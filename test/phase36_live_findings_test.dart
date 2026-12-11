@@ -220,6 +220,19 @@ void main() {
       // Tes TIDAK boleh mereset hitung mundur layar pesanan masuk.
       expect(notifier.lastAlertCycle.value, before);
     });
+
+    test('varian tanpa layar penuh: id berbeda, tetap "belum siap"',
+        () async {
+      final notifier = PartnerOrderNotifier.instance;
+      final before = notifier.lastAlertCycle.value;
+      await notifier.showTestAlert(fullScreenIntent: false);
+      final diag = notifier.diagnostics.value;
+      expect(diag.lastAlertBookingId, 'tes-tanpa-layar-penuh');
+      expect(diag.lastAlertShowOk, isFalse);
+      expect(diag.lastAlertVibrateOk, isFalse);
+      expect(diag.lastAlertError, contains('belum siap'));
+      expect(notifier.lastAlertCycle.value, before);
+    });
   });
 
   group('recordPoll (Phase 36, temuan 1)', () {

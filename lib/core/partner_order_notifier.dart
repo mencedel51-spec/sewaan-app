@@ -374,12 +374,23 @@ class PartnerOrderNotifier {
   /// apa-apa) dan TANPA menyentuh lastAlertCycle (supaya hitung mundur
   /// layar "pesanan masuk" yang sedang berjalan tidak direset).
   /// Hasilnya dicatat di [diagnostics] seperti peringatan asli.
-  Future<void> showTestAlert() async {
+  ///
+  /// [fullScreenIntent]: true = seperti orderan asli (fullScreenIntent
+  /// + kategori alarm). false = varian TANPA fullScreenIntent —
+  /// diagnosis 11 Des 2026: di HP Riki izin "notifikasi layar penuh"
+  /// MATI, dan ada kemungkinan `show()` dengan fullScreenIntent
+  /// justru gagal total di Infinix Android 14 ini (bukan turun jadi
+  /// heads-up seperti yang diklaim komentar lama). Dua varian ini
+  /// membedakannya: bila varian B tampil tapi A tidak, fullScreenIntent
+  /// adalah penyebabnya; bila keduanya tidak tampil, penyebabnya di
+  /// channel / polling.
+  Future<void> showTestAlert({bool fullScreenIntent = true}) async {
+    final testId = fullScreenIntent ? 'tes-notifikasi' : 'tes-tanpa-layar-penuh';
     if (!_ready) {
       _updateDiagnostics(
         diagnostics.value.copyWith(
           lastAlertAt: DateTime.now(),
-          lastAlertBookingId: 'tes-notifikasi',
+          lastAlertBookingId: testId,
           lastAlertVibrateOk: false,
           lastAlertShowOk: false,
           lastAlertError:
@@ -397,12 +408,33 @@ class PartnerOrderNotifier {
     var showOk = false;
     String? error;
     try {
+      // Detail tes: channel SAMA dengan orderan asli (jadi bila
+      // channel-nya mati di Pengaturan, tes ini pun gagal — itu
+      // justru yang ingin dibuktikan), tapi TANPA ongoing dan TANPA
+      // tombol Terima/Tolak (tidak ada pesanan sungguhan).
+      final details = AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: vibrationPattern,
+        enableLights: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        fullScreenIntent: fullScreenIntent,
+        category: AndroidNotificationCategory.alarm,
+      );
       await _plugin.show(
-        0,
+        fullScreenIntent ? 0 : 2,
         'Tes notifikasi SEWAAN MITRA',
-        'Bila kamu melihat ini + merasakan getar, peringatan orderan '
-            'berfungsi.',
-        NotificationDetails(android: newOrderDetails),
+        fullScreenIntent
+            ? 'Varian layar penuh — bila kamu melihat ini + merasakan '
+                'getar, peringatan orderan berfungsi.'
+            : 'Varian tanpa layar penuh — bila kamu melihat ini + '
+                'merasakan getar, peringatan orderan berfungsi.',
+        NotificationDetails(android: details),
       );
       showOk = true;
     } catch (e) {
@@ -412,7 +444,7 @@ class PartnerOrderNotifier {
     _updateDiagnostics(
       diagnostics.value.copyWith(
         lastAlertAt: DateTime.now(),
-        lastAlertBookingId: 'tes-notifikasi',
+        lastAlertBookingId: testId,
         lastAlertVibrateOk: vibrateOk,
         lastAlertShowOk: showOk,
         lastAlertError: error,
