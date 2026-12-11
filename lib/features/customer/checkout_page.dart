@@ -310,6 +310,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
         : 'Jumlah (' + unit + ')';
   }
 
+  /// Baris tombol konfirmasi pin — dipakai di atas DAN di bawah
+  /// peta konfirmasi supaya selalu terjangkau.
+  Widget _pinConfirmButtons() {
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: () => setState(() => _pinConfirmed = true),
+            icon: const Icon(Icons.check),
+            label: const Text('Ya, ini rumah saya'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: () => setState(() {
+            _pinLat = null;
+            _pinLng = null;
+            _pinConfirmed = false;
+            _pinAccuracyMeters = null;
+            _pinPickerEpoch++;
+          }),
+          icon: const Icon(Icons.delete_outline),
+          label: const Text('Hapus pin'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -514,6 +542,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ],
                   const SizedBox(height: 8),
+                  // Tombol DI ATAS peta juga (temuan live Riki
+                  // 22:23 WIB): dua peta bertumpuk di dalam ListView
+                  // menelan gestur gulir, tombol di bawah peta
+                  // praktis tidak terjangkau. Baris yang sama tetap
+                  // ada di bawah peta.
+                  _pinConfirmButtons(),
+                  const SizedBox(height: 8),
                   SizedBox(
                     height: 300,
                     child: ClipRRect(
@@ -537,30 +572,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () =>
-                              setState(() => _pinConfirmed = true),
-                          icon: const Icon(Icons.check),
-                          label: const Text('Ya, ini rumah saya'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => setState(() {
-                          _pinLat = null;
-                          _pinLng = null;
-                          _pinConfirmed = false;
-                          _pinAccuracyMeters = null;
-                          _pinPickerEpoch++;
-                        }),
-                        icon: const Icon(Icons.delete_outline),
-                        label: const Text('Hapus pin'),
-                      ),
-                    ],
-                  ),
+                  _pinConfirmButtons(),
                 ] else if (_hasPin && _pinConfirmed) ...[
                   const SizedBox(height: 8),
                   Row(

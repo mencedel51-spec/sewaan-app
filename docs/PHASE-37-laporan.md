@@ -382,3 +382,11 @@ in-file memakai tabel lama (tambah kolom method + indeks unik
 partner_id; RLS 0005 dipertahankan), aplikasi menyesuaikan nama
 kolom. Terbukti Postgres lokal dengan tabel 0005 lebih dulu:
 8/8, termasuk 0041 aman dijalankan ulang.
+
+Koreksi tombol konfirmasi pin (temuan live Riki 22:23 WIB):
+tombol "Ya, ini rumah saya" ter-render di bawah peta konfirmasi,
+tetapi dua peta bertumpuk (picker 220 + konfirmasi 300) di dalam
+ListView menelan gestur gulir sehingga tombol praktis tidak
+terjangkau. Baris tombol kini tampil di atas DAN di bawah peta
+konfirmasi. Widget test checkout membuktikan tombol tampil 2x
+dan ketukan mengonfirmasi pin.

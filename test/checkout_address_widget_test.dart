@@ -10,6 +10,7 @@
 // Repository di-inject lewat konstruktor CheckoutPage (hanya untuk
 // test; pemakaian normal memakai repository asli).
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sewaan/core/result.dart';
 import 'package:sewaan/data/models/booking.dart';
@@ -162,6 +163,32 @@ void main() {
         findsOneWidget,
       );
       expect(bookings.createCalls, 0);
+    });
+
+    testWidgets(
+        'pin belum terkonfirmasi -> tombol Ya ini rumah saya tampil '
+        '(temuan live Riki 22:23 WIB)', (tester) async {
+      final bookings = _FakeBookings();
+      await _pumpCheckout(tester, bookings);
+      // Ketuk peta picker pertama untuk menandai pin.
+      final maps = find.byType(FlutterMap);
+      expect(maps, findsWidgets);
+      final mapCenter = tester.getCenter(maps.first);
+      await tester.tapAt(mapCenter + const Offset(-60, -40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Konfirmasi pin lokasi'), findsOneWidget);
+      // Tombol ada di atas DAN di bawah peta konfirmasi.
+      expect(find.text('Ya, ini rumah saya'), findsNWidgets(2));
+      expect(find.text('Hapus pin'), findsNWidgets(2));
+      // Ketuk tombol pertama -> terkonfirmasi.
+      await tester.ensureVisible(find.text('Ya, ini rumah saya').first);
+      await tester.tap(find.text('Ya, ini rumah saya').first);
+      await tester.pump();
+      expect(
+        find.textContaining('Pin lokasi terkonfirmasi'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('alamat valid -> lolos validasi, createBooking dipanggil',
