@@ -374,3 +374,11 @@ bash supabase/run-push-0039.sh
   sekali, tunai ditolak, QRIS belum terkonfirmasi ditolak).
   Test 350/350, analyze 0/0. Perintah: run-push-0041.sh
   (0033–0041). Ronde perbaikan kecil ikut build yang sama.
+
+Koreksi 0041 (21:36 WIB): penerapan pertama gagal di cloud —
+tabel partner_payout_accounts sudah ada sejak migrasi 0005
+(partner_id, bank_code, account_holder_name). 0041 dikoreksi
+in-file memakai tabel lama (tambah kolom method + indeks unik
+partner_id; RLS 0005 dipertahankan), aplikasi menyesuaikan nama
+kolom. Terbukti Postgres lokal dengan tabel 0005 lebih dulu:
+8/8, termasuk 0041 aman dijalankan ulang.

@@ -24,13 +24,15 @@ class PayoutAccount {
       '${method == 'bank' ? 'Bank' : 'E-wallet'} $providerName • '
       '$accountNumber • a.n. $accountName';
 
+  // Kolom tabel sejak migrasi 0005: partner_id, bank_code (nama
+  // bank/e-wallet), account_holder_name; method ditambah 0041.
   factory PayoutAccount.fromJson(Map<String, dynamic> json) =>
       PayoutAccount(
-        partnerProfileId: json['partner_profile_id'] as String,
-        method: json['method'] as String,
-        providerName: json['provider_name'] as String,
+        partnerProfileId: json['partner_id'] as String,
+        method: (json['method'] as String?) ?? 'bank',
+        providerName: json['bank_code'] as String,
         accountNumber: json['account_number'] as String,
-        accountName: json['account_name'] as String,
+        accountName: json['account_holder_name'] as String,
       );
 }
 
@@ -61,7 +63,7 @@ class PayoutRepository {
       final row = await _client
           .from('partner_payout_accounts')
           .select()
-          .eq('partner_profile_id', partnerProfileId)
+          .eq('partner_id', partnerProfileId)
           .maybeSingle();
       if (row == null) return Result.ok(null);
       return Result.ok(
@@ -74,13 +76,17 @@ class PayoutRepository {
 
   Future<Result<void>> saveAccount(PayoutAccount account) async {
     try {
-      await _client.from('partner_payout_accounts').upsert({
-        'partner_profile_id': account.partnerProfileId,
-        'method': account.method,
-        'provider_name': account.providerName.trim(),
-        'account_number': account.accountNumber.trim(),
-        'account_name': account.accountName.trim(),
-      });
+      await _client.from('partner_payout_accounts').upsert(
+        {
+          'partner_id': account.partnerProfileId,
+          'method': account.method,
+          'bank_code': account.providerName.trim(),
+          'account_number': account.accountNumber.trim(),
+          'account_holder_name': account.accountName.trim(),
+          'is_default': true,
+        },
+        onConflict: 'partner_id',
+      );
       return Result.ok(null);
     } catch (e) {
       return Result.fail('Rekening pencairan gagal disimpan: $e');

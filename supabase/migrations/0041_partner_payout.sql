@@ -13,52 +13,20 @@
 -- Pesanan tunai tidak masuk antrean (uang sudah di mitra).
 -- Data rekening hanya terlihat admin + mitra pemiliknya.
 
-create table if not exists public.partner_payout_accounts (
-  partner_profile_id uuid primary key
-    references public.partner_profiles(id) on delete cascade,
-  method text not null check (method in ('bank', 'ewallet')),
-  provider_name text not null,
-  account_number text not null,
-  account_name text not null,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  check (length(trim(provider_name)) >= 2),
-  check (length(trim(account_number)) >= 5),
-  check (length(trim(account_name)) >= 3)
-);
-
+-- Tabel partner_payout_accounts SUDAH ADA sejak migrasi 0005
+-- (id, partner_id, bank_code, account_number, account_holder_name,
+-- is_verified, is_default) lengkap dengan RLS pemilik+admin.
+-- Versi pertama 0041 gagal di cloud karena mengasumsikan tabel
+-- baru (partner_profile_id) — dikoreksi in-file sebelum pernah
+-- ter-apply. Di sini cukup tambah kolom method; bank_code dipakai
+-- sebagai nama bank/e-wallet (DANA/OVO/GoPay/ShopeePay/BCA/dll).
 alter table public.partner_payout_accounts
-  enable row level security;
+  add column if not exists method text not null default 'bank'
+    check (method in ('bank', 'ewallet'));
 
-drop policy if exists partner_payout_accounts_owner_all
-  on public.partner_payout_accounts;
-create policy partner_payout_accounts_owner_all
-  on public.partner_payout_accounts
-  for all
-  using (
-    exists (
-      select 1 from public.partner_profiles pp
-      where pp.id = partner_profile_id and pp.user_id = auth.uid()
-    )
-  )
-  with check (
-    exists (
-      select 1 from public.partner_profiles pp
-      where pp.id = partner_profile_id and pp.user_id = auth.uid()
-    )
-  );
-
-drop policy if exists partner_payout_accounts_admin_select
-  on public.partner_payout_accounts;
-create policy partner_payout_accounts_admin_select
-  on public.partner_payout_accounts
-  for select
-  using (
-    exists (
-      select 1 from public.users u
-      where u.id = auth.uid() and u.role = 'admin'
-    )
-  );
+-- Satu rekening pencairan per mitra (upsert dari aplikasi).
+create unique index if not exists partner_payout_accounts_partner_unique
+  on public.partner_payout_accounts (partner_id);
 
 -- Jejak perubahan rekening (anti pengalihan diam-diam).
 create table if not exists public.partner_payout_account_changes (
@@ -95,7 +63,7 @@ begin
   insert into public.partner_payout_account_changes
     (partner_profile_id, changed_by, old_value, new_value)
   values (
-    new.partner_profile_id,
+    new.partner_id,
     auth.uid(),
     case when tg_op = 'UPDATE' then to_jsonb(old) end,
     to_jsonb(new)
