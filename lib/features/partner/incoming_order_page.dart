@@ -40,6 +40,7 @@ import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/partner_repository.dart';
+import '../../widgets/customer_info_card.dart';
 import '../maps/live_location_service.dart';
 import 'partner_booking_detail_page.dart';
 import 'partner_today_schedule.dart';
@@ -96,6 +97,7 @@ class IncomingOrderCard extends StatelessWidget {
     required this.onReject,
     required this.onOpenDetail,
     this.busyAction,
+    this.customerInfo,
     super.key,
   });
 
@@ -108,6 +110,11 @@ class IncomingOrderCard extends StatelessWidget {
   /// 'accepted' / 'rejected' saat transisi sedang berjalan (tombol
   /// dinonaktifkan supaya tidak ditekan dua kali).
   final String? busyAction;
+
+  /// Phase 32: kartu Info Pelanggan (nama + pesanan selesai +
+  /// "Pelanggan baru") — tampil di antara kartu hijau dan tombol
+  /// TOLAK/TERIMA, supaya mitra melihatnya SEBELUM bertindak.
+  final Widget? customerInfo;
 
   @override
   Widget build(BuildContext context) {
@@ -263,6 +270,10 @@ class IncomingOrderCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        if (customerInfo != null) ...[
+          customerInfo!,
+          const SizedBox(height: 16),
+        ],
         Row(
           children: [
             Expanded(
@@ -381,10 +392,21 @@ class IncomingOrderCard extends StatelessWidget {
 }
 
 class _Loaded {
-  const _Loaded({required this.data, required this.booking});
+  const _Loaded({
+    required this.data,
+    required this.booking,
+    this.completedCount,
+    this.infoFailed = false,
+  });
 
   final IncomingOrderData data;
   final Booking booking;
+
+  /// Phase 32 (Info Pelanggan): jumlah pesanan selesai pelanggan di
+  /// seluruh SEWAAN (null = gagal dimuat). [infoFailed] true bila RPC
+  /// gagal (mis. migrasi 0029 belum di-push).
+  final int? completedCount;
+  final bool infoFailed;
 }
 
 class IncomingOrderPage extends StatefulWidget {
@@ -507,6 +529,12 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
     } catch (_) {
       distanceLabel = null;
     }
+    // Phase 32 (Info Pelanggan): jumlah pesanan selesai pelanggan di
+    // seluruh SEWAAN. Gagal (mis. migrasi 0029 belum di-push) tidak
+    // memblokir layar — kartu menampilkan "belum bisa dimuat".
+    final countResult = await _repo.customerCompletedOrdersCount(
+      booking.customerId,
+    );
     return _Loaded(
       booking: booking,
       data: IncomingOrderData(
@@ -519,6 +547,8 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
         totalLabel: formatRupiah(booking.totalPrice),
         distanceLabel: distanceLabel,
       ),
+      completedCount: countResult.isOk ? countResult.value : null,
+      infoFailed: !countResult.isOk,
     );
   }
 
@@ -624,6 +654,11 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
               data: loaded.data,
               remainingSeconds: _remaining,
               busyAction: _busyAction,
+              customerInfo: CustomerInfoCard(
+                customerName: loaded.data.customerName,
+                completedCount: loaded.completedCount,
+                hasError: loaded.infoFailed,
+              ),
               onAccept: _accept,
               onReject: _reject,
               onOpenDetail: () => context.push(

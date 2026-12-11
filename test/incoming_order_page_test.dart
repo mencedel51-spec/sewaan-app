@@ -41,6 +41,7 @@ Future<void> _pumpCard(
   IncomingOrderData data = _data,
   int remainingSeconds = 25,
   String? busyAction,
+  Widget? customerInfo,
   VoidCallback? onAccept,
   VoidCallback? onReject,
   VoidCallback? onOpenDetail,
@@ -53,6 +54,7 @@ Future<void> _pumpCard(
             data: data,
             remainingSeconds: remainingSeconds,
             busyAction: busyAction,
+            customerInfo: customerInfo,
             onAccept: onAccept ?? () {},
             onReject: onReject ?? () {},
             onOpenDetail: onOpenDetail ?? () {},
@@ -161,6 +163,23 @@ void main() {
     testWidgets('hitung mundur 0 tampil tanpa error', (tester) async {
       await _pumpCard(tester, remainingSeconds: 0);
       expect(find.text('Sisa 0 detik'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('slot info pelanggan tampil DI ATAS tombol TOLAK/TERIMA',
+        (tester) async {
+      await _pumpCard(
+        tester,
+        customerInfo: const Text('INFO-PELANGGAN-SLOT'),
+      );
+      expect(find.text('INFO-PELANGGAN-SLOT'), findsOneWidget);
+      // Slot berada di antara kartu hijau dan tombol: posisinya di
+      // atas tombol TERIMA dan di bawah harga besar.
+      final slotY = tester.getTopLeft(find.text('INFO-PELANGGAN-SLOT')).dy;
+      final terimaY = tester.getTopLeft(find.text('TERIMA')).dy;
+      final priceY = tester.getTopLeft(find.text('Rp75.000')).dy;
+      expect(slotY, lessThan(terimaY));
+      expect(slotY, greaterThan(priceY));
       expect(tester.takeException(), isNull);
     });
 

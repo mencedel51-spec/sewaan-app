@@ -21,6 +21,7 @@ import '../../core/result.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/partner_repository.dart';
+import '../../widgets/customer_info_card.dart';
 import '../../widgets/loading.dart';
 import '../booking/accept_gate.dart';
 import '../booking/booking_location.dart';
@@ -48,6 +49,8 @@ class _Loaded {
     required this.serviceName,
     required this.hasPaymentRow,
     required this.paymentClaimedAt,
+    this.completedCount,
+    this.infoFailed = false,
   });
   final Booking booking;
   final String customerName;
@@ -58,6 +61,13 @@ class _Loaded {
 
   /// Phase 17: waktu pelanggan mengklaim sudah bayar (null = belum).
   final DateTime? paymentClaimedAt;
+
+  /// Phase 32 (Info Pelanggan): jumlah pesanan SELESAI pelanggan di
+  /// seluruh SEWAAN (null = belum dimuat / gagal). [infoFailed] true
+  /// bila RPC gagal (mis. migrasi 0029 belum di-push) — kartu
+  /// menampilkan "belum bisa dimuat", bukan angka palsu.
+  final int? completedCount;
+  final bool infoFailed;
 }
 
 class PartnerBookingDetailPage extends StatefulWidget {
@@ -117,12 +127,21 @@ class _PartnerBookingDetailPageState
         // menegakkan gate; di sini _Loaded cukup membawa "tidak tahu".
         final claims = await _repo.paymentClaims([value.id]);
         final claimMap = claims.isOk ? claims.value ?? {} : {};
+        // Phase 32 (Info Pelanggan): jumlah pesanan selesai pelanggan
+        // di seluruh SEWAAN. Gagal (mis. migrasi 0029 belum di-push)
+        // tidak memblokir halaman — kartu menampilkan "belum bisa
+        // dimuat", bukan angka palsu.
+        final countResult = await _repo.customerCompletedOrdersCount(
+          value.customerId,
+        );
         return _Loaded(
           booking: value,
           customerName: customerName,
           serviceName: serviceName,
           hasPaymentRow: claimMap.containsKey(value.id),
           paymentClaimedAt: claimMap[value.id],
+          completedCount: countResult.isOk ? countResult.value : null,
+          infoFailed: !countResult.isOk,
         );
       case Fail(:final message):
         throw Exception(message);
@@ -288,6 +307,14 @@ class _PartnerBookingDetailPageState
                   fontWeight: FontWeight.w600,
                 ),
               ),
+            const SizedBox(height: 8),
+            // Phase 32: Info Pelanggan (kuncian 9 Des 08:35 WIB) —
+            // tampil SEBELUM tombol Terima/Tolak di bawah.
+            CustomerInfoCard(
+              customerName: loaded.customerName,
+              completedCount: loaded.completedCount,
+              hasError: loaded.infoFailed,
+            ),
             const SizedBox(height: 8),
             Text('Jadwal: ${booking.scheduledAt.toLocal()}'),
             const SizedBox(height: 16),

@@ -180,6 +180,32 @@ class PartnerRepository {
     }
   }
 
+  /// Jumlah pesanan SELESAI pelanggan di seluruh SEWAAN (Phase 32,
+  /// Info Pelanggan untuk Mitra — kuncian 9 Des 08:35 WIB).
+  ///
+  /// Memakai RPC `customer_completed_orders_count` (migrasi 0029),
+  /// BUKAN hitungan langsung dari klien: RLS bookings_select hanya
+  /// mengizinkan mitra melihat pesanannya sendiri, jadi hitungan
+  /// langsung akan salah menampilkan pelanggan mapan sebagai
+  /// "Pelanggan baru" bila pesanannya selesai dengan mitra lain.
+  /// RPC mengembalikan SATU angka saja dan menolak pemanggil yang
+  /// tidak berhak (bukan mitra pelanggan itu / bukan pelanggan itu
+  /// sendiri / bukan admin) — bukan 0, supaya tidak salah tampil
+  /// sebagai pelanggan baru.
+  /// Sebelum migrasi 0029 di-push, RPC belum ada -> Fail, dan kartu
+  /// menampilkan "belum bisa dimuat" (bukan angka palsu).
+  Future<Result<int>> customerCompletedOrdersCount(String customerId) async {
+    try {
+      final count = await SewaanSupabase.client.rpc(
+        'customer_completed_orders_count',
+        params: {'p_customer_id': customerId},
+      );
+      return Result.ok((count as num).toInt());
+    } catch (e) {
+      return Result.fail('Info pelanggan belum bisa dimuat: $e');
+    }
+  }
+
   Future<Result<List<Map<String, dynamic>>>> myBookings(
     String partnerId,
   ) async {
