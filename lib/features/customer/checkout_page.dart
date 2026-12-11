@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 
+import '../../core/booking_address.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
@@ -405,12 +406,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     border: OutlineInputBorder(),
                   ),
                   maxLines: 3,
-                  validator: (value) {
-                    if (value == null || value.trim().length < 10) {
-                      return 'Tulis alamat lengkap (minimal 10 karakter).';
-                    }
-                    return null;
-                  },
+                  validator: validateCheckoutAddress,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

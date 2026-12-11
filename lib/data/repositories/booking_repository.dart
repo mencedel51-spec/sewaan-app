@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/booking_address.dart';
 import '../../core/errors.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
@@ -102,6 +103,20 @@ class BookingRepository {
     String paymentMethod = 'cash',
     int quantity = 1,
   }) async {
+    // Phase 36 (temuan uji live 11 Des 2026): pesanan TANPA lokasi
+    // apa pun tidak boleh dibuat — pertahanan lapis bawah di bawah
+    // validator form. Penjaga ini jalan SEBELUM menyentuh Supabase
+    // (jadi bisa diuji tanpa backend, dan klien lama yang form-nya
+    // belum memvalidasi tetap ditahan di sini + di database
+    // lewat CHECK migrasi 0032).
+    if (!hasLocationSignal(
+      addressSnapshot: address,
+      addressId: addressId,
+      latitude: latitude,
+      longitude: longitude,
+    )) {
+      return const Fail(missingAddressMessage);
+    }
     try {
       final userId = SewaanSupabase.userId;
       if (userId == null) {
