@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/date_format.dart';
 import '../../core/customer_order_notifier.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
@@ -205,7 +206,7 @@ class _OrdersListPageState extends State<OrdersListPage> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${booking.bookingCode} \u00b7 ${booking.scheduledAt.day}/${booking.scheduledAt.month}/${booking.scheduledAt.year} ${booking.scheduledAt.hour.toString().padLeft(2, '0')}:${booking.scheduledAt.minute.toString().padLeft(2, '0')}'
+                            '${booking.bookingCode} \u00b7 ${formatJadwalIndonesia(booking.scheduledAt)}'
                             '${reason == null ? '' : '\nAlasan: $reason'}',
                           ),
                           isThreeLine: reason != null,

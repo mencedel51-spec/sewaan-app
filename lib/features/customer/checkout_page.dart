@@ -715,11 +715,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        const Row(
+                        Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Biaya layanan'),
-                            Text('Dihitung server'),
+                            const Text('Biaya layanan'),
+                            Text(formatRupiah(0)),
                           ],
                         ),
                         const Divider(),
@@ -731,7 +731,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              'Minimal ${formatRupiah(offer.price * _quantity)}',
+                              formatRupiah(offer.price * _quantity),
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -740,7 +740,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Total akhir (harga + biaya layanan) dihitung server saat pesanan dibuat dan tampil di detail pesanan.',
+                          'Harga sudah termasuk semuanya — tidak ada biaya tambahan.',
                           style: TextStyle(fontSize: 12),
                         ),
                       ],

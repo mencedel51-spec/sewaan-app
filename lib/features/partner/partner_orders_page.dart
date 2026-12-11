@@ -15,6 +15,7 @@ import 'package:go_router/go_router.dart';
 import '../maps/live_location_service.dart';
 import '../maps/partner_live_sharing_tile.dart';
 
+import '../../core/date_format.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
@@ -283,10 +284,10 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
               ],
             ),
             const SizedBox(height: 4),
-            Text('Jadwal: ${b['scheduled_at'] ?? '-'}'),
+            Text('Jadwal: ${formatJadwalDariIso(b['scheduled_at'] as String?)}'),
             Text(
               'Total: ${formatRupiah((b['total_price'] as num?)?.toInt() ?? 0)}'
-              '  -  Bayar: ${b['payment_method'] ?? '-'}',
+              '  -  Bayar: ${labelMetodeBayar(b['payment_method'] as String?)}',
             ),
             Text('Jumlah: ${b['quantity'] ?? 1}'),
             // Phase 28: alasan pembatalan/penolakan terlihat langsung

@@ -330,3 +330,23 @@ Perintah database untuk Riki (0033–0039):
 ```bash
 bash supabase/run-push-0039.sh
 ```
+
+---
+
+## Ronde perbaikan kecil (Riki 20:48 WIB)
+
+- Jadwal tampil Indonesia ramah warga di semua layar (daftar
+  pesanan mitra, detail mitra, detail pelanggan, daftar pesanan
+  pelanggan, admin): "Sabtu, 12 Des 2026 • 09.00 WIB" mengikuti
+  zona perangkat (WIB/WITA/WIT). Tidak ada lagi ISO mentah.
+- Label bayar "cash/qris" -> "Tunai/QRIS" di tempat yang sama.
+- Header kartu ORDERAN BARU tidak tumpang tindih lagi
+  ("SEWAAN MITRA" satu baris + ORDERAN BARU).
+- Nama pelanggan generik: akar masalah ketemu — aplikasi membaca
+  customer_profiles.full_name yang kolomnya tidak pernah ada.
+  Migrasi 0040 RPC booked_customer_names (hanya id+nama, hanya
+  pelanggan mitra pemanggil); terbukti Postgres lokal 2/2.
+- Checkout: "Biaya layanan Rp0", total pasti (bukan "Minimal"),
+  "Harga sudah termasuk semuanya".
+- Test 349/349, analyze 0/0. Perintah database: run-push-0040.sh
+  (0033–0040).

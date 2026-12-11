@@ -152,18 +152,22 @@ class IncomingOrderCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Text(
-                      'SEWAAN\nSEWAAN MITRA',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        height: 1.2,
+                    const Expanded(
+                      child: Text(
+                        'SEWAAN MITRA',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     const Text(
                       'ORDERAN BARU',
+                      maxLines: 1,
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,

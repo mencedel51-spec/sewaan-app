@@ -152,19 +152,20 @@ class PartnerRepository {
 
   /// Nama pelanggan untuk pesanan mitra ini.
   ///
-  /// Membaca `customer_profiles` hanya untuk [customerIds] yang diberikan.
-  /// RLS mengizinkan ini setelah migrasi 0018 (pelanggan yang memesan ke
-  /// mitra yang login). Sebelum migrasi itu di-push, Supabase mengembalikan
-  /// daftar kosong dan layar menampilkan 'Pelanggan' sebagai pengganti.
+  /// RPC `booked_customer_names` (migrasi 0040): nama ada di
+  /// users.full_name; RPC hanya mengembalikan pelanggan yang
+  /// memesan ke mitra pemanggil. (Query lama ke
+  /// customer_profiles.full_name selalu gagal — kolom itu tidak
+  /// ada — itulah sebab nama tampil generik "Pelanggan".)
   Future<Result<Map<String, String>>> bookedCustomerNames(
     List<String> customerIds,
   ) async {
     if (customerIds.isEmpty) return Result.ok(<String, String>{});
     try {
-      final rows = await SewaanSupabase.client
-          .from('customer_profiles')
-          .select('user_id, full_name')
-          .inFilter('user_id', customerIds);
+      final rows = await SewaanSupabase.client.rpc(
+        'booked_customer_names',
+        params: {'p_customer_ids': customerIds},
+      );
       final names = <String, String>{};
       for (final row in rows as List<dynamic>) {
         final map = row as Map<String, dynamic>;

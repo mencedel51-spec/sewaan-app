@@ -1,3 +1,4 @@
+import '../../core/date_format.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -183,14 +184,7 @@ String idr(num? value) {
   return 'Rp $buf';
 }
 
-String adminDate(String? iso) {
-  if (iso == null || iso.isEmpty) return '-';
-  final d = DateTime.tryParse(iso);
-  if (d == null) return iso;
-  final l = d.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(l.day)}/${two(l.month)}/${l.year} ${two(l.hour)}:${two(l.minute)}';
-}
+String adminDate(String? iso) => formatJadwalDariIso(iso);
 
 void adminSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context).showSnackBar(

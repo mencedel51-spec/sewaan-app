@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/date_format.dart';
 import '../../app/theme.dart';
 import '../../app/app_flavor.dart';
 import '../../core/errors.dart';
@@ -128,7 +129,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             Text('Jumlah: ${_booking.quantity}'),
             const SizedBox(height: 8),
             const SizedBox(height: 8),
-            Text('Jadwal: ${_booking.scheduledAt.toLocal()}'),
+            Text('Jadwal: ${formatJadwalIndonesia(_booking.scheduledAt)}'),
             const SizedBox(height: 16),
             BookingTimeline(
               bookingId: _booking.id,

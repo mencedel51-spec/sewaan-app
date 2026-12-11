@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/date_format.dart';
 import 'admin_service.dart';
 
 // Admin > Pesanan: all bookings + status, detail, status timeline.
@@ -47,7 +48,7 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
         ])),
         Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : list.isEmpty ? const Center(child: Text('Tidak ada pesanan')) : RefreshIndicator(onRefresh: _load, child: ListView.builder(itemCount: list.length, itemBuilder: (ctx, i) {
           final o = list[i];
-          return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: ListTile(title: Text('${_who(adminStr(o, 'customer_id'))} \u2192 ${_who(adminStr(o, 'partner_id'))}'), subtitle: Text('${adminDate(adminStr(o, 'scheduled_at'))} \u2022 ${idr(adminNum(o, 'total_price'))} \u2022 ${adminStr(o, 'payment_method')}'), trailing: Chip(label: Text(adminStr(o, 'status'))), onTap: () => _showDetail(o)));
+          return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), child: ListTile(title: Text('${_who(adminStr(o, 'customer_id'))} \u2192 ${_who(adminStr(o, 'partner_id'))}'), subtitle: Text('${adminDate(adminStr(o, 'scheduled_at'))} \u2022 ${idr(adminNum(o, 'total_price'))} \u2022 ${labelMetodeBayar(adminStr(o, 'payment_method'))}'), trailing: Chip(label: Text(adminStr(o, 'status'))), onTap: () => _showDetail(o)));
         }))),
       ]),
     );
@@ -70,7 +71,7 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
         Text('Alamat: ${adminStr(o, 'address_text')}'),
         Text('Catatan: ${adminStr(o, 'customer_note')}'),
         Text('Total: ${idr(adminNum(o, 'total_price'))}'),
-        Text('Pembayaran: ${adminStr(o, 'payment_method')} \u2022 ${adminStr(o, 'payment_status')}'),
+        Text('Pembayaran: ${labelMetodeBayar(adminStr(o, 'payment_method'))} \u2022 ${adminStr(o, 'payment_status')}'),
         Text('Dibuat: ${adminDate(adminStr(o, 'created_at'))}'),
         const SizedBox(height: 12),
         const Text('Linimasa status:', style: TextStyle(fontWeight: FontWeight.bold)),

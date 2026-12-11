@@ -16,6 +16,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
+import '../../core/date_format.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../core/sewa_label.dart';
@@ -319,7 +320,7 @@ class _PartnerBookingDetailPageState
             const SizedBox(height: 8),
             Text('Total: ${formatRupiah(booking.totalPrice)}'),
             Text('Jumlah: ${booking.quantity}'),
-            Text('Bayar: ${booking.paymentMethod ?? '-'}'),
+            Text('Bayar: ${labelMetodeBayar(booking.paymentMethod)}'),
             // Phase 17: status klaim pembayaran, supaya mitra tahu
             // kenapa Terima (belum) bisa ditekan.
             if (booking.paymentMethod != null &&
@@ -344,7 +345,7 @@ class _PartnerBookingDetailPageState
               hasError: loaded.infoFailed,
             ),
             const SizedBox(height: 8),
-            Text('Jadwal: ${booking.scheduledAt.toLocal()}'),
+            Text('Jadwal: ${formatJadwalIndonesia(booking.scheduledAt)}'),
             const SizedBox(height: 16),
             BookingTimeline(
               bookingId: booking.id,
