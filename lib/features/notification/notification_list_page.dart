@@ -2,6 +2,7 @@
 // Sumber: tabel notifications. Push jarak jauh (FCM) BELUM AKTIF —
 // notifikasi tampil di sini + local notification saat aplikasi aktif.
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/notification_inbox.dart';
 import '../../core/supabase_client.dart';
 import '../../widgets/loading.dart';
@@ -79,7 +80,14 @@ class _NotificationListPageState extends State<NotificationListPage> {
                 ),
                 title: Text(item['title'] as String? ?? ''),
                 subtitle: Text(item['body'] as String? ?? ''),
-                onTap: () {},
+                // Ketuk notifikasi mitra baru (0036) -> Verifikasi
+                // Mitra admin; tipe lain informatif saja.
+                onTap: () {
+                  final route = notificationTapRoute(
+                    item['type'] as String?,
+                  );
+                  if (route != null) context.push(route);
+                },
               );
             },
           );

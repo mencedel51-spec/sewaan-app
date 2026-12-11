@@ -181,4 +181,24 @@ void main() {
       expect(find.text('Belum ada notifikasi'), findsOneWidget);
     });
   });
+
+  group('notifikasi admin mitra baru (migrasi 0036)', () {
+    test('ketuk notifikasi verification membuka Verifikasi Mitra', () {
+      expect(notificationTapRoute('verification'), '/admin/verifikasi-mitra');
+      expect(notificationTapRoute('booking_update'), isNull);
+      expect(notificationTapRoute('payment'), isNull);
+      expect(notificationTapRoute(null), isNull);
+    });
+
+    test('migrasi 0036: trigger pending -> semua admin', () {
+      final sql = File(
+        'supabase/migrations/0036_admin_new_partner_notification.sql',
+      ).readAsStringSync();
+      expect(sql, contains('notify_admins_new_partner'));
+      expect(sql, contains("new.verification_status = 'pending'"));
+      expect(sql, contains("u.role = 'admin'"));
+      expect(sql, contains('security definer'));
+      expect(sql, contains("'Mitra baru mendaftar'"));
+    });
+  });
 }

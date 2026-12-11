@@ -65,3 +65,11 @@ Future<void> markNotificationsRead(List<String> ids) async {
     body: (body == null || body.isEmpty) ? '' : body,
   );
 }
+
+/// Tujuan ketuk notifikasi di daftar (migrasi 0036): notifikasi
+/// 'verification' (mitra baru mendaftar) membuka halaman Verifikasi
+/// Mitra admin. Tipe lain belum punya tujuan khusus — informatif.
+String? notificationTapRoute(String? type) {
+  if (type == 'verification') return '/admin/verifikasi-mitra';
+  return null;
+}

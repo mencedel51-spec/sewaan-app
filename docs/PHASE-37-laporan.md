@@ -161,3 +161,35 @@ database untuk Riki:
 ```bash
 bash supabase/run-push-0035.sh
 ```
+
+---
+
+## Tambahan: notifikasi admin saat mitra baru mendaftar (Riki 18:17 WIB)
+
+"Buat sekalian" — lonceng aplikasi admin berbunyi saat ada mitra
+baru, melengkapi pemantauan WhatsApp tiap jam.
+
+- **Migrasi 0036**: trigger AFTER INSERT di partner_profiles khusus
+  status 'pending' -> semua pengguna role admin menerima
+  notifikasi "Mitra baru mendaftar: [nama] mendaftar sebagai mitra
+  — menunggu verifikasi KTP." (tipe verification, tanpa booking).
+  SECURITY DEFINER (notifications tidak punya kebijakan INSERT
+  klien). Anti-duplikasi: hanya insert (update profil tidak
+  memicu) + user_id unik (satu akun satu pendaftaran); profil
+  langsung verified tidak memicu; admin yang mendaftar jadi mitra
+  tidak menotifikasi dirinya.
+- **Aplikasi**: ketuk notifikasi tipe verification membuka
+  /admin/verifikasi-mitra langsung; tipe lain tetap informatif.
+  Lonceng + polling Phase 28 menampilkan seperti notifikasi lain.
+- Bukti: Postgres lokal 7/7 (admin dapat, isi benar, non-admin
+  tidak, update tidak menggandakan, verified tidak memicu, admin
+  lain dapat, diri sendiri tidak). Test 340/340, analyze 0/0.
+- Cakupan sesuai permintaan: hanya pendaftaran mitra. Notifikasi
+  pengaduan baru / klaim pembayaran = opsi lanjutan, belum dibuat.
+
+Perintah database untuk Riki (menerapkan 0033-0036 berurutan,
+yang sudah ada dilewati):
+
+```bash
+bash supabase/run-push-0036.sh
+```
