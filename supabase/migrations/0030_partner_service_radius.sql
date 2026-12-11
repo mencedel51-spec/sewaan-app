@@ -16,6 +16,17 @@
 --       Definisi lain view TIDAK berubah (security_barrier,
 --       hanya mitra terverifikasi, lat/lng tetap dibulatkan 2
 --       desimal). Grant select dipertahankan.
+--       PENTING (Postgres): CREATE OR REPLACE VIEW HANYA boleh
+--       menambah kolom di AKHIR daftar — kolom lama harus tetap
+--       di posisi, nama, dan tipe yang sama. Percobaan pertama
+--       (11 Des 08:23 WIB) menaruh max_service_radius_km di
+--       tengah (setelah total_jobs) dan GAGAL di cloud:
+--         ERROR: cannot change name of view column "lat_public"
+--                to "max_service_radius_km"
+--       karena lat_public bergeser dari posisi 9 ke 10. Karena
+--       itu kolom baru ditaruh PALING AKHIR (setelah created_at)
+--       — posisi kolom tidak berpengaruh ke aplikasi (Supabase
+--       mengembalikan JSON per nama kolom).
 --
 -- TIDAK perlu perubahan policy/guard:
 --   - Update policy partner_profiles (0002) sudah mengizinkan
@@ -49,10 +60,10 @@ create or replace view public.partner_profiles_public
 select
   id, display_name, bio, verification_status, is_online,
   rating_avg, rating_count, total_jobs,
-  max_service_radius_km,
   round(base_lat, 2) as lat_public,
   round(base_lng, 2) as lng_public,
-  created_at
+  created_at,
+  max_service_radius_km
 from public.partner_profiles
 where verification_status = 'verified';
 

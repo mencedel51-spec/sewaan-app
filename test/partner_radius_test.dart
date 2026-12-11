@@ -220,7 +220,12 @@ void main() {
     test('view publik dibuat ulang dengan kolom radius + grant', () {
       expect(sql, contains('create or replace view'));
       expect(sql, contains('partner_profiles_public'));
-      expect(sql, contains('max_service_radius_km,'));
+      // Kolom baru HARUS paling akhir (setelah created_at): Postgres
+      // menolak CREATE OR REPLACE VIEW yang menggeser kolom lama —
+      // percobaan pertama (kolom di tengah) gagal di cloud 11 Des
+      // 08:23 WIB dengan "cannot change name of view column
+      // lat_public to max_service_radius_km".
+      expect(sql, contains('created_at,\n  max_service_radius_km'));
       expect(sql, contains('security_barrier'));
       expect(sql, contains('grant select on public.partner_profiles_public'));
     });
