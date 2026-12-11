@@ -81,9 +81,49 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Phase 36: buka halaman Pengaturan "Notifikasi" aplikasi
+        // (temuan uji live 11 Des 2026: izin notifikasi sistem
+        // ditolak = show() diam-diam tidak tampil; mitra harus bisa
+        // memperbaikinya dari kartu status di Beranda, bukan menebak).
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "sewaan/notification_settings",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openNotificationSettings" -> {
+                    openNotificationSettings()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
     }
 
-    private fun vibrator(): Vibrator? =
+    /// Buka halaman Pengaturan "Notifikasi" untuk aplikasi ini
+    /// (deep-link paket; fallback ke halaman detail aplikasi).
+    private fun openNotificationSettings() {
+        val withPackage =
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        try {
+            startActivity(withPackage)
+        } catch (_: Exception) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.parse("package:$packageName")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                )
+            } catch (_: Exception) {
+                // Tidak ada yang bisa dilakukan; kartu status tetap
+                // menampilkan "ditolak" dan mitra membuka Pengaturan
+                // manual.
+            }
+        }
+    }
         getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
 
     /// Getar satu pola penuh (tanpa ulang). Pola: [tunda, getar,

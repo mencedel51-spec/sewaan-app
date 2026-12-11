@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/dnd_access.dart';
+import '../../core/notification_permission.dart';
 import '../../core/emergency_alert.dart';
 import '../../core/money.dart';
 import '../../core/partner_notified_orders.dart';
@@ -73,6 +74,16 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   bool? _dndGranted;
   bool _dndGuideShown = false;
 
+  /// Phase 36: status izin NOTIFIKASI sistem Android (null = belum
+  /// dicek). Kartu lama hanya memeriksa DND — padahal tanpa izin ini
+  /// notifikasi sistem tidak tampil sama sekali (temuan uji live
+  /// 11 Des 2026, pesanan 0013). Diperbarui bersama status DND.
+  bool? _notifEnabled;
+
+  /// Phase 36: pesanan baru yang SUDAH otomatis dibuka ke layar
+  /// "pesanan masuk" (sekali per pesanan, hanya di memori).
+  final Set<String> _autoOpenedIds = {};
+
   /// Phase 29: jumlah peringatan (bunyi + getar) yang sudah dikirim
   /// per pesanan, HANYA di memori. Dipakai untuk pengingat berkala
   /// gaya ojol: pesanan yang masih pending dan belum direspons
@@ -95,6 +106,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     );
     _loadDisplay();
     _loadDndStatus();
+    _loadNotificationStatus();
     _profile = _repo.myProfile();
     _orders = _repo.myBookings('__none__');
     _profile.then((result) {
@@ -317,6 +329,22 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     });
   }
 
+  /// Phase 36: status izin notifikasi sistem (lihat _notifEnabled).
+  /// null = tidak bisa diperiksa (di test / platform lain) — kartu
+  /// menampilkan "belum bisa diperiksa", bukan mengklaim aktif.
+  Future<void> _loadNotificationStatus() async {
+    final enabled =
+        await PartnerOrderNotifier.instance.areNotificationsEnabled();
+    if (!mounted) return;
+    setState(() {
+      _notifEnabled = enabled;
+    });
+  }
+
+  Future<void> _openNotificationSettings() async {
+    await NotificationPermission.openSettings();
+  }
+
   Future<void> _markDndGuideShown() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(DndAccess.guideShownKey, true);
@@ -332,7 +360,10 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Mitra kembali dari Pengaturan sistem setelah memberi / menolak
     // izin — perbarui statusnya supaya yang tampil selalu jujur.
-    if (state == AppLifecycleState.resumed) _loadDndStatus();
+    if (state == AppLifecycleState.resumed) {
+      _loadDndStatus();
+      _loadNotificationStatus();
+    }
   }
 
   Future<void> _loadDisplay() async {
@@ -349,6 +380,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   Future<void> _reload() async {
     await _loadDisplay();
     await _loadDndStatus();
+    await _loadNotificationStatus();
     final profile = await _repo.myProfile();
     setState(() {
       _profile = Future.value(profile);
@@ -396,6 +428,12 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     final fresh = freshPendingIds(
       pendingIds: pendingIds,
       notifiedIds: notifiedSet,
+    );
+    // Phase 36: catat hasil polling ke diagnostik (kartu di Beranda).
+    PartnerOrderNotifier.instance.recordPoll(
+      at: DateTime.now(),
+      pendingCount: pendingIds.length,
+      freshCount: fresh.length,
     );
     // Phase 28: sampaikan notifikasi kotak masuk (mis. penolakan /
     // konfirmasi pembayaran admin) — JALAN SELALU, bukan hanya bila
@@ -454,6 +492,19 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     setState(() {
       _orders = Future.value(result);
     });
+    // Phase 36 (temuan uji live 11 Des 2026, pesanan 0013): layar
+    // "pesanan masuk" HANYA bisa dibuka dari ketukan notifikasi —
+    // bila notifikasi sistem tidak tampil (izin ditolak), mitra
+    // tidak mendapat apa-apa walau aplikasi terbuka. Sejak ronde ini,
+    // pesanan baru OTOMATIS membuka layar "pesanan masuk" saat
+    // terdeteksi polling (sekali per pesanan). Ini jalan masuk
+    // dalam aplikasi yang tidak bergantung pada notifikasi sistem.
+    final toOpen = fresh.where((id) => !_autoOpenedIds.contains(id));
+    if (toOpen.isNotEmpty) {
+      final first = toOpen.first;
+      _autoOpenedIds.add(first);
+      if (mounted) context.push(incomingOrderRoute(first));
+    }
   }
 
   @override
@@ -544,20 +595,60 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     );
   }
 
-  /// Phase 26 + 29: status jujur notifikasi keras + panduan satu kali.
-  /// - Izin diberikan -> baris hijau ringkas: "aktif".
-  /// - Belum + panduan belum ditampilkan -> kartu panduan lengkap.
-  /// - Belum + panduan sudah ditampilkan -> baris ringkas amber +
-  ///   tombol kecil "Izinkan".
-  /// Phase 29 mengubah kejujurannya: bunyi jalur alarm + getar
-  /// langsung (Vibrator) TETAP jalan walau HP senyap, TANPA izin
-  /// DND — izin "Akses Jangan Ganggu" kini lapisan TAMBAHAN supaya
-  /// channel notifikasi juga menembus mode Jangan Ganggu, bukan
-  /// satu-satunya penopang. Kartu tidak lagi mengklaim orderan bisa
-  /// tidak terdengar saat HP senyap bila izin belum diberikan.
+  /// Phase 26 + 29 + 36: status jujur notifikasi keras.
+  /// Phase 36 MEMPERBAIKI kebohongan kartu lama: kartu lama hanya
+  /// memeriksa izin DND dan mengklaim "aktif" — padahal bila izin
+  /// NOTIFIKASI sistem Android ditolak, show() diam-diam tidak
+  /// menampilkan apa-apa (temuan uji live 11 Des 2026, pesanan
+  /// 0013: tidak ada bunyi/getar/kartu). Sejak ronde ini kartu
+  /// menampilkan DUA status terpisah:
+  ///  - Izin notifikasi sistem ditolak -> kartu peringatan merah
+  ///    dengan tombol "Buka Pengaturan" (didahulukan atas DND).
+  ///  - Izin notifikasi diizinkan + DND diberikan -> hijau "aktif".
+  ///  - Izin notifikasi diizinkan + DND belum -> kartu panduan DND
+  ///    (seperti sebelumnya).
+  ///  - Belum bisa diperiksa (null) -> kartu netral, bukan klaim aktif.
   Widget _loudNotificationCard() {
+    final notif = _notifEnabled;
     final granted = _dndGranted;
-    if (granted == null) return const SizedBox.shrink();
+    if (notif == false) {
+      return Card(
+        color: Colors.red.shade50,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Notifikasi sistem mati',
+                style: TextStyle(
+                  color: SewaanColors.onLight,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Izin notifikasi SEWAAN MITRA dimatikan di Pengaturan '
+                'sistem HP ini — orderan baru TIDAK akan bunyi, '
+                'bergetar lewat notifikasi, atau tampil di layar '
+                'kunci. Layar "pesanan masuk" tetap terbuka otomatis '
+                'saat aplikasi dibuka, tapi peringatan saat aplikasi '
+                'tertutup tidak akan datang. Nyalakan izinnya supaya '
+                'orderan tidak terlewat.',
+                style: TextStyle(color: SewaanColors.onLightSoft),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _openNotificationSettings,
+                child: const Text('Buka Pengaturan'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (granted == null || notif == null) return const SizedBox.shrink();
     if (granted) {
       return Card(
         color: Colors.green.shade50,
@@ -571,7 +662,8 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
             ),
           ),
           subtitle: Text(
-            'Orderan baru tetap bunyi + getar walau HP senyap.',
+            'Izin notifikasi + Akses Jangan Ganggu diizinkan. Orderan '
+            'baru tetap bunyi + getar walau HP senyap.',
             style: TextStyle(color: SewaanColors.onLightSoft),
           ),
         ),
@@ -649,6 +741,83 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     );
   }
 
+  /// Phase 36: kartu diagnostik peringatan orderan — bisa dibaca
+  /// dari HP (temuan uji live 11 Des 2026: tidak ada yang bisa
+  /// menjelaskan kenapa 0013 tidak bunyi). Menampilkan polling
+  /// terakhir, percobaan peringatan terakhir, dan error init bila ada.
+  /// Warna merah hanya bila ada error / peringatan terakhir gagal.
+  Widget _diagnosticsCard() {
+    return ValueListenableBuilder<AlertDiagnostics>(
+      valueListenable: PartnerOrderNotifier.instance.diagnostics,
+      builder: (context, diag, _) {
+        final hasError =
+            diag.initError != null ||
+            (diag.lastAlertShowOk == false) ||
+            (diag.lastAlertVibrateOk == false);
+        final poll = diag.lastPollAt;
+        final pollText = poll == null
+            ? 'Polling belum pernah jalan.'
+            : 'Polling terakhir ${_twoDigits(poll.hour)}:${_twoDigits(poll.minute)}:${_twoDigits(poll.second)} — ${diag.lastPollPending} pending, ${diag.lastPollFresh} baru.';
+        final alertText =
+            diag.lastAlertSummary ??
+            'Belum ada percobaan peringatan orderan.';
+        return Card(
+          color: hasError ? Colors.red.shade50 : Colors.grey.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Diagnostik notifikasi orderan',
+                  style: TextStyle(
+                    color: SewaanColors.onLight,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  pollText,
+                  style: const TextStyle(color: SewaanColors.onLightSoft),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Peringatan terakhir: $alertText',
+                  style: const TextStyle(color: SewaanColors.onLightSoft),
+                ),
+                if (diag.lastAlertError != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Error: ${diag.lastAlertError}',
+                    style: const TextStyle(color: SewaanColors.onLightSoft),
+                  ),
+                ],
+                if (diag.initError != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Init notifier gagal: ${diag.initError}',
+                    style: const TextStyle(color: SewaanColors.onLightSoft),
+                  ),
+                ],
+                if (diag.notificationsEnabled == false) ...[
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Izin notifikasi sistem: DITOLAK (lihat kartu di '
+                    'atas).',
+                    style: TextStyle(color: SewaanColors.onLightSoft),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _twoDigits(int v) => v.toString().padLeft(2, '0');
+
   Widget _dashboard(BuildContext context, Map<String, dynamic> profile) {
     final status = (profile['verification_status'] as String?) ?? 'pending';
     final rating = (profile['rating_avg'] as num?)?.toDouble() ?? 0;
@@ -721,6 +890,8 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         ),
         const SizedBox(height: 8),
         _loudNotificationCard(),
+        const SizedBox(height: 8),
+        _diagnosticsCard(),
         const SizedBox(height: 8),
         FutureBuilder<Result<List<Map<String, dynamic>>>>(
           future: _orders,

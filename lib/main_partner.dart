@@ -18,6 +18,16 @@ import 'core/partner_order_notifier.dart';
 Future<void> main() async {
   AppFlavorConfig.current = AppFlavor.partner;
   WidgetsFlutterBinding.ensureInitialized();
-  await PartnerOrderNotifier.instance.init();
+  // Phase 36: init notifier TIDAK BOLEH mematikan startup — bila
+  // init melempar, notifier mencatatnya di diagnostics dan aplikasi
+  // tetap jalan (notifikasi orderan tidak siap, tapi Beranda +
+  // pesanan tetap bisa dibuka; status jujur tampil di kartu).
+  // (init() sendiri juga sudah try/catch sejak Phase 36; ini lapis
+  // kedua bila ada yang lolos.)
+  try {
+    await PartnerOrderNotifier.instance.init();
+  } catch (_) {
+    // Sudah dicatat di diagnostics oleh init(); lanjut bootstrap.
+  }
   await sewaan.main();
 }

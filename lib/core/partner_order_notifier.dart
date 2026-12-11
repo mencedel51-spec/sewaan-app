@@ -171,6 +171,18 @@ class PartnerOrderNotifier {
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  /// Phase 36: diagnostik peringatan orderan yang bisa dibaca dari
+  /// HP mitra (Beranda menampilkan kartu ini). Tanpa ini, kegagalan
+  /// diam-diam (izin notifikasi ditolak, init gagal, show melempar)
+  /// tidak pernah terlihat — mitra hanya tahu "tidak bunyi" tanpa
+  /// tahu kenapa. Semua field nullable = belum pernah terjadi.
+  final ValueNotifier<AlertDiagnostics> diagnostics =
+      ValueNotifier<AlertDiagnostics>(const AlertDiagnostics());
+
+  void _updateDiagnostics(AlertDiagnostics next) {
+    diagnostics.value = next;
+  }
+
   /// Aksi terakhir dari notifikasi orderan baru (ketuk badan / tombol
   /// TERIMA / TOLAK). Diisi oleh callback plugin — callback bisa
   /// terpanggil SEBELUM aplikasi selesai bootstrap (cold start lewat
@@ -194,43 +206,83 @@ class PartnerOrderNotifier {
     return action;
   }
 
-  Future<void> init() async {
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const settings = InitializationSettings(android: androidInit);
-    await _plugin.initialize(
-      settings,
-      onDidReceiveNotificationResponse: (response) {
-        final action = parseOrderAction(
-          payload: response.payload,
-          actionId: response.actionId,
-        );
-        if (action != null) pendingAction.value = action;
-      },
-    );
+  /// Apakah izin notifikasi sistem Android sudah diberikan (Android
+  /// 13+). null = tidak bisa diperiksa (mis. di test / platform lain).
+  /// DIPERIKSA di init() setelah meminta izin — hasilnya ditampilkan
+  /// jujur di Beranda (Phase 36): kartu "aktif" lama hanya memeriksa
+  /// DND, padahal tanpa izin ini notifikasi sistem tidak tampil sama
+  /// sekali walau DND diizinkan.
+  Future<bool?> areNotificationsEnabled() async {
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    // Hapus channel lama (mungkin bisu di HP ini), lalu buat channel
-    // baru yang segar dengan suara + getar + importance max.
-    for (final legacy in legacyChannelIds) {
-      await android?.deleteNotificationChannel(legacy);
+    try {
+      return await android?.areNotificationsEnabled();
+    } catch (_) {
+      return null;
     }
-    await android?.createNotificationChannel(channel);
-    // Lapis 2 (Phase 26): minta channel menembus DND. Hanya efektif
-    // bila mitra memberi izin "Akses Jangan Ganggu"; tanpa izin,
-    // panggilan ini tidak berpengaruh (hasilnya diabaikan — status
-    // jujur ditampilkan di Beranda mitra).
-    await DndAccess.applyBypassDnd(channelId);
-    await android?.requestNotificationsPermission();
-    _ready = true;
+  }
+
+  Future<void> init() async {
+    // Phase 36: init TIDAK BOLEH melempar — main_partner memanggilnya
+    // sebelum bootstrap aplikasi; bila init gagal, aplikasi harus
+    // tetap jalan (dengan _ready=false + diagnostik yang jujur),
+    // bukan crash di layar hitam. Kegagalan dicatat di diagnostics.
+    try {
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const settings = InitializationSettings(android: androidInit);
+      await _plugin.initialize(
+        settings,
+        onDidReceiveNotificationResponse: (response) {
+          final action = parseOrderAction(
+            payload: response.payload,
+            actionId: response.actionId,
+          );
+          if (action != null) pendingAction.value = action;
+        },
+      );
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      // Hapus channel lama (mungkin bisu di HP ini), lalu buat channel
+      // baru yang segar dengan suara + getar + importance max.
+      for (final legacy in legacyChannelIds) {
+        await android?.deleteNotificationChannel(legacy);
+      }
+      await android?.createNotificationChannel(channel);
+      // Lapis 2 (Phase 26): minta channel menembus DND. Hanya efektif
+      // bila mitra memberi izin "Akses Jangan Ganggu"; tanpa izin,
+      // panggilan ini tidak berpengaruh (hasilnya diabaikan — status
+      // jujur ditampilkan di Beranda mitra).
+      await DndAccess.applyBypassDnd(channelId);
+      await android?.requestNotificationsPermission();
+      final enabled = await areNotificationsEnabled();
+      _ready = true;
+      _updateDiagnostics(
+        diagnostics.value.copyWith(notificationsEnabled: enabled),
+      );
+    } catch (e) {
+      _ready = false;
+      _updateDiagnostics(
+        diagnostics.value.copyWith(initError: e.toString()),
+      );
+    }
   }
 
   /// Tampilkan notifikasi orderan baru. [totalLabel] sudah diformat
   /// rupiah, mis. "Rp150.000". [bookingId] dipakai untuk payload
   /// (aksi TERIMA/TOLAK) dan ID notifikasi yang stabil.
-  /// Selalu diikuti getar langsung (Phase 29) — getar channel saja
-  /// ditekan mode senyap.
+  /// Phase 36 (temuan uji live 11 Des 2026, pesanan 0013: tidak ada
+  /// bunyi/getar/kartu sama sekali):
+  ///  1. Getar LANGSUNG jalan DULU — sebelumnya getar dipanggil
+  ///     SETELAH show(); bila show() melempar, getar tidak pernah
+  ///     jalan. Sekarang kegagalan show tidak bisa membungkam getar.
+  ///  2. show() dibungkus try/catch — gagal tampil (mis. izin
+  ///     notifikasi sistem ditolak) tidak melempar ke polling.
+  ///  3. Setiap percobaan dicatat di [diagnostics] (waktu, pesanan,
+  ///     getar ok?, tampil ok?, error) supaya bisa dibaca dari HP.
   /// Phase 31: badan notifikasi membawa "Sisa 30 detik" (teks statis
   /// per putaran — lihat order_alert_cycle.dart soal kenapa bukan
   /// detak per detik), dan tiap pemanggilan menandai putaran baru
@@ -240,21 +292,74 @@ class PartnerOrderNotifier {
     required String code,
     required String totalLabel,
   }) async {
-    if (!_ready) return;
-    await _plugin.show(
-      notificationIdForBooking(bookingId),
-      'Orderan baru: $code',
-      newOrderBody(totalLabel: totalLabel),
-      NotificationDetails(android: newOrderDetails),
-      payload: orderActionPayload(bookingId),
-    );
+    if (!_ready) {
+      _updateDiagnostics(
+        diagnostics.value.copyWith(
+          lastAlertAt: DateTime.now(),
+          lastAlertBookingId: bookingId,
+          lastAlertVibrateOk: false,
+          lastAlertShowOk: false,
+          lastAlertError:
+              'Notifier belum siap (init gagal / belum selesai).',
+        ),
+      );
+      return;
+    }
+    // Getar dulu (lihat di atas) — gagal getar tidak boleh
+    // menggagalkan notifikasi.
+    var vibrateOk = false;
+    try {
+      vibrateOk = await StrongVibration.vibrateNewOrder();
+    } catch (_) {
+      vibrateOk = false;
+    }
+    var showOk = false;
+    String? error;
+    try {
+      await _plugin.show(
+        notificationIdForBooking(bookingId),
+        'Orderan baru: $code',
+        newOrderBody(totalLabel: totalLabel),
+        NotificationDetails(android: newOrderDetails),
+        payload: orderActionPayload(bookingId),
+      );
+      showOk = true;
+    } catch (e) {
+      showOk = false;
+      error = e.toString();
+    }
     lastAlertCycle.value = AlertCycleEvent(
       bookingId: bookingId,
       startedAt: DateTime.now(),
     );
-    // Getar langsung menembus senyap; gagal getar tidak boleh
-    // menggagalkan notifikasi (sudah tampil di atas).
-    await StrongVibration.vibrateNewOrder();
+    _updateDiagnostics(
+      diagnostics.value.copyWith(
+        lastAlertAt: DateTime.now(),
+        lastAlertBookingId: bookingId,
+        lastAlertVibrateOk: vibrateOk,
+        lastAlertShowOk: showOk,
+        lastAlertError: error,
+      ),
+    );
+  }
+
+  /// Catat hasil polling terakhir (dipanggil Beranda Mitra tiap
+  /// polling 30 detik). Tampil di kartu diagnostik supaya mitra bisa
+  /// membedakan "polling tidak jalan" vs "polling jalan tapi tidak
+  /// ada orderan baru" vs "orderan baru terdeteksi tapi peringatan
+  /// gagal".
+  void recordPoll({
+    required DateTime at,
+    required int pendingCount,
+    required int freshCount,
+  }) {
+    _updateDiagnostics(
+      diagnostics.value.copyWith(
+        lastPollAt: at,
+        lastPollPending: pendingCount,
+        lastPollFresh: freshCount,
+      ),
+    );
   }
 
   /// Batalkan notifikasi orderan baru (pesanan sudah tidak pending).
@@ -366,4 +471,83 @@ int notificationIdForBooking(String bookingId) {
     if (parsed != null) return parsed;
   }
   return bookingId.hashCode.abs();
+}
+
+/// Diagnostik peringatan orderan (Phase 36) — nilai yang tidak bisa
+/// berubah (immutable) + copyWith. Semua field nullable/0 = belum
+/// pernah terjadi. Ditampilkan di kartu diagnostik Beranda Mitra
+/// supaya kegagalan diam-diam bisa dibaca dari HP (temuan uji live
+/// 11 Des 2026: pesanan 0013 masuk tanpa bunyi/getar/kartu dan tidak
+/// ada yang bisa menjelaskan kenapa).
+class AlertDiagnostics {
+  const AlertDiagnostics({
+    this.initError,
+    this.notificationsEnabled,
+    this.lastAlertAt,
+    this.lastAlertBookingId,
+    this.lastAlertVibrateOk,
+    this.lastAlertShowOk,
+    this.lastAlertError,
+    this.lastPollAt,
+    this.lastPollPending = 0,
+    this.lastPollFresh = 0,
+  });
+
+  /// init() notifier melempar (null = init sukses / belum dicoba).
+  final String? initError;
+
+  /// Izin notifikasi sistem Android (null = belum diperiksa).
+  final bool? notificationsEnabled;
+
+  /// Percobaan peringatan terakhir (showNewOrder).
+  final DateTime? lastAlertAt;
+  final String? lastAlertBookingId;
+  final bool? lastAlertVibrateOk;
+  final bool? lastAlertShowOk;
+  final String? lastAlertError;
+
+  /// Polling terakhir Beranda Mitra.
+  final DateTime? lastPollAt;
+  final int lastPollPending;
+  final int lastPollFresh;
+
+  AlertDiagnostics copyWith({
+    String? initError,
+    bool? notificationsEnabled,
+    DateTime? lastAlertAt,
+    String? lastAlertBookingId,
+    bool? lastAlertVibrateOk,
+    bool? lastAlertShowOk,
+    String? lastAlertError,
+    DateTime? lastPollAt,
+    int? lastPollPending,
+    int? lastPollFresh,
+  }) {
+    return AlertDiagnostics(
+      initError: initError ?? this.initError,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      lastAlertAt: lastAlertAt ?? this.lastAlertAt,
+      lastAlertBookingId: lastAlertBookingId ?? this.lastAlertBookingId,
+      lastAlertVibrateOk: lastAlertVibrateOk ?? this.lastAlertVibrateOk,
+      lastAlertShowOk: lastAlertShowOk ?? this.lastAlertShowOk,
+      lastAlertError: lastAlertError ?? this.lastAlertError,
+      lastPollAt: lastPollAt ?? this.lastPollAt,
+      lastPollPending: lastPollPending ?? this.lastPollPending,
+      lastPollFresh: lastPollFresh ?? this.lastPollFresh,
+    );
+  }
+
+  /// Ringkasan satu baris untuk kartu diagnostik (null = belum ada
+  /// percobaan peringatan sama sekali).
+  String? get lastAlertSummary {
+    final at = lastAlertAt;
+    final id = lastAlertBookingId;
+    if (at == null || id == null) return null;
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    final ss = at.second.toString().padLeft(2, '0');
+    final vibrate = lastAlertVibrateOk == true ? 'getar OK' : 'getar GAGAL';
+    final shown = lastAlertShowOk == true ? 'tampil OK' : 'tampil GAGAL';
+    return '$hh:$mm:$ss • $vibrate • $shown';
+  }
 }

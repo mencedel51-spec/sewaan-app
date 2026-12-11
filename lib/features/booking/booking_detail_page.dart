@@ -55,14 +55,19 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
 
   /// Tujuan navigasi untuk pesanan ini.
   ///
-  /// Skema bookings TIDAK punya kolom koordinat pelanggan (lat/lng):
-  /// bookings hanya menyimpan `address_snapshot` (teks) dan tidak
-  /// pernah menyimpan `address_id`, jadi koordinat dari tabel
-  /// `addresses` tidak bisa dijangkau dari sebuah pesanan. Tujuan
-  /// navigasi adalah alamat tertulis itu (di-URL-encode); Google Maps
-  /// yang melakukan geocoding-nya. null bila tidak ada alamat.
+  /// Skema bookings menyimpan alamat dalam `address_snapshot` (teks),
+  /// `address_id` (alamat tersimpan), dan pin `latitude`/`longitude`
+  /// (migrasi 0021). Tujuan navigasi diutamakan pin bila ada
+  /// (akurat), lalu alamat tertulis (di-URL-encode; Google Maps yang
+  /// melakukan geocoding-nya). null bila tidak ada alamat maupun pin.
+  /// (Komentar lama di sini keliru menyebut bookings tidak punya
+  /// lat/lng dan tidak menyimpan address_id — diperbaiki Phase 36.)
   String? get _navigationDestination {
-    final address = _booking.addressSnapshot.trim();
+    final booking = _booking;
+    if (booking.hasPin) {
+      return '${booking.latitude},${booking.longitude}';
+    }
+    final address = booking.addressSnapshot.trim();
     return address.isEmpty ? null : address;
   }
 
