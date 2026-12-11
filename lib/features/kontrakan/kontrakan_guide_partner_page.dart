@@ -147,7 +147,7 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 'tukar uang dan kunci bersamaan, lalu Anda dan penyewa '
                 'sama-sama konfirmasi di aplikasi + unggah foto serah '
                 'terima/kwitansi. Admin memverifikasi dari dashboard. '
-                'Biaya layanan Anda dibayar ke admin maks 1x24 jam; '
+                'Biaya layanan Anda dibayar ke admin maks 3 hari; '
                 'lewat itu listing dibekukan sampai lunas. Di luar momen '
                 'itu — apalagi sebelum survei — pembayaran langsung '
                 'bukan transaksi SEWAAN dan tidak dilindungi.\n\n'

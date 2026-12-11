@@ -305,3 +305,28 @@ Test 345/345, analyze 0/0. Perintah database tetap:
 ```bash
 bash supabase/run-push-0038.sh
 ```
+
+---
+
+## Tambahan: tenggat biaya layanan pemilik 3 hari, bisa diatur admin (Riki 19:06 WIB)
+
+- Migrasi 0039: `platform_settings.kontrakan_fee_grace_days`
+  (awal 3), kolom `fee_due_at` di-snapshot saat verifikasi serah
+  terima (memperketat pengaturan tidak mengubah tenggat pesanan
+  berjalan). Lewat `fee_due_at` belum lunas -> listing dibekukan;
+  admin mencatat pelunasan -> tampil lagi.
+- Admin Dashboard → Kontrakan: kartu pengaturan tenggat (hari)
+  untuk diperketat nanti tanpa APK baru.
+- Pemilik melihat nominal + tenggat di kartu pesanan; pengingat
+  lokal terjadwal 1 hari sebelum tenggat (keterbatasan tanpa FCM
+  sama seperti pengingat survei).
+- Panduan mitra menyesuaikan: maks 3 hari.
+- Bukti: Postgres lokal 7/7 (awal 3, snapshot +3 hari, pengaturan
+  diubah tidak menggeser snapshot, lewat tenggat beku, lunas
+  cair). Test 345/345, analyze 0/0.
+
+Perintah database untuk Riki (0033–0039):
+
+```bash
+bash supabase/run-push-0039.sh
+```

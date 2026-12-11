@@ -121,7 +121,7 @@ void main() {
       );
     });
 
-    test('biaya layanan lewat 24 jam belum lunas = beku', () {
+    test('biaya layanan lewat tenggat 3 hari belum lunas = beku', () {
       final verified = DateTime(2026, 12, 12, 10);
       expect(
         kontrakanFeeOverdue(
@@ -129,7 +129,7 @@ void main() {
           paymentMethod: 'tunai_pemilik',
           handoverVerifiedAt: verified,
           feePaidAt: null,
-          now: DateTime(2026, 12, 13, 9),
+          now: DateTime(2026, 12, 14, 9),
         ),
         isFalse,
       );
@@ -139,9 +139,36 @@ void main() {
           paymentMethod: 'tunai_pemilik',
           handoverVerifiedAt: verified,
           feePaidAt: null,
-          now: DateTime(2026, 12, 13, 11),
+          now: DateTime(2026, 12, 15, 11),
         ),
         isTrue,
+      );
+      // fee_due_at snapshot server menang atas hitungan cadangan.
+      expect(
+        kontrakanFeeOverdue(
+          status: 'selesai',
+          paymentMethod: 'tunai_pemilik',
+          handoverVerifiedAt: verified,
+          feePaidAt: null,
+          feeDueAt: DateTime(2026, 12, 20, 10),
+          now: DateTime(2026, 12, 16),
+        ),
+        isFalse,
+      );
+      // Pengingat 1 hari sebelum tenggat.
+      expect(
+        kontrakanFeeReminderTime(
+          DateTime(2026, 12, 15, 10),
+          DateTime(2026, 12, 12, 10),
+        ),
+        DateTime(2026, 12, 14, 10),
+      );
+      expect(
+        kontrakanFeeReminderTime(
+          DateTime(2026, 12, 15, 10),
+          DateTime(2026, 12, 14, 11),
+        ),
+        isNull,
       );
       expect(
         kontrakanFeeOverdue(
@@ -149,7 +176,7 @@ void main() {
           paymentMethod: 'tunai_pemilik',
           handoverVerifiedAt: verified,
           feePaidAt: DateTime(2026, 12, 13, 12),
-          now: DateTime(2026, 12, 14),
+          now: DateTime(2026, 12, 20),
         ),
         isFalse,
       );

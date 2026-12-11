@@ -32,6 +32,7 @@ class KontrakanOrder {
   final String? handoverPhotoUrl;
   final DateTime? handoverVerifiedAt;
   final DateTime? feePaidAt;
+  final DateTime? feeDueAt;
   final String? feePaidNote;
 
   /// Jadwal survei (migrasi 0035): usulan berjalan + pengusulnya +
@@ -62,6 +63,7 @@ class KontrakanOrder {
     this.handoverPhotoUrl,
     this.handoverVerifiedAt,
     this.feePaidAt,
+    this.feeDueAt,
     this.feePaidNote,
     this.surveyProposedAt,
     this.surveyProposedBy,
@@ -93,6 +95,7 @@ class KontrakanOrder {
       handoverPhotoUrl: json['handover_photo_url'] as String?,
       handoverVerifiedAt: parse(json['handover_verified_at']),
       feePaidAt: parse(json['fee_paid_at']),
+      feeDueAt: parse(json['fee_due_at']),
       feePaidNote: json['fee_paid_note'] as String?,
       surveyProposedAt: parse(json['survey_proposed_at']),
       surveyProposedBy: json['survey_proposed_by'] as String?,

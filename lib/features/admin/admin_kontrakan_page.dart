@@ -16,6 +16,7 @@ import '../../data/models/kontrakan_order.dart';
 import '../../data/repositories/kontrakan_repository.dart';
 import '../../widgets/loading.dart';
 import '../kontrakan/kontrakan_status.dart';
+import 'admin_service.dart';
 
 class AdminKontrakanPage extends StatefulWidget {
   const AdminKontrakanPage({super.key});
@@ -30,10 +31,75 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
   String? _busyId;
   String? _error;
 
+  /// Tenggat biaya layanan pemilik (hari, migrasi 0039): nilai
+  /// awal 3 hari selama perintisan, bisa diperketat admin di sini
+  /// tanpa APK baru. Tenggat pesanan berjalan tidak berubah
+  /// (snapshot fee_due_at di server).
+  final _graceController = TextEditingController();
+  bool _graceLoaded = false;
+  bool _graceBusy = false;
+
+  Future<void> _loadGrace() async {
+    try {
+      final raw = await AdminApi.loadSetting('kontrakan_fee_grace_days');
+      final days = int.tryParse(raw ?? '') ?? kontrakanFeeGraceDaysDefault;
+      if (!mounted) return;
+      setState(() {
+        _graceController.text = '$days';
+        _graceLoaded = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _graceController.text = '$kontrakanFeeGraceDaysDefault';
+        _graceLoaded = true;
+      });
+    }
+  }
+
+  Future<void> _saveGrace() async {
+    final days = int.tryParse(_graceController.text.trim());
+    if (days == null || days < 1 || days > 30) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tenggat harus angka 1-30 hari.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _graceBusy = true);
+    try {
+      await AdminApi.saveSetting('kontrakan_fee_grace_days', '$days');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Tenggat biaya layanan pemilik kini $days hari '
+            '(berlaku untuk verifikasi berikutnya).',
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pengaturan gagal disimpan.')),
+      );
+    } finally {
+      if (mounted) setState(() => _graceBusy = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _future = _load();
+    _loadGrace();
+  }
+
+  @override
+  void dispose() {
+    _graceController.dispose();
+    super.dispose();
   }
 
   Future<_Loaded> _load() async {
@@ -146,6 +212,53 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pengaturan tenggat biaya layanan pemilik',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Jalur tunai langsung ke pemilik: biaya '
+                          'layanan dibayar pemilik ke admin maks '
+                          'sejumlah hari ini sejak verifikasi serah '
+                          'terima. Lewat tenggat belum lunas, listing '
+                          'pemilik dibekukan sampai lunas.',
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _graceController,
+                                keyboardType: TextInputType.number,
+                                enabled: _graceLoaded && !_graceBusy,
+                                decoration: const InputDecoration(
+                                  labelText: 'Tenggat (hari)',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              onPressed:
+                                  _graceLoaded && !_graceBusy
+                                      ? _saveGrace
+                                      : null,
+                              child: const Text('Simpan'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Text(
                   'Pesanan (${loaded.orders.length})',
                   style: Theme.of(context).textTheme.titleLarge,
@@ -262,7 +375,7 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
               if (order.status == 'selesai' && order.feePaidAt == null)
                 Text(
                   'Biaya layanan pemilik ${formatRupiah(order.serviceFee)} '
-                  'belum lunas (maks 1x24 jam sejak verifikasi; lewat '
+                  'belum lunas (tenggat sesuai pengaturan; lewat '
                   'itu listing pemilik dibekukan).',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.error,

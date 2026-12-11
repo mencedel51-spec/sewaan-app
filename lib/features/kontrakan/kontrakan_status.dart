@@ -61,10 +61,22 @@ String kontrakanPaymentMethodLabel(String? method) => switch (method) {
   _ => 'Belum dipilih',
 };
 
-/// Batas pelunasan biaya layanan pemilik jalur tunai ke pemilik:
-/// 1x24 jam sejak verifikasi admin.
-DateTime? kontrakanFeeDeadline(DateTime? handoverVerifiedAt) =>
-    handoverVerifiedAt?.add(const Duration(hours: 24));
+/// Tenggat awal biaya layanan pemilik (hari) selama perintisan;
+/// admin bisa mengubahnya di dashboard (platform_settings
+/// kontrakan_fee_grace_days, migrasi 0039). Tenggat tiap pesanan
+/// di-snapshot server di fee_due_at saat verifikasi.
+const kontrakanFeeGraceDaysDefault = 3;
+
+/// Batas pelunasan biaya layanan pemilik: fee_due_at dari server,
+/// cadangan verifikasi + tenggat awal untuk baris lama.
+DateTime? kontrakanFeeDeadline(
+  DateTime? handoverVerifiedAt, {
+  DateTime? feeDueAt,
+}) =>
+    feeDueAt ??
+    handoverVerifiedAt?.add(
+      const Duration(days: kontrakanFeeGraceDaysDefault),
+    );
 
 /// true bila biaya layanan pemilik lewat tenggat dan belum lunas
 /// (listing pemilik dibekukan server sampai lunas).
@@ -74,14 +86,26 @@ bool kontrakanFeeOverdue({
   required DateTime? handoverVerifiedAt,
   required DateTime? feePaidAt,
   required DateTime now,
+  DateTime? feeDueAt,
 }) {
   if (status != 'selesai' ||
       paymentMethod != 'tunai_pemilik' ||
       feePaidAt != null) {
     return false;
   }
-  final deadline = kontrakanFeeDeadline(handoverVerifiedAt);
+  final deadline = kontrakanFeeDeadline(
+    handoverVerifiedAt,
+    feeDueAt: feeDueAt,
+  );
   return deadline != null && now.isAfter(deadline);
+}
+
+/// Waktu pengingat tenggat biaya layanan: 1 hari sebelum tenggat,
+/// null bila sudah lewat (tidak dijadwalkan ke masa lalu).
+DateTime? kontrakanFeeReminderTime(DateTime? deadline, DateTime now) {
+  if (deadline == null) return null;
+  final at = deadline.subtract(const Duration(days: 1));
+  return at.isAfter(now) ? at : null;
 }
 
 /// Aksi yang boleh dilakukan PENYEWA pada satu status order.

@@ -11,6 +11,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/money.dart';
 import '../../data/models/kontrakan_order.dart';
 import '../../data/repositories/kontrakan_repository.dart';
+import 'fee_reminder.dart';
 import 'kontrakan_status.dart';
 
 class HandoverCashSection extends StatefulWidget {
@@ -32,6 +33,34 @@ class HandoverCashSection extends StatefulWidget {
 class _HandoverCashSectionState extends State<HandoverCashSection> {
   final _repo = KontrakanRepository();
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pengingat tenggat biaya layanan (0039): pemilik, pesanan
+    // selesai jalur tunai ke pemilik, belum lunas.
+    final o = widget.order;
+    if (!widget.isRenter &&
+        o.status == 'selesai' &&
+        o.paymentMethod == 'tunai_pemilik' &&
+        o.feePaidAt == null) {
+      final deadline = kontrakanFeeDeadline(
+        o.handoverVerifiedAt,
+        feeDueAt: o.feeDueAt,
+      );
+      if (deadline != null) {
+        FeeReminder.instance.scheduleForFeeDeadline(
+          orderId: o.id,
+          orderCode: o.orderCode,
+          serviceFee: o.serviceFee,
+          deadline: deadline,
+        );
+      }
+    }
+    if (!widget.isRenter && o.feePaidAt != null) {
+      FeeReminder.instance.cancelForOrder(o.id);
+    }
+  }
 
   KontrakanOrder get order => widget.order;
 
@@ -108,12 +137,16 @@ class _HandoverCashSectionState extends State<HandoverCashSection> {
         ? order.ownerCashConfirmedAt != null
         : order.renterCashConfirmedAt != null;
     final hasPhoto = order.handoverPhotoUrl != null;
-    final feeDeadline = kontrakanFeeDeadline(order.handoverVerifiedAt);
+    final feeDeadline = kontrakanFeeDeadline(
+      order.handoverVerifiedAt,
+      feeDueAt: order.feeDueAt,
+    );
     final feeOverdue = kontrakanFeeOverdue(
       status: order.status,
       paymentMethod: order.paymentMethod,
       handoverVerifiedAt: order.handoverVerifiedAt,
       feePaidAt: order.feePaidAt,
+      feeDueAt: order.feeDueAt,
       now: DateTime.now(),
     );
 
@@ -196,7 +229,7 @@ class _HandoverCashSectionState extends State<HandoverCashSection> {
             if (!widget.isRenter && order.feePaidAt == null)
               Text(
                 'Biaya layanan ${formatRupiah(order.serviceFee)} '
-                'dibayar ke admin SEWAAN maks 1x24 jam'
+                'dibayar ke admin SEWAAN maks 3 hari'
                 '${feeDeadline != null ? ' (sebelum ${feeDeadline.day}/${feeDeadline.month} ${feeDeadline.hour.toString().padLeft(2, '0')}.${feeDeadline.minute.toString().padLeft(2, '0')})' : ''}.'
                 '${feeOverdue ? ' Lewat tenggat — listing Anda dibekukan sampai lunas.' : ''}',
                 style: TextStyle(
