@@ -33,6 +33,7 @@ DB_URL="postgres://postgres.${PROJECT_REF}:${ENCODED_PASSWORD}@${POOLER_HOST}:54
 echo "== Yang akan dihapus (periksa dulu — harus tepat 6 pesanan) =="
 psql "$DB_URL" -c "SELECT booking_code, status, length(coalesce(address_snapshot,'')) AS addr_len FROM public.bookings WHERE booking_code IN ('SWN-20261211-0002','SWN-20261211-0003','SWN-20261211-0007','SWN-20261211-0009','SWN-20261211-0010','SWN-20261211-0012') ORDER BY booking_code;"
 psql "$DB_URL" -c "SELECT b.booking_code, p.status AS payment_status, p.method FROM public.payments p JOIN public.bookings b ON b.id = p.booking_id WHERE b.booking_code IN ('SWN-20261211-0002','SWN-20261211-0003','SWN-20261211-0007','SWN-20261211-0009','SWN-20261211-0010','SWN-20261211-0012') ORDER BY b.booking_code;"
+psql "$DB_URL" -c "SELECT count(*) AS notifications_ikut_terhapus FROM public.notifications WHERE booking_id IN (SELECT id FROM public.bookings WHERE booking_code IN ('SWN-20261211-0002','SWN-20261211-0003','SWN-20261211-0007','SWN-20261211-0009','SWN-20261211-0010','SWN-20261211-0012'));"
 echo "PERHATIKAN: 0010 payment-nya PAID (uang sudah dibayar) — ikut terhapus."
 echo "Harus tepat 6 baris di tiap daftar — jangan lanjut bila ada baris lain."
 read -rp "Lanjutkan hapus 6 pesanan + 6 payments di atas? (ketik YA): " CONFIRM
