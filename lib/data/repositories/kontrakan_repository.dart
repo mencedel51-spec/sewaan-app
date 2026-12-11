@@ -400,6 +400,24 @@ class KontrakanRepository {
   /// Usulkan jadwal survei (penyewa atau pemilik, migrasi 0035).
   /// Usulan baru mengosongkan kesepakatan lama; pihak lain yang
   /// menyetujui atau mengusulkan balasan.
+  /// Foto serah terima kunci / kwitansi jalur tunai ke pemilik
+  /// (migrasi 0038): unggah dulu via uploadPhoto, lalu catat URL.
+  Future<Result<void>> setHandoverPhoto({
+    required String orderId,
+    required String photoUrl,
+  }) async {
+    try {
+      if (_uid == null) return const Fail('Anda harus masuk dulu.');
+      await SewaanSupabase.client.rpc(
+        'kontrakan_set_handover_photo',
+        params: {'p_order_id': orderId, 'p_photo_url': photoUrl},
+      );
+      return const Ok(null);
+    } catch (e) {
+      return Fail(SewaanErrorMessages.from(e));
+    }
+  }
+
   Future<Result<void>> proposeSurveySchedule({
     required String orderId,
     required DateTime at,

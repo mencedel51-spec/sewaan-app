@@ -19,6 +19,7 @@ import '../../data/repositories/kontrakan_repository.dart';
 import '../../widgets/loading.dart';
 import '../../widgets/primary_button.dart';
 import '../payment/qris_payment.dart';
+import 'handover_cash_section.dart';
 import 'kontrakan_status.dart';
 
 class KontrakanPaymentPage extends StatefulWidget {
@@ -93,8 +94,9 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
               subtitle: 'Mungkin pesanan sudah dibatalkan.',
             );
           }
-          final canClaim = order.status == 'menunggu_bayar' ||
-              order.status == 'menunggu_pembayaran';
+          final canClaim = (order.status == 'menunggu_bayar' ||
+                  order.status == 'menunggu_pembayaran') &&
+              order.paymentMethod == null;
           final scheme = Theme.of(context).colorScheme;
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -146,6 +148,34 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
                 '"Terbayar — ditahan SEWAAN". Minta tanda terima '
                 'atau foto serah terima uangnya.',
               ),
+              if (order.status == 'menunggu_pembayaran') ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Pilihan 3 — Tunai langsung ke pemilik saat serah '
+                  'terima kunci',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Hanya setelah survei dan hanya saat kunci '
+                  'diserahkan: tukar uang dan kunci bersamaan, lalu '
+                  'kedua pihak konfirmasi di aplikasi + unggah foto '
+                  'serah terima/kwitansi. Admin memverifikasi dari '
+                  'dashboard. Jalur ini tanpa uang ditahan SEWAAN, '
+                  'jadi tanpa refund SEWAAN — perlindungannya adalah '
+                  'survei dulu, tukar bersamaan, tercatat, dan '
+                  'pemilik terverifikasi KTP. Pembayaran sebelum '
+                  'survei atau tanpa catatan aplikasi bukan transaksi '
+                  'SEWAAN dan tidak dilindungi.',
+                ),
+                HandoverCashSection(
+                  order: order,
+                  isRenter: true,
+                  onChanged: () => setState(
+                    () => _order = _repo.getOrder(widget.orderId),
+                  ),
+                ),
+              ],
               if (_doneMessage != null) ...[
                 const SizedBox(height: 16),
                 Container(

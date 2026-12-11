@@ -62,13 +62,22 @@ class KontrakanGuideCustomerPage extends StatelessWidget {
                 '2. QRIS — scan kode QR SEWAAN di aplikasi, isi nominal '
                 'persis harga sewa, lalu ketuk "Saya Sudah Bayar". Admin '
                 'memverifikasi pembayaran Anda.\n\n'
-                '3. Uang ditahan SEWAAN sampai serah terima kunci. Setelah '
-                'kunci Anda terima, SEWAAN meneruskan uang sewa ke pemilik '
-                'dipotong biaya layanan dari bagian pemilik — bukan '
-                'ditambahkan ke harga yang Anda bayar.\n\n'
-                'Jangan membayar langsung ke pemilik di luar alur ini. '
-                'Pembayaran di luar SEWAAN tidak ditahan dan tidak bisa '
-                'dikembalikan melalui SEWAAN bila terjadi masalah.',
+                '3. Tunai langsung ke pemilik saat serah terima kunci — '
+                'hanya setelah survei, tukar uang dan kunci bersamaan, '
+                'lalu Anda dan pemilik sama-sama konfirmasi di aplikasi '
+                'dan mengunggah foto serah terima/kwitansi. Admin '
+                'memverifikasi dari dashboard.\n\n'
+                'Untuk pilihan 1 dan 2, uang ditahan SEWAAN sampai serah '
+                'terima kunci, lalu diteruskan ke pemilik dipotong biaya '
+                'layanan dari bagian pemilik — bukan ditambahkan ke harga '
+                'yang Anda bayar.\n\n'
+                'Penting, jujur apa adanya: pilihan 3 tanpa uang ditahan, '
+                'jadi tanpa refund SEWAAN. Perlindungannya berupa '
+                'pencegahan: survei dulu, tukar uang-kunci bersamaan, '
+                'tercatat di aplikasi, dan pemilik terverifikasi KTP. '
+                'Pembayaran sebelum survei atau tanpa catatan aplikasi '
+                'bukan transaksi SEWAAN dan tidak dilindungi — jangan '
+                'pernah transfer DP ke siapa pun sebelum survei.',
           ),
           _Section(
             number: '4',

@@ -90,4 +90,80 @@ void main() {
       expect(sql, contains('coalesce(auth.uid(), p_actor_id)'));
     });
   });
+
+  group('tunai langsung ke pemilik (migrasi 0038)', () {
+    test('aksi penyewa/pemilik selama jalur tunai pemilik', () {
+      expect(
+        kontrakanRenterActions('menunggu_pembayaran'),
+        ['bayar', 'tunai_pemilik', 'batal'],
+      );
+      expect(
+        kontrakanRenterActions(
+          'menunggu_pembayaran',
+          paymentMethod: 'tunai_pemilik',
+        ),
+        ['konfirmasi_tunai_pemilik', 'foto_serah_terima'],
+      );
+      expect(
+        kontrakanOwnerActions('menunggu_pembayaran'),
+        ['konfirmasi_tunai_pemilik', 'foto_serah_terima'],
+      );
+      expect(
+        kontrakanOwnerActions(
+          'menunggu_pembayaran',
+          paymentMethod: 'qris',
+        ),
+        isEmpty,
+      );
+      expect(
+        kontrakanAdminActions('menunggu_verifikasi_serah_terima', 'survey'),
+        ['verifikasi_serah_terima'],
+      );
+    });
+
+    test('biaya layanan lewat 24 jam belum lunas = beku', () {
+      final verified = DateTime(2026, 12, 12, 10);
+      expect(
+        kontrakanFeeOverdue(
+          status: 'selesai',
+          paymentMethod: 'tunai_pemilik',
+          handoverVerifiedAt: verified,
+          feePaidAt: null,
+          now: DateTime(2026, 12, 13, 9),
+        ),
+        isFalse,
+      );
+      expect(
+        kontrakanFeeOverdue(
+          status: 'selesai',
+          paymentMethod: 'tunai_pemilik',
+          handoverVerifiedAt: verified,
+          feePaidAt: null,
+          now: DateTime(2026, 12, 13, 11),
+        ),
+        isTrue,
+      );
+      expect(
+        kontrakanFeeOverdue(
+          status: 'selesai',
+          paymentMethod: 'tunai_pemilik',
+          handoverVerifiedAt: verified,
+          feePaidAt: DateTime(2026, 12, 13, 12),
+          now: DateTime(2026, 12, 14),
+        ),
+        isFalse,
+      );
+    });
+
+    test('migrasi 0038: dua konfirmasi + foto + beku listing', () {
+      final sql = File(
+        'supabase/migrations/0038_kontrakan_direct_cash_owner.sql',
+      ).readAsStringSync();
+      expect(sql, contains('tunai_pemilik'));
+      expect(sql, contains('menunggu_verifikasi_serah_terima'));
+      expect(sql, contains('kontrakan_owner_fee_overdue'));
+      expect(sql, contains('fee_lunas'));
+      expect(sql, contains('kontrakan_set_handover_photo'));
+    });
+  });
 }

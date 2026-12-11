@@ -17,6 +17,7 @@ import '../../data/repositories/partner_repository.dart';
 import '../../widgets/loading.dart';
 import '../chat/chat_service.dart';
 import '../partner/partner_chat_button.dart';
+import 'handover_cash_section.dart';
 import 'kontrakan_status.dart';
 import 'survey_schedule_section.dart';
 
@@ -174,6 +175,11 @@ class _KontrakanPartnerOrdersPageState
                             'Tidak ada biaya apa pun untuk Anda.',
                           ),
                         SurveyScheduleSection(
+                          order: order,
+                          isRenter: false,
+                          onChanged: _reload,
+                        ),
+                        HandoverCashSection(
                           order: order,
                           isRenter: false,
                           onChanged: _reload,

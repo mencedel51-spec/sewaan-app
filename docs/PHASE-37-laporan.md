@@ -236,3 +236,47 @@ dilewati — menggantikan perintah 0036):
 ```bash
 bash supabase/run-push-0037.sh
 ```
+
+---
+
+## Tambahan: tunai langsung ke pemilik saat serah terima kunci (Riki 18:40 WIB)
+
+Paket kepercayaan kontrakan dikunci penuh: "kita coba di lapangan
+metode darimu". Pilihan bayar setelah survei cocok kini tiga:
+(a) tunai ke admin ditahan, (b) QRIS ditahan, (c) tunai langsung
+ke pemilik saat serah terima kunci.
+
+- **Migrasi 0038**: kolom konfirmasi dua pihak + foto serah
+  terima + verifikasi admin + pelunasan fee. Penyewa konfirmasi
+  "Saya sudah bayar tunai ke pemilik", pemilik konfirmasi "Saya
+  sudah terima uang dan serahkan kunci", foto serah
+  terima/kwitansi diunggah dari lokasi (kamera). Dua konfirmasi +
+  foto -> `menunggu_verifikasi_serah_terima`; admin verifikasi
+  dari dashboard (melihat foto + status konfirmasi) -> `selesai`.
+  Satu pihak saja menggantung — admin menengahi via chat.
+- **Biaya layanan pemilik** (20/30/50rb) dibayar ke admin maks
+  1x24 jam sejak verifikasi; lewat tenggat listing pemilik
+  dibekukan server (tidak tampil publik, tidak bisa dipesan)
+  sampai admin mencatat pelunasan (`fee_lunas`). Pemilik melihat
+  tenggat + peringatan beku di kartu pesanannya.
+- **Batas tegas**: (c) hanya setelah survei cocok; sekali jalur
+  (c) dimulai jalur (a)/(b) + batal tertutup (anti bayar ganda).
+  Tanpa uang ditahan = tanpa refund SEWAAN, disampaikan jujur di
+  panduan kedua sisi + halaman bayar: perlindungan berupa
+  pencegahan (survei dulu, tukar uang-kunci bersamaan, tercatat,
+  pemilik terverifikasi KTP). Pembayaran sebelum survei/tanpa
+  catatan aplikasi bukan transaksi SEWAAN, tidak dilindungi.
+- Status membedakan jalur bayar (Tunai ke admin / QRIS / Tunai
+  langsung ke pemilik) dan status biaya layanan pemilik.
+- Bukti: Postgres lokal 18/18 (satu pihak tidak menyelesaikan;
+  dua konfirmasi + foto -> verifikasi; verifikasi admin ->
+  selesai; fee lewat 24 jam -> listing beku, lunas -> cair;
+  direct tanpa survei ditolak; refund jalur (c) ditolak).
+  Test 345/345, analyze 0/0.
+
+Perintah database untuk Riki (0033–0038 berurutan, yang sudah ada
+dilewati — menggantikan perintah 0037):
+
+```bash
+bash supabase/run-push-0038.sh
+```

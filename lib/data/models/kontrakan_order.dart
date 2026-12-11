@@ -24,6 +24,16 @@ class KontrakanOrder {
   final String? payoutNote;
   final DateTime createdAt;
 
+  /// Jalur tunai langsung ke pemilik (migrasi 0038): konfirmasi
+  /// dua pihak + foto serah terima + verifikasi admin + pelunasan
+  /// biaya layanan pemilik.
+  final DateTime? renterCashConfirmedAt;
+  final DateTime? ownerCashConfirmedAt;
+  final String? handoverPhotoUrl;
+  final DateTime? handoverVerifiedAt;
+  final DateTime? feePaidAt;
+  final String? feePaidNote;
+
   /// Jadwal survei (migrasi 0035): usulan berjalan + pengusulnya +
   /// waktu yang disepakati. Null sebelum 0035 di-push / belum ada.
   final DateTime? surveyProposedAt;
@@ -47,6 +57,12 @@ class KontrakanOrder {
     this.payoutAt,
     this.payoutNote,
     required this.createdAt,
+    this.renterCashConfirmedAt,
+    this.ownerCashConfirmedAt,
+    this.handoverPhotoUrl,
+    this.handoverVerifiedAt,
+    this.feePaidAt,
+    this.feePaidNote,
     this.surveyProposedAt,
     this.surveyProposedBy,
     this.surveyAgreedAt,
@@ -72,6 +88,12 @@ class KontrakanOrder {
       payoutAt: parse(json['payout_at']),
       payoutNote: json['payout_note'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
+      renterCashConfirmedAt: parse(json['renter_cash_confirmed_at']),
+      ownerCashConfirmedAt: parse(json['owner_cash_confirmed_at']),
+      handoverPhotoUrl: json['handover_photo_url'] as String?,
+      handoverVerifiedAt: parse(json['handover_verified_at']),
+      feePaidAt: parse(json['fee_paid_at']),
+      feePaidNote: json['fee_paid_note'] as String?,
       surveyProposedAt: parse(json['survey_proposed_at']),
       surveyProposedBy: json['survey_proposed_by'] as String?,
       surveyAgreedAt: parse(json['survey_agreed_at']),

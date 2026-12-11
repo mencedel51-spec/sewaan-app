@@ -229,7 +229,7 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
             Text(
               '${kontrakanFlowLabel(order.flow)} • '
               '${kontrakanDisplayStatusLabel(order.status, surveyAgreedAt: order.surveyAgreedAt)}'
-              '${order.paymentMethod != null ? ' • ${order.paymentMethod == 'tunai_admin' ? 'Tunai ke admin' : 'QRIS'}' : ''}',
+              '${order.paymentMethod != null ? ' • ${kontrakanPaymentMethodLabel(order.paymentMethod)}' : ''}',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.w600,
@@ -237,6 +237,42 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
             ),
             if (order.payoutNote != null && order.payoutNote!.isNotEmpty)
               Text('Catatan dana: ${order.payoutNote}'),
+            if (order.paymentMethod == 'tunai_pemilik') ...[
+              Text(
+                'Konfirmasi penyewa: '
+                '${order.renterCashConfirmedAt != null ? 'sudah' : 'belum'} • '
+                'Konfirmasi pemilik: '
+                '${order.ownerCashConfirmedAt != null ? 'sudah' : 'belum'} • '
+                'Foto serah terima: '
+                '${order.handoverPhotoUrl != null ? 'ada' : 'belum'}',
+              ),
+              if (order.handoverPhotoUrl != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      order.handoverPhotoUrl!,
+                      height: 180,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const Icon(Icons.image, size: 40),
+                    ),
+                  ),
+                ),
+              if (order.status == 'selesai' && order.feePaidAt == null)
+                Text(
+                  'Biaya layanan pemilik ${formatRupiah(order.serviceFee)} '
+                  'belum lunas (maks 1x24 jam sejak verifikasi; lewat '
+                  'itu listing pemilik dibekukan).',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              if (order.status == 'selesai' && order.feePaidAt != null)
+                const Text('Biaya layanan pemilik sudah lunas.'),
+            ],
             if (order.status == 'menunggu_konfirmasi')
               const Text(
                 'Penyewa mengaku sudah bayar QRIS. Periksa mutasi '
@@ -285,6 +321,22 @@ class _AdminKontrakanPageState extends State<AdminKontrakanPage> {
                         ? null
                         : () => _transition(order, 'refund'),
                     child: const Text('Tandai refund selesai'),
+                  ),
+                if (actions.contains('verifikasi_serah_terima'))
+                  FilledButton(
+                    onPressed: _busyId == order.id
+                        ? null
+                        : () => _transition(order, 'selesai'),
+                    child: const Text('Verifikasi serah terima'),
+                  ),
+                if (order.status == 'selesai' &&
+                    order.paymentMethod == 'tunai_pemilik' &&
+                    order.feePaidAt == null)
+                  FilledButton(
+                    onPressed: _busyId == order.id
+                        ? null
+                        : () => _transition(order, 'fee_lunas'),
+                    child: const Text('Tandai biaya layanan lunas'),
                   ),
                 if (actions.contains('dana_diteruskan'))
                   FilledButton(

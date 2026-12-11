@@ -16,6 +16,7 @@ import '../../data/models/kontrakan_order.dart';
 import '../../data/repositories/kontrakan_repository.dart';
 import '../../widgets/loading.dart';
 import '../chat/chat_service.dart';
+import 'handover_cash_section.dart';
 import 'kontrakan_status.dart';
 import 'survey_schedule_section.dart';
 
@@ -119,7 +120,7 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
               itemCount: orders.length,
               itemBuilder: (context, index) {
                 final order = orders[index];
-                final actions = kontrakanRenterActions(order.status);
+                final actions = kontrakanRenterActions(order.status, paymentMethod: order.paymentMethod);
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -178,6 +179,11 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                             'menempati kontrakan baru!',
                           ),
                         SurveyScheduleSection(
+                          order: order,
+                          isRenter: true,
+                          onChanged: _reload,
+                        ),
+                        HandoverCashSection(
                           order: order,
                           isRenter: true,
                           onChanged: _reload,

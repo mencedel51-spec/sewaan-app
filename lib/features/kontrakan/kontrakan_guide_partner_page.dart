@@ -84,11 +84,12 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 'disurvei bila memang bisa didatangi pelanggan. Bila '
                 'kontrakan sudah terisi, segera ubah statusnya supaya '
                 'pelanggan tidak kecewa.\n\n'
-                'Penting: jangan menulis harga berbeda di luar aplikasi, dan '
-                'jangan meminta pelanggan membayar langsung ke pemilik. '
-                'Pembayaran hanya ke SEWAAN (tunai ke admin / QRIS), supaya '
-                'dana tercatat dan aman untuk kedua pihak. Pemilik wajib '
-                'terverifikasi KTP sebelum listing tayang.',
+                'Penting: jangan menulis harga berbeda di luar aplikasi. '
+                'Pembayaran hanya tiga jalur resmi: tunai ke admin SEWAAN, '
+                'QRIS, atau tunai langsung ke pemilik saat serah terima '
+                'kunci setelah survei (dengan konfirmasi dua pihak + foto '
+                'di aplikasi). Pemilik wajib terverifikasi KTP sebelum '
+                'listing tayang.',
           ),
           _Section(
             title: 'Langkah 2 — Saat ada pelanggan',
@@ -140,10 +141,14 @@ class KontrakanGuidePartnerPage extends StatelessWidget {
                 'tidak dipotong biaya apa pun. Kontrakan bisa ditawarkan '
                 'lagi ke pelanggan berikutnya.\n\n'
                 'Boleh pelanggan bayar tunai ke saya langsung?\n'
-                'Tidak. Pembayaran hanya ke SEWAAN — tunai ke admin atau '
-                'QRIS. Di luar alur itu SEWAAN tidak bisa menahan dana, '
-                'tidak bisa membantu refund, dan tidak punya catatan '
-                'transaksinya.\n\n'
+                'Boleh, HANYA saat serah terima kunci setelah survei: '
+                'tukar uang dan kunci bersamaan, lalu Anda dan penyewa '
+                'sama-sama konfirmasi di aplikasi + unggah foto serah '
+                'terima/kwitansi. Admin memverifikasi dari dashboard. '
+                'Biaya layanan Anda dibayar ke admin maks 1x24 jam; '
+                'lewat itu listing dibekukan sampai lunas. Di luar momen '
+                'itu — apalagi sebelum survei — pembayaran langsung '
+                'bukan transaksi SEWAAN dan tidak dilindungi.\n\n'
                 'Kapan dana saya terima?\n'
                 'Setelah serah terima kunci, admin SEWAAN meneruskan dana '
                 'secara manual ke pemilik (tunai/transfer), dipotong biaya '

@@ -14,6 +14,9 @@ const kontrakanStatusLabels = <String, String>{
   'menunggu_survei': 'Menunggu survei',
   'menunggu_pembayaran': 'Cocok — menunggu pembayaran',
   'terbayar_ditahan': 'Terbayar — ditahan SEWAAN',
+  'menunggu_verifikasi_serah_terima':
+      'Menunggu verifikasi serah terima',
+  'selesai': 'Selesai — serah terima kunci',
   'deal': 'Deal disepakati',
   'survei_tidak_cocok': 'Survei tidak cocok',
   'refund': 'Refund selesai',
@@ -47,15 +50,68 @@ String kontrakanFlowLabel(String flow) =>
 
 /// Status akhir: tidak ada lagi aksi untuk order ini.
 bool kontrakanIsFinalStatus(String status) => switch (status) {
-  'refund' || 'dana_diteruskan' || 'batal' => true,
+  'refund' || 'dana_diteruskan' || 'batal' || 'selesai' => true,
   _ => false,
 };
 
+/// Label jalur bayar kontrakan (0037 + 0038).
+String kontrakanPaymentMethodLabel(String? method) => switch (method) {
+  'tunai_admin' => 'Tunai ke admin',
+  'qris' => 'QRIS',
+  'tunai_pemilik' => 'Tunai langsung ke pemilik',
+  _ => 'Belum dipilih',
+};
+
+/// Batas pelunasan biaya layanan pemilik jalur tunai ke pemilik:
+/// 1x24 jam sejak verifikasi admin.
+DateTime? kontrakanFeeDeadline(DateTime? handoverVerifiedAt) =>
+    handoverVerifiedAt?.add(const Duration(hours: 24));
+
+/// true bila biaya layanan pemilik lewat tenggat dan belum lunas
+/// (listing pemilik dibekukan server sampai lunas).
+bool kontrakanFeeOverdue({
+  required String status,
+  required String? paymentMethod,
+  required DateTime? handoverVerifiedAt,
+  required DateTime? feePaidAt,
+  required DateTime now,
+}) {
+  if (status != 'selesai' ||
+      paymentMethod != 'tunai_pemilik' ||
+      feePaidAt != null) {
+    return false;
+  }
+  final deadline = kontrakanFeeDeadline(handoverVerifiedAt);
+  return deadline != null && now.isAfter(deadline);
+}
+
 /// Aksi yang boleh dilakukan PENYEWA pada satu status order.
-List<String> kontrakanRenterActions(String status) => switch (status) {
+/// Setelah jalur tunai ke pemilik dimulai, bayar jalur lain +
+/// batal tertutup (uang mungkin sudah bergerak).
+List<String> kontrakanRenterActions(
+  String status, {
+  String? paymentMethod,
+  bool cashConfirmed = false,
+}) => switch (status) {
   'menunggu_bayar' => ['bayar', 'batal'],
   'menunggu_survei' => ['cocok', 'survei_tidak_cocok', 'batal'],
-  'menunggu_pembayaran' => ['bayar', 'batal'],
+  'menunggu_pembayaran' =>
+    paymentMethod == 'tunai_pemilik'
+        ? ['konfirmasi_tunai_pemilik', 'foto_serah_terima']
+        : ['bayar', 'tunai_pemilik', 'batal'],
+  _ => const [],
+};
+
+/// Aksi yang boleh dilakukan PEMILIK pada satu status order
+/// (jalur tunai langsung ke pemilik, 0038).
+List<String> kontrakanOwnerActions(
+  String status, {
+  String? paymentMethod,
+}) => switch (status) {
+  'menunggu_pembayaran' =>
+    paymentMethod == null || paymentMethod == 'tunai_pemilik'
+        ? ['konfirmasi_tunai_pemilik', 'foto_serah_terima']
+        : const [],
   _ => const [],
 };
 
@@ -68,6 +124,7 @@ List<String> kontrakanAdminActions(String status, String flow) =>
       'menunggu_bayar' || 'menunggu_pembayaran' => ['konfirmasi_tunai'],
       'survei_tidak_cocok' => ['refund'],
       'terbayar_ditahan' || 'deal' => ['dana_diteruskan', 'refund'],
+      'menunggu_verifikasi_serah_terima' => ['verifikasi_serah_terima'],
       _ => const [],
     };
 
@@ -82,6 +139,7 @@ const kontrakanChatActiveStatuses = <String>{
   'menunggu_pembayaran',
   'menunggu_konfirmasi',
   'terbayar_ditahan',
+  'menunggu_verifikasi_serah_terima',
   'deal',
 };
 

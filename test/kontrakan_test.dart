@@ -85,7 +85,7 @@ void main() {
       );
       expect(
         kontrakanRenterActions('menunggu_pembayaran'),
-        ['bayar', 'batal'],
+        ['bayar', 'tunai_pemilik', 'batal'],
       );
     });
 
