@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 
 import 'partner_rating_card.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
+import '../../core/partner_radius.dart';
 import '../../core/partner_sort.dart';
 import '../../core/result.dart';
 import '../../core/sewa_label.dart';
@@ -39,10 +41,48 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
   PartnerSort _sort = PartnerSort.cheapest;
 
   /// Jarak mitra dari pelanggan (km), dari RPC nearest_partners.
-  /// null = belum pernah dihitung (Terdekat belum dipilih).
+  /// null = belum pernah dihitung (Terdekat belum dipilih dan posisi
+  /// terakhir belum diketahui).
   Map<String, double>? _distances;
+
+  /// true bila [_distances] berasal dari posisi SAAT INI (Terdekat);
+  /// false bila dari posisi TERAKHIR yang diketahui (filter radius,
+  /// Phase 34). Terdekat tidak boleh memakai ulang jarak dari posisi
+  /// terakhir — harus posisi saat ini.
+  bool _distancesAreCurrent = false;
   bool _distanceBusy = false;
   String? _distanceError;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+    // Phase 34: coba hitung jarak dari posisi TERAKHIR yang diketahui
+    // (tanpa prompt izin — getLastKnownPosition tidak meminta izin,
+    // mengembalikan null bila tidak ada). Dipakai untuk menyaring
+    // penawaran menurut radius layanan mitra. Gagal / tidak ada
+    // posisi -> tidak ada penyaringan (daftar tampil semua).
+    _initRadiusDistances();
+  }
+
+  Future<void> _initRadiusDistances() async {
+    try {
+      final pos = await Geolocator.getLastKnownPosition();
+      if (pos == null || !mounted || _distancesAreCurrent) return;
+      final result = await _services.nearestDistances(
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+      );
+      if (!mounted || _distancesAreCurrent) return;
+      if (result is Ok<Map<String, double>>) {
+        setState(() {
+          _distances = result.value;
+        });
+      }
+    } catch (_) {
+      // Best-effort: tanpa jarak, daftar tampil tanpa penyaringan.
+    }
+  }
 
   /// Memilih urutan. Terdekat butuh lokasi pelanggan + RPC — baru
   /// dihitung saat pertama kali dipilih (bukan saat halaman dibuka,
@@ -57,7 +97,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
       });
       return;
     }
-    if (_distances != null) {
+    if (_distances != null && _distancesAreCurrent) {
       setState(() {
         _sort = sort;
         _distanceError = null;
@@ -79,6 +119,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         case Ok(:final value):
           setState(() {
             _distances = value;
+            _distancesAreCurrent = true;
             _sort = sort;
             _distanceBusy = false;
           });
@@ -101,12 +142,6 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         _distanceBusy = false;
       });
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _future = _load();
   }
 
   Future<_Loaded> _load() async {
@@ -150,8 +185,15 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           }
           final loaded = snapshot.data!;
           final service = loaded.service;
-          final sorted = sortPartnerOffers(
+          // Phase 34: saring dulu menurut radius layanan mitra
+          // (penawaran di luar radius tidak tampil), lalu urutkan
+          // yang tampil (Phase 33).
+          final radiusFiltered = filterOffersByRadius(
             loaded.offers,
+            distancesKm: _distances,
+          );
+          final sorted = sortPartnerOffers(
+            radiusFiltered.visible,
             _sort,
             distancesKm: _distances,
           );
@@ -221,6 +263,20 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 ),
               ],
               const SizedBox(height: 8),
+              // Phase 34: beri tahu bila ada mitra yang disembunyikan
+              // karena di luar radius layanannya.
+              if (radiusFiltered.hiddenCount > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '${radiusFiltered.hiddenCount} mitra di luar radius layanan tidak ditampilkan.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurfaceVariant,
+                        ),
+                  ),
+                ),
               if (loaded.offers.isEmpty)
                 const SewaanEmptyState(
                   icon: Icons.person_off_outlined,

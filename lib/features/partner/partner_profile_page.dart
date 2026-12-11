@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
+import 'partner_radius_control.dart';
 
 class PartnerProfilePage extends StatefulWidget {
   const PartnerProfilePage({super.key});
@@ -23,6 +24,11 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
   late Future<Result<Map<String, dynamic>?>> _profile;
   final _name = TextEditingController();
   final _bio = TextEditingController();
+
+  /// Phase 34 (Radius Layanan): null = tanpa batas. Diisi dari profil
+  /// saat pertama dimuat; sebelum migrasi 0030 kolom belum ada ->
+  /// null -> "Tanpa batas".
+  double? _radius;
   bool _loaded = false;
 
   @override
@@ -65,6 +71,8 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
             _loaded = true;
             _name.text = (profile['display_name'] as String?) ?? '';
             _bio.text = (profile['bio'] as String?) ?? '';
+            _radius =
+                (profile['max_service_radius_km'] as num?)?.toDouble();
           }
           final status =
               (profile['verification_status'] as String?) ?? 'pending';
@@ -95,12 +103,24 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 decoration: const InputDecoration(labelText: 'Bio'),
               ),
               const SizedBox(height: 12),
+              // Phase 34: Radius Layanan — jarak maksimal orderan yang
+              // mau diterima mitra.
+              PartnerRadiusControl(
+                value: _radius,
+                onChanged: (selected) {
+                  setState(() {
+                    _radius = selected;
+                  });
+                },
+              ),
+              const SizedBox(height: 12),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: () async {
                   final r = await _repo.updateProfile(profile['id'] as String, {
                     'display_name': _name.text.trim(),
                     'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
+                    'max_service_radius_km': _radius,
                   });
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(

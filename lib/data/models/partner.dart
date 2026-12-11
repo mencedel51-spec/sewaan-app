@@ -26,6 +26,11 @@ class Partner {
   final double? latPublic;
   final double? lngPublic;
 
+  /// Phase 34 (Radius Layanan Mitra): jarak maksimal orderan yang
+  /// mau diterima mitra (km, dari rumahnya). null = tanpa batas.
+  /// Dibaca dari view partner_profiles_public (migrasi 0030).
+  final double? maxServiceRadiusKm;
+
   const Partner({
     required this.profileId,
     this.userId,
@@ -38,6 +43,7 @@ class Partner {
     this.totalJobs = 0,
     this.latPublic,
     this.lngPublic,
+    this.maxServiceRadiusKm,
   });
 
   bool get isVerifiedAndOnline => verificationStatus == 'verified' && isOnline;
@@ -58,5 +64,7 @@ class Partner {
         // base_lat/base_lng (kolom privat tabel dasar, tidak di output).
         latPublic: (json['lat_public'] as num?)?.toDouble(),
         lngPublic: (json['lng_public'] as num?)?.toDouble(),
+        maxServiceRadiusKm:
+            (json['max_service_radius_km'] as num?)?.toDouble(),
       );
 }
