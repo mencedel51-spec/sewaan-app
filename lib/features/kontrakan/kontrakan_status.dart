@@ -52,3 +52,21 @@ List<String> kontrakanAdminActions(String status, String flow) =>
       'deal' => ['dana_diteruskan'],
       _ => const [],
     };
+
+/// Status order kontrakan yang menampilkan tombol chat penyewa <->
+/// pemilik (Phase 37, migrasi 0034): mulai pembayaran diklaim
+/// (menunggu_konfirmasi) sampai deal — masa koordinasi survei dan
+/// serah terima. Sebelum bayar (menunggu_bayar) belum ada chat,
+/// supaya koordinasi tetap di dalam alur escrow; status akhir dan
+/// survei_tidak_cocok ditangani admin, bukan chat.
+const kontrakanChatActiveStatuses = <String>{
+  'menunggu_konfirmasi',
+  'menunggu_survei',
+  'deal',
+};
+
+/// true bila tombol chat kontrakan harus tampil untuk [status]
+/// (kedua sisi: "Chat Pemilik" untuk penyewa, "Chat Penyewa" untuk
+/// pemilik).
+bool shouldShowKontrakanChatButton(String status) =>
+    kontrakanChatActiveStatuses.contains(status);

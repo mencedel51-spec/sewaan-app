@@ -223,6 +223,49 @@ class ChatService {
     );
   }
 
+  /// Buka (atau buat) chat penyewa <-> pemilik untuk satu pesanan
+  /// kontrakan (Phase 37, migrasi 0034). Boleh dipanggil dari kedua
+  /// sisi: penyewa (tombol "Chat Pemilik") maupun pemilik (tombol
+  /// "Chat Penyewa") — thread-nya sama (kind 'partner', terikat
+  /// pesanan kontrakan). Pengguna login harus salah satu pihak
+  /// pesanan itu. Membuat thread baru dari sisi pemilik butuh
+  /// migrasi 0034 di cloud; sisi penyewa tercakup kebijakan dasar.
+  static Future<String> openKontrakanOrderConversation(
+    String kontrakanOrderId,
+  ) async {
+    final uid = _uid;
+    if (uid == null) throw Exception('Anda belum login.');
+    final order = await _db
+        .from('kontrakan_orders')
+        .select('renter_id, listing_id')
+        .eq('id', kontrakanOrderId)
+        .maybeSingle();
+    final renterId = order?['renter_id'] as String?;
+    final listingId = order?['listing_id'] as String?;
+    if (renterId == null || listingId == null) {
+      throw Exception('Pesanan kontrakan ini tidak ditemukan.');
+    }
+    final listing = await _db
+        .from('kontrakan_listings')
+        .select('owner_id')
+        .eq('id', listingId)
+        .maybeSingle();
+    final ownerProfileId = listing?['owner_id'] as String?;
+    if (ownerProfileId == null) {
+      throw Exception('Kontrakan pesanan ini tidak ditemukan.');
+    }
+    final ownerUserId = await _partnerUserId(ownerProfileId);
+    if (uid != renterId && uid != ownerUserId) {
+      throw Exception('Pesanan kontrakan ini bukan pesanan Anda.');
+    }
+    return _openPartnerConversation(
+      customerId: renterId,
+      partnerUserId: ownerUserId,
+      bookingId: null,
+      kontrakanOrderId: kontrakanOrderId,
+    );
+  }
+
   /// Buka (atau buat) chat mitra dari kartu/layanan mitra, tanpa pesanan.
   /// [partnerProfileId] adalah id partner_profiles.
   static Future<String> openPartnerConversationForPartner(
@@ -249,24 +292,69 @@ class ChatService {
     return userId;
   }
 
+  /// Cari thread kind 'partner' yang sudah ada untuk pasangan +
+  /// ikatan (booking/kontrakan) ini. null bila belum ada.
+  ///
+  /// kontrakan_order_id hanya disentuh bila perlu: sebelum migrasi
+  /// 0034 di-push kolomnya belum ada di cloud, dan jalur chat jasa
+  /// yang lama tidak boleh ikut rusak karenanya. Untuk chat tanpa
+  /// ikatan (dari kartu mitra) filter kontrakan_order_id IS NULL
+  /// dicoba dulu (supaya thread kontrakan tidak ikut tertangkap
+  /// sesudah 0034); bila kolomnya belum ada (42703), jatuh kembali
+  /// ke pencarian lama.
+  static Future<String?> _findPartnerConversation({
+    required String customerId,
+    required String partnerUserId,
+    required String? bookingId,
+    required String? kontrakanOrderId,
+  }) async {
+    Future<Map<String, dynamic>?> run({required bool filterKontrakan}) {
+      var query = _db
+          .from('conversations')
+          .select('id')
+          .eq('kind', 'partner')
+          .eq('customer_id', customerId)
+          .eq('partner_id', partnerUserId);
+      if (bookingId == null) {
+        query = query.isFilter('booking_id', null);
+      } else {
+        query = query.eq('booking_id', bookingId);
+      }
+      if (kontrakanOrderId != null) {
+        query = query.eq('kontrakan_order_id', kontrakanOrderId);
+      } else if (filterKontrakan) {
+        query = query.isFilter('kontrakan_order_id', null);
+      }
+      return query.maybeSingle();
+    }
+
+    Map<String, dynamic>? existing;
+    if (kontrakanOrderId == null && bookingId == null) {
+      try {
+        existing = await run(filterKontrakan: true);
+      } on PostgrestException catch (e) {
+        if (e.code != '42703') rethrow;
+        existing = await run(filterKontrakan: false);
+      }
+    } else {
+      existing = await run(filterKontrakan: false);
+    }
+    return existing?['id'] as String?;
+  }
+
   static Future<String> _openPartnerConversation({
     required String customerId,
     required String partnerUserId,
     required String? bookingId,
+    String? kontrakanOrderId,
   }) async {
-    var query = _db
-        .from('conversations')
-        .select('id')
-        .eq('kind', 'partner')
-        .eq('customer_id', customerId)
-        .eq('partner_id', partnerUserId);
-    if (bookingId == null) {
-      query = query.isFilter('booking_id', null);
-    } else {
-      query = query.eq('booking_id', bookingId);
-    }
-    final existing = await query.maybeSingle();
-    if (existing != null) return existing['id'] as String;
+    final existingId = await _findPartnerConversation(
+      customerId: customerId,
+      partnerUserId: partnerUserId,
+      bookingId: bookingId,
+      kontrakanOrderId: kontrakanOrderId,
+    );
+    if (existingId != null) return existingId;
     try {
       final inserted = await _db
           .from('conversations')
@@ -275,25 +363,21 @@ class ChatService {
             'customer_id': customerId,
             'partner_id': partnerUserId,
             'booking_id': bookingId,
+            if (kontrakanOrderId != null)
+              'kontrakan_order_id': kontrakanOrderId,
           })
           .select('id')
           .single();
       return inserted['id'] as String;
     } on PostgrestException catch (e) {
       if (e.code == '23505') {
-        var retryQuery = _db
-            .from('conversations')
-            .select('id')
-            .eq('kind', 'partner')
-            .eq('customer_id', customerId)
-            .eq('partner_id', partnerUserId);
-        if (bookingId == null) {
-          retryQuery = retryQuery.isFilter('booking_id', null);
-        } else {
-          retryQuery = retryQuery.eq('booking_id', bookingId);
-        }
-        final retry = await retryQuery.single();
-        return retry['id'] as String;
+        final retryId = await _findPartnerConversation(
+          customerId: customerId,
+          partnerUserId: partnerUserId,
+          bookingId: bookingId,
+          kontrakanOrderId: kontrakanOrderId,
+        );
+        if (retryId != null) return retryId;
       }
       rethrow;
     }

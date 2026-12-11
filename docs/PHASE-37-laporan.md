@@ -65,3 +65,37 @@ tidak bisa jalan bila pelanggan tidak chat duluan.
    detail pesanan aktif di MITRA → ketuk Chat Pelanggan → kirim
    pesan → periksa di aplikasi konsumen thread yang sama menerima
    pesanan itu.
+
+---
+
+## Tambahan: chat Kontrakan (Riki 11 Des 2026 17:10 WIB)
+
+Riki bertanya apakah fitur ini untuk semua kategori termasuk Sewa
+Kontrakan. Kategori jasa tercakup otomatis (alur booking yang
+sama); Kontrakan belum — layarnya terpisah dan belum ada chat
+penyewa <-> pemilik. Ditambahkan di ronde yang sama:
+
+- **Tombol "Chat Pemilik"** di Pesanan Kontrakan Saya (penyewa) dan
+  **"Chat Penyewa"** di Pesanan Kontrakan (pemilik), thread yang
+  sama, terikat pesanan kontrakan — untuk koordinasi survei.
+  Tampil pada status menunggu_konfirmasi / menunggu_survei / deal
+  (mulai pembayaran diklaim sampai deal). Sebelum bayar belum ada
+  chat (koordinasi tetap di dalam alur escrow); status akhir dan
+  survei_tidak_cocok ditangani admin. Chat sebelum memesan (dari
+  halaman detail listing) tidak termasuk ronde ini.
+- **Migrasi 0034**: kolom conversations.kontrakan_order_id, indeks
+  unik satu thread per pesanan kontrakan, indeks "tanpa booking"
+  dibuat ulang (thread kontrakan tidak bertabrakan dengan chat
+  kartu mitra), kebijakan insert diperluas untuk pemilik pesanan
+  kontrakan (klausul booking 0033 dipertahankan persis).
+  `run-push-0034.sh` menerapkan 0033 dulu lalu 0034 — satu perintah
+  untuk Riki, aman diulang. Jangan menjalankan run-push-0033.sh
+  sesudahnya.
+- ChatService.openKontrakanOrderConversation: kedua sisi boleh,
+  pengguna login harus penyewa atau pemilik pesanan itu. Jalur
+  chat jasa lama tidak menyentuh kolom baru sebelum 0034 di-push,
+  jadi tidak ikut rusak.
+- Bukti: Postgres lokal RLS — pemilik lolos, pemilik lain ditolak,
+  penyewa salah ditolak, klausul 0033 tetap jalan, chat kartu
+  tidak bertabrakan, thread ganda ditolak indeks unik. Test
+  330/330, analyze 0 error 0 warning.

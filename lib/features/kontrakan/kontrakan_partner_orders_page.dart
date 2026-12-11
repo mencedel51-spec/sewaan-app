@@ -7,6 +7,7 @@
 // pertanyaan soal pesanan, pemilik menghubungi penyewa lewat chat atau
 // bantuan admin.
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/money.dart';
 import '../../core/result.dart';
@@ -14,6 +15,8 @@ import '../../data/models/kontrakan_order.dart';
 import '../../data/repositories/kontrakan_repository.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../../widgets/loading.dart';
+import '../chat/chat_service.dart';
+import '../partner/partner_chat_button.dart';
 import 'kontrakan_status.dart';
 
 class KontrakanPartnerOrdersPage extends StatefulWidget {
@@ -29,6 +32,7 @@ class _KontrakanPartnerOrdersPageState
   final _repo = KontrakanRepository();
   final _partnerRepo = PartnerRepository();
   late Future<Result<List<KontrakanOrder>>> _future;
+  String? _openingChatId;
 
   @override
   void initState() {
@@ -46,6 +50,30 @@ class _KontrakanPartnerOrdersPageState
 
   Future<void> _reload() async {
     setState(() => _future = _load());
+  }
+
+  /// Chat Penyewa (Phase 37): thread yang sama dengan "Chat Pemilik"
+  /// di sisi penyewa, terikat pesanan kontrakan ini — untuk
+  /// koordinasi survei. Nomor HP/WhatsApp tidak ditampilkan.
+  /// Membuat thread baru butuh migrasi 0034 di cloud.
+  Future<void> _openRenterChat(KontrakanOrder order) async {
+    if (_openingChatId != null) return;
+    setState(() => _openingChatId = order.id);
+    try {
+      final conversationId =
+          await ChatService.openKontrakanOrderConversation(order.id);
+      if (!mounted) return;
+      context.push(partnerChatThreadRoute(conversationId));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chat penyewa belum bisa dibuka. Coba lagi ya.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingChatId = null);
+    }
   }
 
   @override
@@ -128,6 +156,20 @@ class _KontrakanPartnerOrdersPageState
                             'penyewa kembali penuh; Anda tidak dipotong '
                             'biaya apa pun.',
                           ),
+                        if (shouldShowKontrakanChatButton(order.status)) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _openingChatId == order.id
+                                ? null
+                                : () => _openRenterChat(order),
+                            icon: const Icon(Icons.chat),
+                            label: Text(
+                              _openingChatId == order.id
+                                  ? 'Membuka chat...'
+                                  : 'Chat Penyewa',
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

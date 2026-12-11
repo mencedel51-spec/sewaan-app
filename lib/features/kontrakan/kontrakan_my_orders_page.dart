@@ -12,6 +12,7 @@ import '../../core/result.dart';
 import '../../data/models/kontrakan_order.dart';
 import '../../data/repositories/kontrakan_repository.dart';
 import '../../widgets/loading.dart';
+import '../chat/chat_service.dart';
 import 'kontrakan_status.dart';
 
 class KontrakanMyOrdersPage extends StatefulWidget {
@@ -26,6 +27,7 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
   late Future<Result<List<KontrakanOrder>>> _future;
   String? _busyId;
   String? _error;
+  String? _openingChatId;
 
   @override
   void initState() {
@@ -53,6 +55,29 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
       return;
     }
     _reload();
+  }
+
+  /// Chat Pemilik (Phase 37): thread yang sama dengan "Chat Penyewa"
+  /// di sisi pemilik, terikat pesanan kontrakan ini — untuk
+  /// koordinasi survei. Nomor HP/WhatsApp tidak ditampilkan.
+  Future<void> _openOwnerChat(KontrakanOrder order) async {
+    if (_openingChatId != null) return;
+    setState(() => _openingChatId = order.id);
+    try {
+      final conversationId =
+          await ChatService.openKontrakanOrderConversation(order.id);
+      if (!mounted) return;
+      context.push('/customer/chat/mitra/$conversationId');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chat pemilik belum bisa dibuka. Coba lagi ya.'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingChatId = null);
+    }
   }
 
   @override
@@ -162,6 +187,18 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                                           'survei_tidak_cocok',
                                         ),
                                 child: const Text('Survei tidak cocok'),
+                              ),
+                            if (shouldShowKontrakanChatButton(order.status))
+                              OutlinedButton.icon(
+                                onPressed: _openingChatId == order.id
+                                    ? null
+                                    : () => _openOwnerChat(order),
+                                icon: const Icon(Icons.chat),
+                                label: Text(
+                                  _openingChatId == order.id
+                                      ? 'Membuka chat...'
+                                      : 'Chat Pemilik',
+                                ),
                               ),
                           ],
                         ),
