@@ -34,6 +34,7 @@ class Partner {
   /// 0044: pilihan mitra menerima pelanggan Urut/Pijit
   /// ('all'/'male'/'female').
   final String acceptedCustomerGender;
+  final String? avatarUrl;
 
   const Partner({
     required this.profileId,
@@ -49,6 +50,7 @@ class Partner {
     this.lngPublic,
     this.maxServiceRadiusKm,
     this.acceptedCustomerGender = 'all',
+    this.avatarUrl,
   });
 
   bool get isVerifiedAndOnline => verificationStatus == 'verified' && isOnline;
@@ -73,5 +75,6 @@ class Partner {
             (json['max_service_radius_km'] as num?)?.toDouble(),
         acceptedCustomerGender:
             json['accepted_customer_gender'] as String? ?? 'all',
+        avatarUrl: json['avatar_url'] as String?,
       );
 }

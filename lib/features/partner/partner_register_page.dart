@@ -83,6 +83,12 @@ class _PartnerRegisterPageState extends State<PartnerRegisterPage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
+            'Setelah mendaftar, pasang foto profil wajah asli Anda '
+            'di Profil Mitra supaya pelanggan mengenali Anda '
+            '(dianjurkan, tidak menghalangi pendaftaran).',
+          ),
+          const SizedBox(height: 12),
+          const Text(
             'Daftar sebagai mitra SEWAAN MITRA. Setelah mendaftar, '
             'unggah KTP di halaman Verifikasi. Status Anda "menunggu '
             'verifikasi" sampai admin menyetujuinya.',

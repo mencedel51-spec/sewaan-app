@@ -466,3 +466,19 @@ dan ketukan mengonfirmasi pin.
 - Digabung ronde gender; build gender #48854294576 dibatalkan.
   Build aplikasi 4 (0.3.0+4); angka server pembaruan TIDAK
   dinaikkan sendiri (siapkan 4 untuk admin/Riki).
+
+---
+
+## Fitur: foto profil mitra (Riki 12 Des 14:02 WIB)
+
+- Migrasi 0045: view publik menambah avatar_url (dari
+  users.avatar_url, bucket avatars publik yang sudah ada).
+- Profil Mitra: pasang/ganti/hapus foto (galeri/kamera),
+  pengingat bila belum terisi. Pendaftaran: foto dianjurkan,
+  tidak menghalangi (default, disampaikan ke Riki).
+- Tampil: daftar mitra per layanan, detail mitra, daftar chat;
+  tanpa foto = inisial nama lingkaran emerald. Admin Verifikasi
+  Mitra melihat foto untuk mencocokkan KTP.
+- Build 5 (0.3.0+5); angka server pembaruan disiapkan 5, tidak
+  dinaikkan sendiri. Test 357/357, analyze 0/0.
+  Perintah: run-push-0045.sh.

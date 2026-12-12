@@ -28,6 +28,7 @@ class ChatConversation {
     required this.title,
     required this.lastMessageBody,
     required this.unreadCount,
+    this.avatarPath,
   });
 
   final String id;
@@ -44,6 +45,9 @@ class ChatConversation {
 
   /// Pesan dari lawan bicara yang belum dibaca (read_at IS NULL).
   final int unreadCount;
+
+  /// Foto lawan bicara (0045), null = inisial.
+  final String? avatarPath;
 }
 
 /// Satu pesan chat.
@@ -431,15 +435,17 @@ class ChatService {
         .toList();
 
     final users = <String, String>{};
+    final avatars = <String, String?>{};
     if (customerIds.isNotEmpty) {
       final userRows = await _db
           .from('users')
-          .select('id, full_name')
+          .select('id, full_name, avatar_url')
           .inFilter('id', customerIds);
       for (final row in userRows as List) {
         final map = row as Map<String, dynamic>;
         users[map['id'] as String] =
             (map['full_name'] as String?) ?? 'Pelanggan';
+        avatars[map['id'] as String] = map['avatar_url'] as String?;
       }
     }
     // Pesan terakhir + jumlah belum dibaca per percakapan (satu query).
@@ -487,6 +493,7 @@ class ChatService {
         title: title,
         lastMessageBody: lastBody[convId],
         unreadCount: unread[convId] ?? 0,
+        avatarPath: avatars[customerId],
       );
     }).toList();
   }
@@ -508,6 +515,7 @@ class ChatService {
     final customerId = row['customer_id'] as String;
     final partnerId = row['partner_id'] as String?;
     String title;
+    String? avatarPath;
     // Bantuan (pelanggan maupun mitra): pemilik thread melihat
     // 'Bantuan'; admin melihat nama pemiliknya.
     if (kind == 'support' || kind == 'support_partner') {
@@ -521,6 +529,14 @@ class ChatService {
         title = await _userName(customerId, fallback: 'Pelanggan');
       } else {
         title = await _partnerDisplayName(partnerId, fallback: 'Mitra');
+        if (partnerId != null) {
+          final avatarRow = await _db
+              .from('users')
+              .select('avatar_url')
+              .eq('id', partnerId)
+              .maybeSingle();
+          avatarPath = avatarRow?['avatar_url'] as String?;
+        }
       }
     }
     return ChatConversation(
@@ -534,6 +550,7 @@ class ChatService {
       title: title,
       lastMessageBody: null,
       unreadCount: 0,
+      avatarPath: avatarPath,
     );
   }
 

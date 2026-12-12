@@ -8,6 +8,7 @@
 //
 // Badge merah = jumlah pesan lawan bicara yang belum dibaca (read_at
 // NULL). Daftar dimuat ulang saat dibuka dan saat kembali dari thread.
+import '../../widgets/partner_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -93,12 +94,9 @@ class _ChatListPageState extends State<ChatListPage> {
                   : DateFormat('HH:mm').format(lastAt.toLocal());
               return Card(
                 child: ListTile(
-                  leading: CircleAvatar(
-                    child: Text(
-                      conversation.title.isEmpty
-                          ? '?'
-                          : conversation.title[0].toUpperCase(),
-                    ),
+                  leading: PartnerAvatar(
+                    name: conversation.title,
+                    avatarPath: conversation.avatarPath,
                   ),
                   title: Text(
                     conversation.title,

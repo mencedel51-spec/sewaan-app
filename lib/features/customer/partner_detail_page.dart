@@ -1,3 +1,4 @@
+import '../../widgets/partner_avatar.dart';
 import 'package:flutter/material.dart';
 
 import '../maps/partner_location_card.dart';
@@ -75,12 +76,11 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              CircleAvatar(
-                radius: 40,
-                backgroundColor: SewaanColors.mint,
-                child: Text(
-                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                  style: Theme.of(context).textTheme.headlineMedium,
+              Center(
+                child: PartnerAvatar(
+                  name: name,
+                  avatarPath: partner?.avatarUrl,
+                  radius: 40,
                 ),
               ),
               const SizedBox(height: 12),

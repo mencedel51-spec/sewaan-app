@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../customer/gender_sections.dart';
+import 'partner_photo_section.dart';
 import 'partner_radius_control.dart';
 import 'payout_account_section.dart';
 
@@ -95,6 +96,11 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                     '  -  $jobs pekerjaan',
                   ),
                 ),
+              ),
+              const SizedBox(height: 12),
+              PartnerPhotoSection(
+                displayName:
+                    (profile['display_name'] as String?) ?? 'Mitra',
               ),
               const SizedBox(height: 12),
               TextField(

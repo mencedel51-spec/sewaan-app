@@ -17,6 +17,7 @@ import '../../data/models/partner.dart';
 import '../../data/models/service.dart';
 import '../../data/repositories/service_repository.dart';
 import '../../widgets/loading.dart';
+import '../../widgets/partner_avatar.dart';
 import '../maps/live_location_service.dart';
 import 'gender_sections.dart';
 import 'partner_sort_control.dart';
@@ -376,9 +377,9 @@ class _OfferCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    backgroundColor: SewaanColors.mint,
-                    child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?'),
+                  PartnerAvatar(
+                    name: name,
+                    avatarPath: partner?.avatarUrl,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

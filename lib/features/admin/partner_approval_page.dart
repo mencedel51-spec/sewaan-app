@@ -5,6 +5,7 @@
 // boleh dilakukan admin (RLS partner_profiles + trigger
 // guard_partner_profile_fields); akun non-admin akan mendapat error
 // dari Supabase yang ditampilkan sebagai pesan ramah di bawah.
+import '../../widgets/partner_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -93,7 +94,8 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
           .from('partner_profiles')
           .select(
             'id, user_id, display_name, bio, verification_status, '
-            'verification_note, created_at',
+            'verification_note, created_at, '
+            'users!partner_profiles_user_id_fkey(avatar_url)',
           )
           .eq('verification_status', _status)
           .order('created_at', ascending: true)
@@ -460,6 +462,15 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   ListTile(
+                                    leading: PartnerAvatar(
+                                      name:
+                                          item['display_name']
+                                              as String? ??
+                                          '-',
+                                      avatarPath:
+                                          (item['users'] as Map?)?['avatar_url']
+                                              as String?,
+                                    ),
                                     title: Text(
                                       item['display_name'] as String? ?? '-',
                                     ),
