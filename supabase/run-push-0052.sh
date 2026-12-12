@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Push migrasi 0033 + 0034 + 0035 + 0038 (Phase 37 + alur kontrakan survei gratis
+# admin mitra baru) ke cloud dengan psql (tanpa Supabase CLI) —
+# pola yang sama seperti script 0017-0035.
+#
+# Satu perintah ini menerapkan semuanya berurutan; versi yang sudah
+# ada di cloud dilewati, jadi aman dijalankan ulang dan aman bila
+# run-push-0035.sh belum sempat dijalankan. Jangan menjalankan
+# run-push-0033/0034/0035.sh sesudah script ini.
+#
+# Dipakai dari Termux di HP Android.
+set -eu
+cd "$(dirname "$0")/.."
+PROJECT_REF="sjcshnbazasrauszowqy"
+POOLER_HOST="${POOLER_HOST:-aws-1-ap-southeast-1.pooler.supabase.com}"
+command -v psql >/dev/null || { echo "psql tidak ditemukan — jalankan dulu: pkg install -y postgresql"; exit 1; }
+command -v python3 >/dev/null || { echo "python3 tidak ditemukan — jalankan dulu: pkg install -y python"; exit 1; }
+read -rsp "Database password for postgres: " DB_PASSWORD
+echo
+ENCODED_PASSWORD=$(python3 -c "import sys, urllib.parse; print(urllib.parse.quote(sys.stdin.read().strip()))" <<<"$DB_PASSWORD")
+DB_URL="postgres://postgres.${PROJECT_REF}:${ENCODED_PASSWORD}@${POOLER_HOST}:5432/postgres"
+
+apply_one() {
+  local file="$1"
+  local ver name applied
+  ver=$(basename "$file" | cut -d_ -f1)
+  name=$(basename "$file" .sql | cut -d_ -f2-)
+  applied=$(psql "$DB_URL" -tA -c "SELECT 1 FROM supabase_migrations.schema_migrations WHERE version='$ver';")
+  if [ -n "$applied" ]; then
+    echo "== $ver ($name): sudah ada di cloud — dilewati =="
+    return 0
+  fi
+  echo "== menerapkan $file (versi $ver) =="
+  psql "$DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
+    -f "$file" \
+    -c "INSERT INTO supabase_migrations.schema_migrations (version, statements, name) VALUES ('$ver', NULL, '$name');"
+}
+
+apply_one supabase/migrations/0033_partner_start_chat.sql
+apply_one supabase/migrations/0034_kontrakan_chat.sql
+apply_one supabase/migrations/0035_kontrakan_survey_schedule.sql
+apply_one supabase/migrations/0036_admin_new_partner_notification.sql
+apply_one supabase/migrations/0037_kontrakan_survey_first_flow.sql
+apply_one supabase/migrations/0038_kontrakan_direct_cash_owner.sql
+apply_one supabase/migrations/0039_kontrakan_fee_grace_days.sql
+apply_one supabase/migrations/0040_booked_customer_names.sql
+apply_one supabase/migrations/0041_partner_payout.sql
+apply_one supabase/migrations/0042_cash_two_party_confirmation.sql
+apply_one supabase/migrations/0043_app_update_notice.sql
+apply_one supabase/migrations/0044_gender_match_urut.sql
+apply_one supabase/migrations/0045_partner_photo.sql
+apply_one supabase/migrations/0046_new_services.sql
+apply_one supabase/migrations/0047_jaga_lansia.sql
+apply_one supabase/migrations/0048_bekam.sql
+apply_one supabase/migrations/0049_laundry_antar_jemput.sql
+apply_one supabase/migrations/0050_laundry_empat_slot.sql
+apply_one supabase/migrations/0051_kurir_laundry.sql
+apply_one supabase/migrations/0052_mc_acara.sql
+
+unset DB_PASSWORD ENCODED_PASSWORD DB_URL
+echo "Done. Migrasi 0033-0052 kini ada di cloud — chat, jadwal survei, notifikasi admin, dan alur kontrakan lengkap berfungsi penuh."

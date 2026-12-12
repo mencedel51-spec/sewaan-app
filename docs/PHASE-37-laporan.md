@@ -673,3 +673,11 @@ kategori Kurir, patokan awal Rp10.000 per tugas (admin bisa
 ubah, tarif bayar = tarif mitra). Tampil di pilihan layanan
 mitra; tugas diambil di halaman Laundry MITRA. Perintah:
 run-push-0051.sh (sekalian menerapkan koreksi 0050).
+
+## Setrika diganti MC Acara (Riki 19:47 WIB)
+
+Migrasi 0052: baris layanan Setrika diubah jadi 'MC Acara',
+slug mc-acara, unit per acara, patokan awal Rp300.000/acara
+(admin bisa ubah), aktif, id tetap (pesanan lama aman).
+Perintah gabungan: run-push-0052.sh (0050 koreksi + 0051
+kurir + 0052 MC).
