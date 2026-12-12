@@ -482,3 +482,13 @@ dan ketukan mengonfirmasi pin.
 - Build 5 (0.3.0+5); angka server pembaruan disiapkan 5, tidak
   dinaikkan sendiri. Test 357/357, analyze 0/0.
   Perintah: run-push-0045.sh.
+
+---
+
+## Katalog: Ngantri Obat + Disuruh Apa Aja (Riki 12 Des 14:18 WIB)
+
+- Migrasi 0046 data server saja, TIDAK perlu unduh APK.
+  Kategori Kebutuhan Harian: Ngantri Obat Rp25.000/antrian,
+  Disuruh Apa Aja Rp20.000/tugas, aktif, harga patokan bisa
+  diubah admin. Perintah gabungan: run-push-0046.sh (sekalian
+  0045 foto mitra bila belum jalan).
