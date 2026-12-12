@@ -18,11 +18,11 @@ class CreatorSupporterCard extends StatelessWidget {
           mode: LaunchMode.externalApplication,
         ),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
               const CircleAvatar(
-                radius: 28,
+                radius: 20,
                 backgroundColor: Color(0xFF006B4F),
                 backgroundImage: AssetImage('assets/creator/ibas1986.jpg'),
               ),
@@ -36,17 +36,23 @@ class CreatorSupporterCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
-                      '@indrabastian15 • Kreator TikTok pendukung SEWAAN',
+                      '@indrabastian15 • Pendukung SEWAAN',
                       style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                    const Text(
-                      'Terima kasih sudah mendukung SEWAAN dari '
-                      'Kampung Sewan untuk warga.',
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.open_in_new, color: scheme.primary),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => launchUrl(
+                  Uri.parse('https://www.tiktok.com/@indrabastian15'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: const Text('Lihat TikTok'),
+              ),
             ],
           ),
         ),

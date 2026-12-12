@@ -593,3 +593,16 @@ tugas, menolak tanpa alasan hangus + sanksi.
 Layanan lain (cuci sepatu/tas, setrika saja, jahit/permak, cuci
 karpet/sofa, isi ulang galon/gas): Riki pikirkan dulu — JANGAN
 bangun/tambahkan sebelum perintahnya.
+
+---
+
+## Beranda: layanan mendominasi (umpan balik live Riki 12 Des 16:41 WIB)
+
+- Latar gradasi emerald-mint halus terang+gelap.
+- Urutan baru: pencarian -> "Pilih Layanan" -> grid kategori
+  (ikon lingkaran emerald besar) mendominasi layar pertama ->
+  garansi ringkas -> kartu kreator ringkas (foto kecil, satu
+  baris pendukung, tombol Lihat TikTok) -> Pengaduan/Bantuan.
+- Test render tema asli terang+gelap kartu ringkas; golden
+  garansi diperbarui. Build 7 (0.3.0+7), angka server
+  pembaruan disiapkan 7, tidak dinaikkan sendiri.

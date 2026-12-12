@@ -20,7 +20,7 @@ class GuaranteeBanner extends StatelessWidget {
     return const Card(
       color: Color(0xFFE8F5EE),
       child: Padding(
-        padding: EdgeInsets.all(12),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

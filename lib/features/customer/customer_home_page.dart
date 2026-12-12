@@ -137,57 +137,31 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
           NotificationBell(route: '/customer/notifikasi'),
         ],
       ),
-      body: Column(
-        children: [
-          // Banner hero Beranda DIHAPUS (perintah Riki 10 Des 17:59 WIB):
-          // kotak hijau tua berisi tagline + tombol "Ayu jiihh..,
-          // sewa sekarang!" dihapus supaya isi menu di bawahnya naik.
-          // Modul Pengaturan Tampilan di Admin tetap ada; pengaturan
-          // pengumuman masih dipakai di bawah ini.
-          if (_display.hasAnnouncement)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: AnnouncementBar(text: _display.announcement!),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: Theme.of(context).brightness == Brightness.dark
+                ? const [Color(0xFF0B3D2E), Color(0xFF122019)]
+                : const [Color(0xFFDFF5E6), Color(0xFFF7FAF8)],
+          ),
+        ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          children: [
+            if (_display.hasAnnouncement) ...[
+              AnnouncementBar(text: _display.announcement!),
+              const SizedBox(height: 8),
+            ],
+            const HomeSearchBar(),
+            const SizedBox(height: 12),
+            Text(
+              'Pilih Layanan',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: const GuaranteeBanner(),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: CreatorSupporterCard(),
-          ),
-
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: HomeSearchBar(),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.report),
-                    label: const Text('Pengaduan'),
-                    onPressed: () => context.push('/customer/pengaduan'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  // Bantuan (chat in-app dengan admin, 0009_chat.sql). Menggantikan
-                  // tombol DARURAT (SIMULASI) di tempat yang sama, di samping Pengaduan.
-                  child: FilledButton.icon(
-                    onPressed: () => context.push('/customer/chat/bantuan'),
-                    icon: const Icon(Icons.support_agent),
-                    label: const Text('Bantuan'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<Category>>(
+            const SizedBox(height: 8),
+            FutureBuilder<List<Category>>(
               future: _categories,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -216,7 +190,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                   );
                 }
                 return GridView.builder(
-                  padding: const EdgeInsets.all(16),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     mainAxisSpacing: 12,
@@ -226,7 +202,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     // terpotong, dengan ruang napas bila font sistem
                     // diperbesar. Dulu 0.85 — terlalu pendek untuk
                     // nama/deskripsi terpanjang (laporan Riki 04:34).
-                    childAspectRatio: 0.72,
+                    childAspectRatio: 0.80,
                   ),
                   // +1: kartu "Sewa Kontrakan" di posisi pertama (Phase 16).
                   // Kontrakan adalah kategori RENTAL pertama, bukan jasa —
@@ -255,8 +231,33 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                 );
               },
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            const GuaranteeBanner(),
+            const SizedBox(height: 8),
+            const CreatorSupporterCard(),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.report),
+                    label: const Text('Pengaduan'),
+                    onPressed: () => context.push('/customer/pengaduan'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        context.push('/customer/chat/bantuan'),
+                    icon: const Icon(Icons.support_agent),
+                    label: const Text('Bantuan'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: 0,

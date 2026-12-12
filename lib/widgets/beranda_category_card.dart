@@ -47,15 +47,15 @@ class BerandaCategoryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                size: 28,
-                color: Theme.of(context).colorScheme.primary,
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: const Color(0xFF006B4F),
+                child: Icon(icon, size: 26, color: Colors.white),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(
                 title,
-                maxLines: 2,
+                maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(
                   context,
@@ -71,8 +71,8 @@ class BerandaCategoryCard extends StatelessWidget {
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontSize: 14,
-                    height: 1.4,
+                    fontSize: 13,
+                    height: 1.35,
                   ),
                 ),
               ),

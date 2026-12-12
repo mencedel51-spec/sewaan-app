@@ -1,7 +1,7 @@
 name: sewaan
 description: "SEWAAN — Satu aplikasi, semua kebutuhan. Marketplace jasa on-demand Indonesia (Android + Web)."
 publish_to: "none"
-version: 0.3.0+6
+version: 0.3.0+7
 
 environment:
   sdk: ^3.14.0
