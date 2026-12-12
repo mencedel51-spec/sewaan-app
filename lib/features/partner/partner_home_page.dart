@@ -647,6 +647,18 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               AnnouncementBar(text: _display.announcement!),
             const CreatorSupporterCard(),
             const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.local_laundry_service),
+                title: const Text('Laundry Antar Jemput'),
+                subtitle: const Text(
+                  'Tugas mitra laundry + kurir antar jemput.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/partner/laundry'),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (!auth.isLoggedIn)
               _notice(
                 context,

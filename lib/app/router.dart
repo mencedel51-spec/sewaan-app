@@ -7,6 +7,7 @@
 //   /admin/*       -> dashboard, pengguna, mitra, kategori, pesanan, pengaduan
 // Penjaga rute (redirect) membaca peran dari provider auth —
 // halaman admin TIDAK bisa dibuka pelanggan/mitra (Phase 4 mengisi logika).
+import '../features/laundry/laundry_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -175,6 +176,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           // statis HARUS di atas 'kontrakan/:id' supaya 'panduan' /
           // 'pesanan' / 'bayar' tidak tertangkap sebagai id listing.
           GoRoute(
+            path: 'laundry',
+            builder: (_, _) => const CustomerLaundryPage(),
+          ),
+          GoRoute(
             path: 'kontrakan',
             builder: (_, _) => const KontrakanListPage(),
           ),
@@ -283,6 +288,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           // Rute statis di atas 'kontrakan/:id/edit' supaya 'baru' /
           // 'panduan' / 'pesanan' tidak tertangkap sebagai id listing.
           GoRoute(
+            path: 'laundry',
+            builder: (_, _) => const PartnerLaundryPage(),
+          ),
+          GoRoute(
             path: 'kontrakan',
             builder: (_, _) => const KontrakanMyListingsPage(),
           ),
@@ -359,6 +368,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const AdminDisplaySettingsPage(),
           ),
           // Sewa Kontrakan (Phase 16, admin): escrow + listing.
+          GoRoute(
+            path: 'laundry',
+            builder: (_, _) => const AdminLaundryPage(),
+          ),
           GoRoute(
             path: 'kontrakan',
             builder: (_, _) => const AdminKontrakanPage(),

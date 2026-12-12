@@ -161,6 +161,24 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFF006B4F),
+                  child: Icon(
+                    Icons.local_laundry_service,
+                    color: Colors.white,
+                  ),
+                ),
+                title: const Text('Laundry Antar Jemput'),
+                subtitle: const Text(
+                  'Dijemput, ditimbang berfoto, diantar kembali bersih.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/customer/laundry'),
+              ),
+            ),
+            const SizedBox(height: 8),
             FutureBuilder<List<Category>>(
               future: _categories,
               builder: (context, snapshot) {

@@ -77,6 +77,11 @@ class AdminDashboardPage extends ConsumerWidget {
         'Transfer hasil QRIS ke rekening pencairan mitra.',
       ),
       (
+        'Laundry Antar Jemput',
+        Icons.local_laundry_service,
+        'Pantau pesanan laundry + cairkan upah.',
+      ),
+      (
         'Pembaruan Aplikasi',
         Icons.system_update,
         'Versi terbaru + pengingat update untuk warga.',
@@ -161,6 +166,8 @@ class AdminDashboardPage extends ConsumerWidget {
                   context.push('/admin/kontrakan');
                 } else if (item.$1 == 'Antrean Pencairan') {
                   context.push('/admin/pencairan');
+                } else if (item.$1 == 'Laundry Antar Jemput') {
+                  context.push('/admin/laundry');
                 } else if (item.$1 == 'Pembaruan Aplikasi') {
                   context.push('/admin/pembaruan-aplikasi');
                 }

@@ -606,3 +606,25 @@ bangun/tambahkan sebelum perintahnya.
 - Test render tema asli terang+gelap kartu ringkas; golden
   garansi diperbarui. Build 7 (0.3.0+7), angka server
   pembaruan disiapkan 7, tidak dinaikkan sendiri.
+
+---
+
+## Fitur Laundry Antar Jemput v1 (Riki 17:24 WIB, mulai setelah Beranda beres)
+
+- Migrasi 0049: laundry_orders + RPC laundry_transition
+  (claim kurir, foto wajib tiap serah terima, timbang berat
+  asli -> jumlah, status Dijemput->Ditimbang->Dicuci->
+  Disetrika->Siap Antar->Diantar Kembali->Selesai, konfirmasi
+  pelanggan, tolak antar balik darurat tanpa sanksi / tanpa
+  alasan hangus tercatat, admin cairkan upah per tugas +
+  upah laundry setelah konfirmasi). Berat min 2 kg server,
+  ongkos patokan admin platform_settings, label kode pesanan.
+- Aplikasi: pelanggan pilih mitra laundry (foto/rating/harga)
+  + parfum + jam pagi/sore + alamat; mitra tugas laundry/kurir
+  foto kamera; admin pantau + cairkan. Entri Beranda kedua APK
+  + Admin Dashboard.
+- Bukti Postgres lokal 8/8. Build 8 (0.3.0+8), angka server
+  pembaruan disiapkan 8. Perintah: run-push-0049.sh.
+- Jujur v1: pembayaran tunai/QRIS dicatat admin menandai cair
+  (belum escrow otomatis); pakaian satuan per potong dicatat
+  lewat chat/notes menyusul bila mitra pertama ada.
