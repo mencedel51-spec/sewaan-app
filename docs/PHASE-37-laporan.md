@@ -550,3 +550,29 @@ itu beres. Rancangan sederhana terkunci:
   laundry pertama ada; jangan bangun sekarang.
 - Estimasi sekitar satu hari pengerjaan setelah ronde berjalan.
   Laporkan ke WhatsApp saat mulai dan saat selesai.
+
+---
+
+## REKAP KUNCI 12 Des 16:12 WIB (semua bahasan hari ini)
+
+1. Foto profil mitra — SELESAI build 6 terverifikasi
+   (daftar/detail mitra + chat + Verifikasi Mitra; detail
+   pesanan pelanggan memang tidak menampilkan mitra).
+2. Empat layanan baru data server — migrasi 0046-0048 siap,
+   menunggu Riki menjalankan run-push-0048.sh; tanpa unduh APK
+   untuk kategori. Bekam + pencocokan gender.
+3. Banner kreator ibas1986 — SELESAI build 6 terverifikasi.
+4. Laundry Antar Jemput — setelah ronde berjalan, sesuai
+   ALUR-DAN-SOP-LAUNDRY-SEWAAN-2026-12-12.md (berat minimum
+   2 kg, jadwal jemput tetap pagi/sore, pakaian satuan per
+   potong, label anti tertukar, garansi 7 hari).
+5. Aturan kurir laundry: kurir sama jemput+antar balik satu
+   paket; upah cair per tugas selesai, ongkos dibayar di muka;
+   upah laundry cair setelah pelanggan konfirmasi puas; menolak
+   antar balik tanpa alasan = upah antar balik hangus untuk
+   kurir pengganti + dialihkan + tercatat, berulang sanksi SOP;
+   sakit/motor rusak lapor aplikasi = dialihkan tanpa sanksi.
+6. Harga: mitra menentukan tarif sendiri; patokan admin hanya
+   panduan, bisa diubah tanpa unduh APK. Upah utuh.
+7. NEGO: dibahas dengan pagar, BELUM diperintah bangun —
+   jangan bangun sebelum perintah Riki.
