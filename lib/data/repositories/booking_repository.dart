@@ -51,7 +51,7 @@ class BookingRepository {
         Booking.fromJson(data['booking'] as Map<String, dynamic>),
       );
     } catch (e) {
-      return Result.fail(e.toString());
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 

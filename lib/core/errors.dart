@@ -48,6 +48,21 @@ class SewaanErrorMessages {
         text.contains('reviews_booking_id_key')) {
       return 'Penilaian untuk pesanan ini sudah terkirim. Tidak perlu mengirim ulang.';
     }
+    if (text.contains('23514') || text.contains('violates check constraint')) {
+      return 'Pesanan ini sedang dibekukan atau datanya tidak memenuhi '
+          'syarat. Muat ulang halaman; bila masih gagal, hubungi bantuan '
+          'lewat Pengaduan.';
+    }
+    // Pesan server Bahasa Indonesia yang sudah jelas (RPC laundry,
+    // pencocokan gender, konfirmasi tunai) diteruskan tanpa kode mentah.
+    final messageMatch = RegExp(r'message: ([^,}]+)').firstMatch(text);
+    final serverMessage = messageMatch?.group(1)?.trim();
+    if (serverMessage != null &&
+        RegExp(r'^(Hanya|Foto|Status|Berat|Tugas|Upah|Pakaian|Pesanan|'
+                r'Jenis|Mitra|Kurir|Aksi)')
+            .hasMatch(serverMessage)) {
+      return serverMessage;
+    }
     if (text.contains('SIMULASI')) {
       return text; // Pesan simulasi sudah jelas — teruskan apa adanya.
     }

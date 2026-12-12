@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/errors.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
@@ -35,7 +36,7 @@ class LaundryRepository {
         (rows as List).cast<Map<String, dynamic>>(),
       );
     } catch (e) {
-      return Result.fail('Pesanan laundry belum bisa dimuat: $e');
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -64,7 +65,7 @@ class LaundryRepository {
       });
       return Result.ok(null);
     } catch (e) {
-      return Result.fail('Pesanan laundry gagal dibuat: $e');
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -98,7 +99,7 @@ class LaundryRepository {
       );
       return Result.ok(null);
     } catch (e) {
-      return Result.fail('$e');
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 
