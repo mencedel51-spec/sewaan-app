@@ -492,3 +492,12 @@ dan ketukan mengonfirmasi pin.
   Disuruh Apa Aja Rp20.000/tugas, aktif, harga patokan bisa
   diubah admin. Perintah gabungan: run-push-0046.sh (sekalian
   0045 foto mitra bila belum jalan).
+
+---
+
+## Katalog: Jaga Lansia (Riki 12 Des 14:33 WIB)
+
+- Migrasi 0047 data server, tanpa unduh APK. Kategori Rumah
+  Tangga, patokan default Rp150.000/hari (bisa diubah admin),
+  deskripsi: menemani dan membantu kebutuhan harian lansia di
+  rumah. Perintah gabungan sekali: run-push-0047.sh.
