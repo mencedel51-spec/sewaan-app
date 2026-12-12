@@ -235,13 +235,13 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                         icon: Icons.home,
                         title: 'Sewa Kontrakan',
                         description:
-                            'Bayar dulu lewat aplikasi, survei dulu boleh',
+                            'Survei dulu gratis, cocok baru bayar',
                         onTap: () => context.push('/customer/kontrakan'),
                       );
                     }
                     final category = categories[index - 1];
                     return BerandaCategoryCard(
-                      icon: Icons.home_repair_service,
+                      icon: _categoryIcon(category.name),
                       title: sewaLabel(category.name),
                       description: category.description ?? '',
                       onTap: () =>
