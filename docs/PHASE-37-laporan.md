@@ -523,3 +523,30 @@ dan ketukan mengonfirmasi pin.
   pendukung sopan, ketuk membuka TikTok-nya.
 - Perlu unduh APK baru (aset aplikasi): build 6 (0.3.0+6),
   angka server pembaruan disiapkan 6, tidak dinaikkan sendiri.
+
+---
+
+## ANTREAN TERKUNCI: Laundry Antar Jemput (Riki 12 Des 15:55 WIB)
+
+Masuk antrean SETELAH ronde berjalan (foto profil mitra +
+Ngantri Obat/Disuruh Apa Aja/Jaga Lansia/Bekam + banner kreator
+ibas1986) selesai dan terverifikasi. JANGAN mulai sebelum ronde
+itu beres. Rancangan sederhana terkunci:
+
+- Pelanggan: pilih Laundry, perkiraan berat, pilihan parfum,
+  jam penjemputan; status Dijemput -> Ditimbang -> Dicuci ->
+  Disetrika -> Diantar Kembali; foto timbangan + foto pakaian
+  sebelum dicuci; bayar tunai/QRIS setelah pakaian kembali.
+- Mitra laundry (ibu laundry rumahan dicari Riki di Sewan):
+  terima pesanan, label kantong nama pelanggan, unggah foto
+  timbangan + pakaian, tandai selesai cuci+setrika.
+- Mitra antar jemput terpisah (bisa mitra Disuruh Apa Aja):
+  jemput kantong kotor -> mitra laundry; antar bersih kembali;
+  upah antar jemput tercatat terpisah dan utuh (contoh
+  Rp10.000, patokan bisa diatur admin).
+- Nilai jual: antar jemput, timbangan transparan berfoto,
+  label anti tertukar, garansi 7 hari.
+- Paket langganan + layanan kilat MENYUSUL setelah mitra
+  laundry pertama ada; jangan bangun sekarang.
+- Estimasi sekitar satu hari pengerjaan setelah ronde berjalan.
+  Laporkan ke WhatsApp saat mulai dan saat selesai.
