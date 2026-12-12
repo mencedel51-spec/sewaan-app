@@ -501,3 +501,14 @@ dan ketukan mengonfirmasi pin.
   Tangga, patokan default Rp150.000/hari (bisa diubah admin),
   deskripsi: menemani dan membantu kebutuhan harian lansia di
   rumah. Perintah gabungan sekali: run-push-0047.sh.
+
+---
+
+## Katalog: Bekam (Riki 12 Des 14:57 WIB)
+
+- Migrasi 0048 data server, tanpa unduh APK. Kategori
+  Kecantikan (sekelompok Urut/Pijit), patokan default
+  Rp100.000/sesi bisa diubah admin, deskripsi terapi bekam
+  panggilan peralatan steril. gender_match_required aktif —
+  pencocokan gender sama seperti Urut/Pijit.
+  Perintah gabungan sekali: run-push-0048.sh.
