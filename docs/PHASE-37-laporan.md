@@ -656,3 +656,11 @@ tidak punya 'approved' — nilai benar 'verified' (0001).
 0050 dikoreksi (belum pernah diterapkan), bukti lokal enum
 asli lulus. Empat slot BELUM aktif di server sebelum Riki
 mengulang run-push-0050.sh.
+
+## Beranda seimbang (Riki 18:46 WIB)
+
+Kartu kreator ringkas naik tepat di bawah pencarian (terlihat
+tanpa gulir jauh); kartu layanan ukuran wajar (ikon lebih
+kecil, grid aspect 0.95) mudah diketuk/dipindai; layanan tetap
+di depan tapi tidak raksasa. Build 11 (0.3.0+11), angka server
+disiapkan 11.

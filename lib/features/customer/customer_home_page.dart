@@ -155,6 +155,8 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               const SizedBox(height: 8),
             ],
             const HomeSearchBar(),
+            const SizedBox(height: 8),
+            const CreatorSupporterCard(),
             const SizedBox(height: 12),
             Text(
               'Pilih Layanan',
@@ -220,7 +222,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                     // terpotong, dengan ruang napas bila font sistem
                     // diperbesar. Dulu 0.85 — terlalu pendek untuk
                     // nama/deskripsi terpanjang (laporan Riki 04:34).
-                    childAspectRatio: 0.80,
+                    childAspectRatio: 0.95,
                   ),
                   // +1: kartu "Sewa Kontrakan" di posisi pertama (Phase 16).
                   // Kontrakan adalah kategori RENTAL pertama, bukan jasa —
@@ -251,8 +253,6 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
             ),
             const SizedBox(height: 12),
             const GuaranteeBanner(),
-            const SizedBox(height: 8),
-            const CreatorSupporterCard(),
             const SizedBox(height: 8),
             Row(
               children: [

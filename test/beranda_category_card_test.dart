@@ -58,7 +58,7 @@ Future<void> _pumpCard(
   // Lebar sel grid Beranda: (360 - padding 32 - spacing 10) / 2.
   // Tinggi sel: lebar / 0.72 (childAspectRatio grid Phase 30).
   const cellWidth = 159.0;
-  const cellHeight = cellWidth / 0.80;
+  const cellHeight = cellWidth / 0.95;
   await tester.pumpWidget(
     MaterialApp(
       theme: SewaanTheme.light.copyWith(
