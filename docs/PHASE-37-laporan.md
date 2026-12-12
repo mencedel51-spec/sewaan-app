@@ -664,3 +664,12 @@ tanpa gulir jauh); kartu layanan ukuran wajar (ikon lebih
 kecil, grid aspect 0.95) mudah diketuk/dipindai; layanan tetap
 di depan tapi tidak raksasa. Build 11 (0.3.0+11), angka server
 disiapkan 11.
+
+## Layanan Kurir Laundry Antar Jemput (Riki 19:46 WIB)
+
+Migrasi 0051: slug kategori Kurir diperbaiki 'Laundry'->'kurir'
+(bila aman), layanan 'Kurir Laundry Antar Jemput' aktif di
+kategori Kurir, patokan awal Rp10.000 per tugas (admin bisa
+ubah, tarif bayar = tarif mitra). Tampil di pilihan layanan
+mitra; tugas diambil di halaman Laundry MITRA. Perintah:
+run-push-0051.sh (sekalian menerapkan koreksi 0050).
