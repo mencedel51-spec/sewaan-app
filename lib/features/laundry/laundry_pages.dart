@@ -272,6 +272,22 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
             'di muka; upah laundry setelah pakaian kembali bersih '
             'dan Anda konfirmasi.',
           ),
+          const SizedBox(height: 8),
+          const Card(
+            color: Color(0xFFE8F5EE),
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: Text(
+                'Siapkan pakaian dalam kantong Anda sendiri. Kurir '
+                'membawa label dan spidol, menulis nama Anda + nomor '
+                'pesanan, lalu menempelnya di kantong di depan Anda '
+                'saat penjemputan dan memfotonya bersama timbangan. '
+                'Label yang sama dijaga selama pencucian sampai '
+                'pakaian dikemas kembali.',
+                style: TextStyle(color: Color(0xFF172A35)),
+              ),
+            ),
+          ),
           const SizedBox(height: 12),
           FutureBuilder(
             future: ServiceRepository().partnerServicesForService(
@@ -603,6 +619,24 @@ class _PartnerLaundryPageState extends State<PartnerLaundryPage> {
                   'Upah cair per tugas selesai. Kantong berlabel '
                   'nama pelanggan + kode pesanan, jangan dibuka '
                   'di perjalanan.',
+                ),
+                const SizedBox(height: 8),
+                const Card(
+                  color: Color(0xFFE8F5EE),
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'Aturan label: pelanggan menyiapkan kantong '
+                      'sendiri. Kurir membawa label + spidol/stiker, '
+                      'menulis nama pelanggan + nomor pesanan, '
+                      'menempelnya di kantong di depan pelanggan '
+                      'saat penjemputan, lalu memfotonya bersama '
+                      'timbangan. Mitra laundry menjaga label selama '
+                      'pencucian dan memakai label yang sama saat '
+                      'pengemasan kembali.',
+                      style: TextStyle(color: Color(0xFF172A35)),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (orders.isEmpty)

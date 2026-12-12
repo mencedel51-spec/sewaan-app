@@ -639,3 +639,12 @@ online. Mitra laundry pertama sudah didapat Riki (nama belum
 disebut). Aturan rute gabungan/label terpisah/peta/ETA/live
 tercatat; v1 memakai alamat + status, peta live menyusul ronde
 peta. Build 9 (0.3.0+9), perintah run-push-0050.sh.
+
+## Aturan kantong berlabel di aplikasi (Riki 17:31 WIB)
+
+Panduan pelanggan saat memesan + layar tugas mitra: pelanggan
+siapkan kantong sendiri; kurir bawa label+spidol/stiker, tulis
+nama+nomor pesanan, tempel di depan pelanggan saat jemput,
+foto bersama timbangan; mitra laundry jaga label selama cuci,
+pakai label sama saat kemas kembali; kantong khusus SEWAAN
+menyusul bila ada pemasukan. Build 10 (0.3.0+10).
