@@ -576,3 +576,20 @@ itu beres. Rancangan sederhana terkunci:
    panduan, bisa diubah tanpa unduh APK. Upah utuh.
 7. NEGO: dibahas dengan pagar, BELUM diperintah bangun —
    jangan bangun sebelum perintah Riki.
+
+---
+
+## ANTREAN SETELAH LAUNDRY: model jemput-proses-antar (Riki 12 Des 16:17 WIB)
+
+Diterapkan juga ke tiga layanan, antre setelah fitur laundry:
+(4) Servis elektronik kecil — barang rusak dijemput, diperbaiki
+teknisi, diantar kembali, foto kondisi awal.
+(7) Belanja pasar dan titip beli — daftar belanja pelanggan,
+foto struk belanja, diantar ke rumah.
+(8) Antar obat dan dokumen — melengkapi Ngantri Obat, foto
+serah terima.
+Aturan kurir sama: satu paket jemput+antar balik, upah cair per
+tugas, menolak tanpa alasan hangus + sanksi.
+Layanan lain (cuci sepatu/tas, setrika saja, jahit/permak, cuci
+karpet/sofa, isi ulang galon/gas): Riki pikirkan dulu — JANGAN
+bangun/tambahkan sebelum perintahnya.
