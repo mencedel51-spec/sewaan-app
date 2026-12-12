@@ -21,7 +21,7 @@ as $$
   select count(*)::int
   from public.partner_profiles
   where is_online = true
-    and verification_status = 'approved';
+    and verification_status = 'verified';
 $$;
 
 grant execute on function public.laundry_couriers_online()

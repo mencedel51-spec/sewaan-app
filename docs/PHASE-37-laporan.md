@@ -648,3 +648,11 @@ nama+nomor pesanan, tempel di depan pelanggan saat jemput,
 foto bersama timbangan; mitra laundry jaga label selama cuci,
 pakai label sama saat kemas kembali; kantong khusus SEWAAN
 menyusul bila ada pemasukan. Build 10 (0.3.0+10).
+
+## Perbaikan 0050 (kegagalan live Riki 18:24 WIB)
+
+0049 berhasil di cloud; 0050 gagal: enum partner_verification
+tidak punya 'approved' — nilai benar 'verified' (0001).
+0050 dikoreksi (belum pernah diterapkan), bukti lokal enum
+asli lulus. Empat slot BELUM aktif di server sebelum Riki
+mengulang run-push-0050.sh.
