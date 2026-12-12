@@ -57,10 +57,7 @@ class LaundryRepository {
         'estimated_weight_kg': estimatedWeightKg,
         'perfume': perfume,
         'pickup_slot': pickupSlot,
-        'pickup_date': DateTime.now()
-            .add(const Duration(days: 1))
-            .toIso8601String()
-            .substring(0, 10),
+        'pickup_date': _pickupDate(pickupSlot),
         'address_snapshot': address,
         'price_per_kg': pricePerKg,
         'courier_fee': 0,
@@ -69,6 +66,16 @@ class LaundryRepository {
     } catch (e) {
       return Result.fail('Pesanan laundry gagal dibuat: $e');
     }
+  }
+
+  String _pickupDate(String slot) {
+    final now = DateTime.now();
+    const startHour = {'pagi': 7, 'siang': 10, 'sore': 13, 'petang': 16};
+    var date = DateTime(now.year, now.month, now.day);
+    if (slot == 'pagi' || now.hour >= (startHour[slot] ?? 7)) {
+      date = date.add(const Duration(days: 1));
+    }
+    return date.toIso8601String().substring(0, 10);
   }
 
   Future<Result<void>> transition(
@@ -308,13 +315,29 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
             onChanged: (v) => setState(() => _perfume = v ?? 'Original'),
           ),
           const SizedBox(height: 12),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'pagi', label: Text('Jemput pagi')),
-              ButtonSegment(value: 'sore', label: Text('Jemput sore')),
+          const Text(
+            'Slot penjemputan (WIB): Pagi 07.00-09.00, Siang '
+            '10.00-12.00, Sore 13.00-15.00, Petang 16.00-18.00. '
+            'Slot pagi ditutup malam sebelumnya; slot lain ditutup '
+            'sebelum slot dimulai. Siapkan kantong sebelum slot; '
+            'kurir menunggu maks 10 menit.',
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final slot in const [
+                ('pagi', 'Pagi 07.00-09.00'),
+                ('siang', 'Siang 10.00-12.00'),
+                ('sore', 'Sore 13.00-15.00'),
+                ('petang', 'Petang 16.00-18.00'),
+              ])
+                ChoiceChip(
+                  label: Text(slot.$2),
+                  selected: _slot == slot.$1,
+                  onSelected: (_) => setState(() => _slot = slot.$1),
+                ),
             ],
-            selected: {_slot},
-            onSelectionChanged: (s) => setState(() => _slot = s.first),
           ),
           const SizedBox(height: 12),
           TextField(

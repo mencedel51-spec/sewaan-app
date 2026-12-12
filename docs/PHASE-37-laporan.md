@@ -628,3 +628,14 @@ bangun/tambahkan sebelum perintahnya.
 - Jujur v1: pembayaran tunai/QRIS dicatat admin menandai cair
   (belum escrow otomatis); pakaian satuan per potong dicatat
   lewat chat/notes menyusul bila mitra pertama ada.
+
+## Empat slot jemput laundry (Riki 17:29 WIB)
+
+Pagi 07.00-09.00, Siang 10.00-12.00, Sore 13.00-15.00, Petang
+16.00-18.00 WIB (migrasi 0050 + pilihan slot aplikasi; pagi
+ditutup malam sebelumnya = tanggal besok, slot lain hari ini
+bila belum mulai). RPC laundry_couriers_online untuk cek kurir
+online. Mitra laundry pertama sudah didapat Riki (nama belum
+disebut). Aturan rute gabungan/label terpisah/peta/ETA/live
+tercatat; v1 memakai alamat + status, peta live menyusul ronde
+peta. Build 9 (0.3.0+9), perintah run-push-0050.sh.
