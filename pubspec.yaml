@@ -1,7 +1,7 @@
 name: sewaan
 description: "SEWAAN — Satu aplikasi, semua kebutuhan. Marketplace jasa on-demand Indonesia (Android + Web)."
 publish_to: "none"
-version: 0.3.0+5
+version: 0.3.0+6
 
 environment:
   sdk: ^3.14.0
@@ -58,3 +58,4 @@ flutter:
     - assets/logo/logo-sewaan-icon.png
     - assets/logo/logo-sewaan-splash.jpg
     - assets/qris/qris-sewaan-home-service.jpg
+    - assets/creator/ibas1986.jpg

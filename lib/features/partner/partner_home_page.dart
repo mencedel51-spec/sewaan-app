@@ -5,6 +5,7 @@
 // the consumer app. Honest empty states: with 0 orders / 0 services in
 // the cloud the dashboard says so instead of inventing data.
 
+import '../../widgets/creator_supporter_card.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -644,6 +645,8 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
           children: [
             if (_display.hasAnnouncement)
               AnnouncementBar(text: _display.announcement!),
+            const CreatorSupporterCard(),
+            const SizedBox(height: 12),
             if (!auth.isLoggedIn)
               _notice(
                 context,

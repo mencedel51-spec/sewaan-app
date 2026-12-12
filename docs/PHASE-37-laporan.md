@@ -512,3 +512,14 @@ dan ketukan mengonfirmasi pin.
   panggilan peralatan steril. gender_match_required aktif —
   pencocokan gender sama seperti Urut/Pijit.
   Perintah gabungan sekali: run-push-0048.sh.
+
+---
+
+## Kartu kreator pendukung ibas1986 (Riki 12 Des 15:12 WIB)
+
+- Foto pilihan kreator sendiri sebagai aset aplikasi
+  assets/creator/ibas1986.jpg; kartu di Beranda pelanggan +
+  MITRA: foto lingkaran, ibas1986, @indrabastian15, tulisan
+  pendukung sopan, ketuk membuka TikTok-nya.
+- Perlu unduh APK baru (aset aplikasi): build 6 (0.3.0+6),
+  angka server pembaruan disiapkan 6, tidak dinaikkan sendiri.

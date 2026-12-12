@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:sewaan/widgets/beranda_category_card.dart';
+import 'package:sewaan/widgets/creator_supporter_card.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
 import 'package:go_router/go_router.dart';
 
@@ -151,6 +152,10 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: const GuaranteeBanner(),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: CreatorSupporterCard(),
           ),
 
           const Padding(
