@@ -27,6 +27,31 @@ import '../../core/result.dart';
 import '../../data/repositories/booking_repository.dart';
 import '../notification/notification_bell.dart';
 
+
+/// Ikon khas per kategori (Riki 13 Des 2026).
+IconData _categoryIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('kontrakan')) return Icons.key;
+  if (n.contains('kebutuhan harian')) return Icons.shopping_basket;
+  if (n.contains('rumah tangga')) return Icons.cleaning_services;
+  if (n.contains('cleaning')) return Icons.local_car_wash;
+  if (n.contains('teknisi') || n.contains('perbaikan')) return Icons.build;
+  if (n.contains('otomotif')) return Icons.directions_car;
+  if (n.contains('laundry')) return Icons.local_laundry_service;
+  if (n.contains('kesehatan') || n.contains('kecantikan')) return Icons.spa;
+  if (n.contains('pendidikan') || n.contains('belajar')) {
+    return Icons.menu_book;
+  }
+  if (n.contains('kurir')) return Icons.delivery_dining;
+  if (n.contains('makanan') || n.contains('kuliner')) {
+    return Icons.restaurant;
+  }
+  if (n.contains('acara') || n.contains('hiburan')) {
+    return Icons.celebration;
+  }
+  return Icons.home_repair_service;
+}
+
 class CustomerHomePage extends ConsumerStatefulWidget {
   const CustomerHomePage({super.key});
   @override
