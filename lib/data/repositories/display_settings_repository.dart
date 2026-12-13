@@ -102,7 +102,7 @@ class DisplaySettingsRepository {
           .getPublicUrl(_bannerPath);
       final versioned = '$url?v=${DateTime.now().millisecondsSinceEpoch}';
       return Result.ok(versioned);
-    } on StorageException catch (e) {
+    } on StorageException {
       return Result.fail(
         'Gagal mengunggah gambar banner. Periksa internet Anda, '
         'lalu coba lagi.',
