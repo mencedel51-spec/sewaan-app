@@ -10,8 +10,6 @@ join (values
    'Dibelanjakan ke pasar atau titip beli kebutuhan.', 'shopping_basket', 20),
   ('Antar Obat dan Dokumen', 'antar-obat-dokumen',
    'Antar obat atau dokumen dengan aman.', 'medication', 21),
-  ('Isi Ulang Galon dan Gas', 'isi-ulang-galon-gas',
-   'Isi ulang galon air dan gas elpiji.', 'water_drop', 22),
   ('Antar Jemput Anak Sekolah', 'antar-jemput-anak-sekolah',
    'Antar jemput anak sekolah dengan aman.', 'school', 23)
 ) as v(name, slug, description, icon, sort_order)
@@ -29,12 +27,16 @@ values
    'Antar Obat dan Dokumen', 'antar-obat-dokumen',
    'Antar obat atau dokumen dengan aman.',
    'per tugas', 15000, true),
-  ((select id from public.categories where slug = 'isi-ulang-galon-gas'),
-   'Isi Ulang Galon dan Gas', 'isi-ulang-galon-gas',
-   'Isi ulang galon air dan gas elpiji.',
-   'per tugas', 10000, true),
   ((select id from public.categories where slug = 'antar-jemput-anak-sekolah'),
    'Antar Jemput Anak Sekolah', 'antar-jemput-anak-sekolah',
    'Antar jemput anak sekolah dengan aman.',
    'per perjalanan', 15000, true)
 on conflict (category_id, slug) do nothing;
+
+-- Koreksi Riki 14 Des 2026 05:01 WIB: galon/gas dibatalkan,
+-- sudah banyak warung dekat rumah warga. Nonaktifkan bila
+-- sempat terbuat.
+update public.services set is_active = false
+where slug = 'isi-ulang-galon-gas';
+update public.categories set is_active = false
+where slug = 'isi-ulang-galon-gas';
