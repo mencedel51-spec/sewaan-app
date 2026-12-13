@@ -45,7 +45,35 @@ class HomeDisplayBanner extends StatelessWidget {
     );
 
     if (!settings.hasBannerImage) {
-      return Card(color: SewaanColors.emerald, child: content);
+      // Banner bawaan 5 ikon Kampung Sewan.
+      return Card(
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/banner/banner-5-ikon-sewan.jpg',
+                fit: BoxFit.cover,
+              ),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color.fromRGBO(0, 0, 0, 0.35),
+                      Color.fromRGBO(0, 0, 0, 0.65),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            content,
+          ],
+        ),
+      );
     }
     return Card(
       clipBehavior: Clip.antiAlias,

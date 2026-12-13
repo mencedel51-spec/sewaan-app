@@ -645,6 +645,11 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
           children: [
             if (_display.hasAnnouncement)
               AnnouncementBar(text: _display.announcement!),
+            HomeDisplayBanner(
+              settings: _display,
+              onButtonPressed: () {},
+            ),
+            const SizedBox(height: 8),
             const CreatorSupporterCard(),
             const SizedBox(height: 12),
             Card(

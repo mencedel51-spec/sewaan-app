@@ -201,46 +201,9 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
             ],
             const HomeSearchBar(),
             const SizedBox(height: 8),
-            // Banner 5 ikon Kampung Sewan (Riki 14 Des 2026):
-            // Bendungan Pintu Air 10, Tehyan, Vihara, pohon
-            // kedaung, rumah tua Cina Benteng. Tombol tetap.
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Stack(
-                alignment: Alignment.bottomCenter,
-                children: [
-                  if (_display.bannerImageUrl != null &&
-                      _display.bannerImageUrl!.isNotEmpty)
-                    Image.network(
-                      _display.bannerImageUrl!,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (context, error, stackTrace) =>
-                          Image.asset(
-                            'assets/banner/banner-5-ikon-sewan.jpg',
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                          ),
-                    )
-                  else
-                    Image.asset(
-                      'assets/banner/banner-5-ikon-sewan.jpg',
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF006B4F),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: () {},
-                      child: Text(_display.bannerButtonLabel),
-                    ),
-                  ),
-                ],
-              ),
+            HomeDisplayBanner(
+              settings: _display,
+              onButtonPressed: () {},
             ),
             const SizedBox(height: 8),
             const CreatorSupporterCard(),
