@@ -169,9 +169,9 @@ void main() {
     });
   });
 
-  group('HomeDisplayBanner without an image', () {
+  group('HomeDisplayBanner gambar bersih', () {
     for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets('white text on emerald reads in ${mode.name} mode', (
+      testWidgets('gambar saja tanpa judul/tombol ${mode.name}', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -193,108 +193,14 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 300));
-
-        // Tanpa unggahan admin: banner bawaan gambar 5 ikon
-        // Kampung Sewan dengan scrim gelap di bawah teks putih.
         expect(find.byType(Image), findsWidgets);
-
-        final title = tester.widget<Text>(
-          find.text('Satu aplikasi, semua kebutuhan.'),
-        );
-        expect(title.style?.color, Colors.white);
-        final titleRatio = contrast(Colors.white, SewaanColors.emerald);
-        expect(
-          titleRatio,
-          greaterThanOrEqualTo(4.5),
-          reason:
-              'White title on emerald ${hex(SewaanColors.emerald)} is $titleRatio:1.',
-        );
-
-        final button = tester.widget<FilledButton>(find.byType(FilledButton));
-        final buttonBackground = button.style?.backgroundColor?.resolve(
-          <WidgetState>{},
-        );
-        expect(buttonBackground, Colors.white);
-        final label = _labelColor(tester, find.byType(FilledButton));
-        expect(label, SewaanColors.emerald);
-        final buttonRatio = contrast(SewaanColors.emerald, Colors.white);
-        expect(
-          buttonRatio,
-          greaterThanOrEqualTo(4.5),
-          reason: 'Emerald label on white is $buttonRatio:1.',
-        );
-
+        expect(find.text('Satu aplikasi, semua kebutuhan.'), findsNothing);
+        expect(find.text('Ayu jiihh.., sewa sekarang!'), findsNothing);
         await expectLater(
           find.byType(HomeDisplayBanner),
           matchesGoldenFile('goldens/display_banner_no_image_${mode.name}.png'),
         );
       });
-    }
-  });
-
-  group('HomeDisplayBanner with an image', () {
-    for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
-      testWidgets(
-        'white text stays readable on the scrim in ${mode.name} mode',
-        (tester) async {
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: _withFont(SewaanTheme.light),
-              darkTheme: _withFont(SewaanTheme.dark),
-              themeMode: mode,
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  child: HomeDisplayBanner(
-                    settings: const DisplaySettings(
-                      bannerTitle: 'Satu aplikasi, semua kebutuhan.',
-                      bannerButtonLabel: 'Ayu jiihh.., sewa sekarang!',
-                      bannerImageUrl: 'https://example.com/banner.jpg',
-                    ),
-                    onButtonPressed: () {},
-                  ),
-                ),
-              ),
-            ),
-          );
-          await tester.pump(const Duration(milliseconds: 300));
-
-          final scrim = tester.widget<Container>(
-            find.byKey(const Key('banner_scrim')),
-          );
-          final decoration = scrim.decoration as BoxDecoration;
-          final gradient = decoration.gradient as LinearGradient;
-          expect(gradient.colors, isNotEmpty);
-          for (final color in gradient.colors) {
-            expect(color.r, 0.0);
-            expect(color.g, 0.0);
-            expect(color.b, 0.0);
-            expect(
-              color.toARGB32() >> 24,
-              greaterThanOrEqualTo(153),
-              reason: 'Scrim stop $color is below 0.60 opacity.',
-            );
-          }
-          final title = tester.widget<Text>(
-            find.text('Satu aplikasi, semua kebutuhan.'),
-          );
-          expect(title.style?.color, Colors.white);
-          // Worst case: the lightest scrim stop (0.60) over a pure-white photo.
-          final worstBackground = Color.fromRGBO(102, 102, 102, 1.0);
-          final worstRatio = contrast(Colors.white, worstBackground);
-          expect(
-            worstRatio,
-            greaterThanOrEqualTo(4.5),
-            reason: 'White title over the lightest scrim is $worstRatio:1.',
-          );
-
-          await expectLater(
-            find.byType(HomeDisplayBanner),
-            matchesGoldenFile(
-              'goldens/display_banner_with_image_${mode.name}.png',
-            ),
-          );
-        },
-      );
     }
   });
 
