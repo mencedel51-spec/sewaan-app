@@ -767,26 +767,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       );
     }
     if (granted == null || notif == null) return const SizedBox.shrink();
-    if (granted) {
-      return Card(
-        color: Colors.green.shade50,
-        child: const ListTile(
-          leading: Icon(Icons.volume_up, color: SewaanColors.emerald),
-          title: Text(
-            'Notifikasi keras: aktif',
-            style: TextStyle(
-              color: SewaanColors.onLight,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          subtitle: Text(
-            'Izin notifikasi + Akses Jangan Ganggu diizinkan. Orderan '
-            'baru tetap bunyi + getar walau HP senyap.',
-            style: TextStyle(color: SewaanColors.onLightSoft),
-          ),
-        ),
-      );
-    }
+    if (granted) return const SizedBox.shrink();
     if (shouldShowDndGuide(granted: granted, guideShown: _dndGuideShown)) {
       return Card(
         color: Colors.amber.shade50,
@@ -1063,8 +1044,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         ),
         const SizedBox(height: 8),
         _loudNotificationCard(),
-        const SizedBox(height: 8),
-        _diagnosticsCard(),
         const SizedBox(height: 8),
         FutureBuilder<Result<List<Map<String, dynamic>>>>(
           future: _orders,
