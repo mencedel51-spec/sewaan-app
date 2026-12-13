@@ -132,14 +132,23 @@ onRetry: () {
                     child: ListTile(
                       leading: Icon(sewaanServiceIcon(service.name), color: SewaanColors.emerald),
                       title: Text(sewaLabel(service.name)),
-                      subtitle: Text(
-                        '${service.description ?? 'Layanan ${service.name}'}${service.unitText != null ? ' \u00b7 ${service.unitText}' : ''}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Text(
-                        'Mulai ${formatRupiah(service.basePrice)}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${service.description ?? 'Layanan ${service.name}'}${service.unitText != null ? ' \u00b7 ${service.unitText}' : ''}',
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Mulai ${formatRupiah(service.basePrice)}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ],
                       ),
                       onTap: () => context.push('/customer/layanan/${service.id}'),
                     ),
