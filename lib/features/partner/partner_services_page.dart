@@ -272,17 +272,12 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                                       {'is_available': v},
                                     );
                                     if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          r is Fail<String>
-                                              ? r.message
-                                              : (r.value ?? 'Selesai.'),
-                                        ),
-                                      ),
-                                    );
-                                    if (r is! Fail<String>) {
+                                    if (r is Fail<void>) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(content: Text(r.message)),
+                                      );
+                                    } else {
                                       _reload(partnerId);
                                     }
                                   },
