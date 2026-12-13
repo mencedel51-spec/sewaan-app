@@ -20,29 +20,9 @@ class HomeDisplayBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = Text(
-      settings.bannerTitle,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-    final button = FilledButton(
-      onPressed: onButtonPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: SewaanColors.emerald,
-      ),
-      child: Text(settings.bannerButtonLabel),
-    );
-    final content = Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [title, const SizedBox(height: 12), button],
-      ),
-    );
+    // Banner bersih: gambar saja, tanpa judul dan tombol
+    // (perintah Riki 14 Des 2026 06:17 WIB).
+    final content = const SizedBox(height: 150, width: double.infinity);
 
     if (!settings.hasBannerImage) {
       // Banner bawaan 5 ikon Kampung Sewan.
@@ -54,20 +34,6 @@ class HomeDisplayBanner extends StatelessWidget {
               child: Image.asset(
                 'assets/banner/banner-5-ikon-sewan.jpg',
                 fit: BoxFit.cover,
-              ),
-            ),
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color.fromRGBO(0, 0, 0, 0.35),
-                      Color.fromRGBO(0, 0, 0, 0.65),
-                    ],
-                  ),
-                ),
               ),
             ),
             content,
@@ -85,21 +51,6 @@ class HomeDisplayBanner extends StatelessWidget {
               fit: BoxFit.cover,
               placeholder: (_, _) => Container(color: SewaanColors.emerald),
               errorWidget: (_, _, _) => Container(color: SewaanColors.emerald),
-            ),
-          ),
-          Positioned.fill(
-            child: Container(
-              key: const Key('banner_scrim'),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color.fromRGBO(0, 0, 0, 0.60),
-                    Color.fromRGBO(0, 0, 0, 0.75),
-                  ],
-                ),
-              ),
             ),
           ),
           content,
