@@ -27,6 +27,18 @@ class PartnerRatingCard extends StatefulWidget {
 }
 
 class _PartnerRatingCardState extends State<PartnerRatingCard> {
+  bool _showAll = false;
+
+  String _tanggalIndonesia(String? raw) {
+    final dt = DateTime.tryParse(raw ?? '')?.toLocal();
+    if (dt == null) return '';
+    const bulan = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November',
+      'Desember',
+    ];
+    return '${dt.day} ${bulan[dt.month - 1]} ${dt.year}';
+  }
   late Future<Result<List<Map<String, dynamic>>>> _reviews;
 
   @override
@@ -86,7 +98,7 @@ class _PartnerRatingCardState extends State<PartnerRatingCard> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    for (final r in rows)
+                    for (final r in (_showAll ? rows : rows.take(2)))
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Column(
@@ -107,13 +119,27 @@ class _PartnerRatingCardState extends State<PartnerRatingCard> {
                             if ((r['comment'] as String?)?.isNotEmpty == true)
                               Text((r['comment'] as String?) ?? ''),
                             Text(
-                              (r['created_at'] as String?) ?? '',
-                              style: const TextStyle(
-                                color: Colors.grey,
+                              _tanggalIndonesia(
+                                r['created_at'] as String?,
+                              ),
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
                                 fontSize: 12,
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    if (rows.length > 2)
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => _showAll = !_showAll),
+                        child: Text(
+                          _showAll
+                              ? 'Tutup ulasan'
+                              : 'Lihat semua ulasan (${rows.length})',
                         ),
                       ),
                   ],

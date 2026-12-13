@@ -320,18 +320,34 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   title: 'Belum ada mitra',
                   subtitle: 'Belum ada mitra yang menawarkan layanan ini. Coba lagi nanti.',
                 )
-              else
-                for (final offer in sorted)
-                  _OfferCard(
-                    offer: offer,
-                    distanceKm: _sort == PartnerSort.nearest &&
-                            _distances != null
-                        ? _distances![offer.partnerId]
-                        : null,
-                    onTap: () => context.push('/customer/mitra/${offer.id}'),
-                    onBook: () =>
-                        context.push('/customer/checkout/${offer.id}'),
+              else ...[
+                const Text('Geser untuk melihat mitra lain →'),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 430,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: sorted.length,
+                    itemBuilder: (context, index) {
+                      final offer = sorted[index];
+                      return SizedBox(
+                        width: 300,
+                        child: _OfferCard(
+                          offer: offer,
+                          distanceKm: _sort == PartnerSort.nearest &&
+                                  _distances != null
+                              ? _distances![offer.partnerId]
+                              : null,
+                          onTap: () =>
+                              context.push('/customer/mitra/${offer.id}'),
+                          onBook: () =>
+                              context.push('/customer/checkout/${offer.id}'),
+                        ),
+                      );
+                    },
                   ),
+                ),
+              ],
             ],
           );
         },
