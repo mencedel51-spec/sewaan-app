@@ -194,13 +194,9 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 300));
 
-        final card = tester.widget<Card>(find.byType(Card).first);
-        expect(
-          card.color,
-          SewaanColors.emerald,
-          reason:
-              'Banner without an image is emerald ${hex(SewaanColors.emerald)}.',
-        );
+        // Tanpa unggahan admin: banner bawaan gambar 5 ikon
+        // Kampung Sewan dengan scrim gelap di bawah teks putih.
+        expect(find.byType(Image), findsWidgets);
 
         final title = tester.widget<Text>(
           find.text('Satu aplikasi, semua kebutuhan.'),
