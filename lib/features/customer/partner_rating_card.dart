@@ -88,13 +88,25 @@ class _PartnerRatingCardState extends State<PartnerRatingCard> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Gaya ojol: bintang besar + angka rating +
+                    // jumlah ulasan ringkas.
                     Row(
                       children: [
-                        const Icon(Icons.star, color: Colors.amber),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${avg.toStringAsFixed(1)} (${rows.length} ulasan)',
+                        const Icon(
+                          Icons.star,
+                          color: Colors.amber,
+                          size: 32,
                         ),
+                        const SizedBox(width: 6),
+                        Text(
+                          avg.toStringAsFixed(1),
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('${rows.length} ulasan'),
                       ],
                     ),
                     const SizedBox(height: 8),
