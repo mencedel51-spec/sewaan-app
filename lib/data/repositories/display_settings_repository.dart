@@ -71,7 +71,15 @@ class DisplaySettingsRepository {
       await prefs.setString(cacheKey, jsonEncode(settings.toJson()));
       return Result.ok(null);
     } on PostgrestException catch (e) {
-      return Result.fail('Gagal menyimpan pengaturan tampilan: ${e.message}');
+      if (e.message.contains('permission denied')) {
+        return Result.fail(
+          'Izin simpan belum aktif di server. Jalankan migrasi '
+          'terbaru, lalu coba lagi.',
+        );
+      }
+      return Result.fail(
+        'Gagal menyimpan. Periksa internet Anda, lalu coba lagi.',
+      );
     } catch (_) {
       return Result.fail('Gagal menyimpan pengaturan tampilan.');
     }
@@ -95,7 +103,10 @@ class DisplaySettingsRepository {
       final versioned = '$url?v=${DateTime.now().millisecondsSinceEpoch}';
       return Result.ok(versioned);
     } on StorageException catch (e) {
-      return Result.fail('Gagal mengunggah gambar banner: ${e.message}');
+      return Result.fail(
+        'Gagal mengunggah gambar banner. Periksa internet Anda, '
+        'lalu coba lagi.',
+      );
     } catch (_) {
       return Result.fail('Gagal mengunggah gambar banner.');
     }
