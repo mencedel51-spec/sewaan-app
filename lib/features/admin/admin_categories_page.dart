@@ -27,7 +27,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> with SingleTi
       final svc = await AdminApi.list('services', order: 'name', ascending: true);
       if (mounted) setState(() { _cats = cats; _services = svc; _loading = false; });
     } catch (e) {
-      if (mounted) { setState(() => _loading = false); adminSnack(context, 'Gagal memuat: $e', error: true); }
+      if (mounted) { setState(() => _loading = false); adminSnack(context, 'Gagal memuat. Periksa internet Anda.', error: true); }
     }
   }
 
@@ -77,9 +77,26 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> with SingleTi
         SwitchListTile(title: const Text('Aktif'), value: active, onChanged: (v) => setD(() => active = v)),
       ])),
       actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')), FilledButton(onPressed: () async {
-        final values = <String, dynamic>{'name': nameC.text.trim(), 'slug': slugC.text.trim(), 'description': descC.text.trim(), 'sort_order': int.tryParse(sortC.text) ?? 0, 'is_active': active, 'parent_id': parent};
-        if (values['name'] == '' || values['slug'] == '') { adminSnack(context, 'Nama dan slug wajib diisi', error: true); return; }
-        try { if (c == null) { await AdminApi.insert('categories', values); } else { await AdminApi.update('categories', adminStr(c, 'id'), values); } if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Kategori disimpan'); _load(); } catch (e) { adminSnack(context, 'Gagal menyimpan: $e', error: true); }
+        // Slug otomatis dibersihkan: huruf kecil, spasi dan
+        // garis miring menjadi tanda hubung.
+        var cleanSlug = slugC.text.trim().toLowerCase()
+            .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+            .replaceAll(RegExp(r'^-+|-+$'), '');
+        if (cleanSlug.isEmpty) {
+          cleanSlug = nameC.text.trim().toLowerCase()
+              .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+              .replaceAll(RegExp(r'^-+|-+$'), '');
+        }
+        final values = <String, dynamic>{'name': nameC.text.trim(), 'slug': cleanSlug, 'description': descC.text.trim(), 'sort_order': int.tryParse(sortC.text) ?? 0, 'is_active': active, 'parent_id': parent};
+        if (values['name'] == '' || cleanSlug == '') { adminSnack(context, 'Nama wajib diisi', error: true); return; }
+        try { if (c == null) { await AdminApi.insert('categories', values); } else { await AdminApi.update('categories', adminStr(c, 'id'), values); } if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Kategori disimpan (slug: $cleanSlug)'); _load(); } catch (e) {
+          final text = e.toString();
+          if (text.contains('23505') || text.contains('duplicate key')) {
+            adminSnack(context, 'Slug "$cleanSlug" sudah dipakai kategori lain. Coba slug unik, misalnya "$cleanSlug-2".', error: true);
+          } else {
+            adminSnack(context, 'Gagal menyimpan. Periksa internet Anda, lalu coba lagi.', error: true);
+          }
+        }
       }, child: const Text('Simpan'))],
     )));
   }
@@ -97,7 +114,7 @@ class _AdminCategoriesPageState extends State<AdminCategoriesPage> with SingleTi
       actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Batal')), FilledButton(onPressed: () async {
         final v = int.tryParse(priceC.text.replaceAll(RegExp(r'[^0-9]'), ''));
         if (v == null) { adminSnack(context, 'Harga tidak valid', error: true); return; }
-        try { await AdminApi.update('services', adminStr(s, 'id'), {'base_price': v, 'is_active': active}); if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Patokan harga disimpan'); _load(); } catch (e) { adminSnack(context, 'Gagal menyimpan: $e', error: true); }
+        try { await AdminApi.update('services', adminStr(s, 'id'), {'base_price': v, 'is_active': active}); if (ctx.mounted) Navigator.of(ctx).pop(); adminSnack(context, 'Patokan harga disimpan'); _load(); } catch (e) { adminSnack(context, 'Gagal menyimpan. Periksa internet Anda, lalu coba lagi.', error: true); }
       }, child: const Text('Simpan'))],
     )));
   }
