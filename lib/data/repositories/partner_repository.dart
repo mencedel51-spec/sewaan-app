@@ -27,7 +27,7 @@ class PartnerRepository {
           .maybeSingle();
       return Ok(row);
     } catch (e) {
-      return Fail('Tidak bisa memuat profil mitra: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -77,7 +77,7 @@ class PartnerRepository {
           .eq('id', partnerId);
       return const Ok(null);
     } catch (e) {
-      return Fail('Profil gagal disimpan: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -92,10 +92,11 @@ class PartnerRepository {
             'services(id, name, slug, unit)',
           )
           .eq('partner_id', partnerId)
+          .isFilter('archived_at', null)
           .order('created_at', ascending: true);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
-      return Fail('Tidak bisa memuat layanan: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -119,7 +120,7 @@ class PartnerRepository {
           .single();
       return Ok(row['id'] as String);
     } catch (e) {
-      return Fail('Layanan gagal ditambah: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -134,19 +135,40 @@ class PartnerRepository {
           .eq('id', id);
       return const Ok(null);
     } catch (e) {
-      return Fail('Layanan gagal disimpan: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
-  Future<Result<void>> removeService(String id) async {
+  /// Hapus layanan mitra. Bila sudah ada pesanan (foreign key),
+  /// layanan diarsipkan (soft delete): hilang dari daftar aktif,
+  /// riwayat pesanan tetap aman. Pesan selalu Bahasa Indonesia.
+  Future<Result<String>> removeService(String id) async {
     try {
       await SewaanSupabase.client
           .from('partner_services')
           .delete()
           .eq('id', id);
-      return const Ok(null);
+      return const Ok('Layanan dihapus.');
     } catch (e) {
-      return Fail('Layanan gagal dihapus: $e');
+      final text = e.toString();
+      if (text.contains('23503') || text.contains('foreign key')) {
+        try {
+          await SewaanSupabase.client
+              .from('partner_services')
+              .update({
+                'is_available': false,
+                'archived_at': DateTime.now().toUtc().toIso8601String(),
+              })
+              .eq('id', id);
+          return const Ok(
+            'Layanan sudah punya riwayat pesanan, jadi diarsipkan '
+            'dan tidak tampil lagi. Riwayat pesanan tetap aman.',
+          );
+        } catch (e2) {
+          return Fail(SewaanErrorMessages.from(e2));
+        }
+      }
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -223,7 +245,7 @@ class PartnerRepository {
           .limit(100);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
-      return Fail('Tidak bisa memuat pesanan: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -247,7 +269,7 @@ class PartnerRepository {
       if (row == null) return const Fail('Pesanan tidak ditemukan.');
       return Ok(Booking.fromJson(row));
     } catch (e) {
-      return Fail('Tidak bisa memuat pesanan: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -282,7 +304,7 @@ class PartnerRepository {
       }
       return Ok(claims);
     } catch (e) {
-      return Fail('Tidak bisa memuat status pembayaran: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -306,7 +328,7 @@ class PartnerRepository {
       );
       return const Ok(null);
     } catch (e) {
-      return Fail('Status gagal diubah: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -321,7 +343,7 @@ class PartnerRepository {
           .order('created_at', ascending: true);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
-      return Fail('Tidak bisa memuat riwayat status: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -349,7 +371,7 @@ class PartnerRepository {
       }
       return Ok(notes);
     } catch (e) {
-      return Fail('Tidak bisa memuat alasan pembatalan: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -375,7 +397,7 @@ class PartnerRepository {
           .limit(100);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
-      return Fail('Tidak bisa memuat pembayaran: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -391,7 +413,7 @@ class PartnerRepository {
           .limit(100);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
-      return Fail('Tidak bisa memuat komisi: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -409,7 +431,7 @@ class PartnerRepository {
           .order('created_at', ascending: false);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
-      return Fail('Tidak bisa memuat dokumen: $e');
+      return Fail(SewaanErrorMessages.from(e));
     }
   }
 }

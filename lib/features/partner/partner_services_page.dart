@@ -272,12 +272,17 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                                       {'is_available': v},
                                     );
                                     if (!context.mounted) return;
-                                    if (r is Fail<void>) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(content: Text(r.message)),
-                                      );
-                                    } else {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          r is Fail<String>
+                                              ? r.message
+                                              : (r.value ?? 'Selesai.'),
+                                        ),
+                                      ),
+                                    );
+                                    if (r is! Fail<String>) {
                                       _reload(partnerId);
                                     }
                                   },
@@ -295,12 +300,17 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                                       row['id'] as String,
                                     );
                                     if (!context.mounted) return;
-                                    if (r is Fail<void>) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(content: Text(r.message)),
-                                      );
-                                    } else {
+                                    ScaffoldMessenger.of(context)
+                                        .showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          r is Fail<String>
+                                              ? r.message
+                                              : (r.value ?? 'Selesai.'),
+                                        ),
+                                      ),
+                                    );
+                                    if (r is! Fail<String>) {
                                       _reload(partnerId);
                                     }
                                   },
