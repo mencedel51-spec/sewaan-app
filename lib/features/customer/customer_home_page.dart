@@ -49,7 +49,27 @@ IconData _categoryIcon(String name) {
   if (n.contains('acara') || n.contains('hiburan')) {
     return Icons.celebration;
   }
-  return Icons.home_repair_service;
+  if (n.contains('angkut')) return Icons.local_shipping;
+  if (n.contains('pengiriman') || n.contains('kirim')) {
+    return Icons.inventory_2;
+  }
+  if (n.contains('profesional')) return Icons.photo_camera;
+  if (n.contains('lainnya')) return Icons.apps;
+  if (n.contains('sewa barang') || n.contains('rental')) {
+    return Icons.chair;
+  }
+  if (n.contains('olahraga') || n.contains('silat')) {
+    return Icons.sports_martial_arts;
+  }
+  if (n.contains('hewan')) return Icons.pets;
+  if (n.contains('taman') || n.contains('pekarangan')) {
+    return Icons.yard;
+  }
+  if (n.contains('keamanan')) return Icons.shield;
+  if (n.contains('desain') || n.contains('kreatif')) {
+    return Icons.palette;
+  }
+  return Icons.apps;
 }
 
 class CustomerHomePage extends ConsumerStatefulWidget {
