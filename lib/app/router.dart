@@ -7,6 +7,7 @@
 //   /admin/*       -> dashboard, pengguna, mitra, kategori, pesanan, pengaduan
 // Penjaga rute (redirect) membaca peran dari provider auth —
 // halaman admin TIDAK bisa dibuka pelanggan/mitra (Phase 4 mengisi logika).
+import '../features/customer/share_faq_page.dart';
 import '../features/laundry/laundry_pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -206,6 +207,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'profil',
             builder: (_, _) => const CustomerProfilePage(),
+          ),
+          GoRoute(
+            path: 'bagikan-bantuan',
+            builder: (_, _) => const ShareFaqPage(),
           ),
           GoRoute(
             path: 'pesanan/:id',

@@ -205,9 +205,22 @@ class _OrdersListPageState extends State<OrdersListPage> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
-                            '${booking.bookingCode} \u00b7 ${formatJadwalIndonesia(booking.scheduledAt)}'
-                            '${reason == null ? '' : '\nAlasan: $reason'}',
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${booking.bookingCode} \u00b7 ${formatJadwalIndonesia(booking.scheduledAt)}'
+                                '${reason == null ? '' : '\nAlasan: $reason'}',
+                              ),
+                              if (booking.status == 'completed')
+                                TextButton.icon(
+                                  icon: const Icon(Icons.replay, size: 18),
+                                  label: const Text('Pesan Lagi'),
+                                  onPressed: () => context.push(
+                                    '/customer/checkout/${booking.partnerServiceId}',
+                                  ),
+                                ),
+                            ],
                           ),
                           isThreeLine: reason != null,
                           trailing: Column(

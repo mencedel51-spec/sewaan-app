@@ -312,12 +312,18 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () =>
-                        context.push('/customer/chat/bantuan'),
-                    icon: const Icon(Icons.support_agent),
-                    label: const Text('Bantuan'),
+                        context.push('/customer/bagikan-bantuan'),
+                    icon: const Icon(Icons.share),
+                    label: const Text('Bagikan & Bantuan'),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/customer/chat/bantuan'),
+              icon: const Icon(Icons.support_agent),
+              label: const Text('Chat Bantuan Admin'),
             ),
           ],
         ),

@@ -277,6 +277,27 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
                           },
                         ),
                 ),
+                if (widget.senderRole == 'partner')
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final quick in [
+                          'Saya berangkat',
+                          '5 menit lagi sampai',
+                          'Saya sudah sampai',
+                        ])
+                          ActionChip(
+                            label: Text(quick),
+                            onPressed: () {
+                              _controller.text = quick;
+                              _send();
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
                 SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),

@@ -8,6 +8,7 @@
 // database trigger, and the reviews are shown on the partner/service
 // detail pages.
 
+import '../../core/supabase_client.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/result.dart';
@@ -28,6 +29,7 @@ class _ReviewPageState extends State<ReviewPage> {
   final _comment = TextEditingController();
   late Future<Result<Booking>> _booking;
   int _rating = 5;
+  int _tip = 0;
   bool _busy = false;
   String? _error;
   String? _sent;
@@ -86,6 +88,14 @@ class _ReviewPageState extends State<ReviewPage> {
     if (r is Fail<String>) {
       setState(() => _error = r.message);
       return;
+    }
+    if (_tip > 0) {
+      try {
+        await SewaanSupabase.client
+            .from('bookings')
+            .update({'tip_amount': _tip})
+            .eq('id', booking.id);
+      } catch (_) {}
     }
     setState(() => _sent = 'Terima kasih! Penilaian Anda terkirim.');
   }
