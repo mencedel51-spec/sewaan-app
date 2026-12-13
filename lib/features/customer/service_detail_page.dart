@@ -1,3 +1,4 @@
+import '../../core/service_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:sewaan/widgets/guarantee_banner.dart';
@@ -218,8 +219,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Icon(
-                Icons.home_repair_service,
+              Icon(
+                sewaanServiceIcon(service.name),
                 size: 56,
                 color: SewaanColors.emerald,
               ),

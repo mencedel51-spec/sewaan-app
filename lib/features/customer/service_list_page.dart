@@ -1,3 +1,4 @@
+import '../../core/service_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -129,7 +130,7 @@ onRetry: () {
                 for (final service in visible)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.home_repair_service, color: SewaanColors.emerald),
+                      leading: Icon(sewaanServiceIcon(service.name), color: SewaanColors.emerald),
                       title: Text(sewaLabel(service.name)),
                       subtitle: Text(
                         '${service.description ?? 'Layanan ${service.name}'}${service.unitText != null ? ' \u00b7 ${service.unitText}' : ''}',

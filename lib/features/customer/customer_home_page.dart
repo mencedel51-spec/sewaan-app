@@ -249,7 +249,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                 final categories = snapshot.data ?? const [];
                 if (categories.isEmpty) {
                   return const SewaanEmptyState(
-                    icon: Icons.home_repair_service,
+                    icon: Icons.apps,
                     title: 'Belum ada layanan',
                     subtitle: 'Kategori layanan akan tampil di sini setelah admin mengaturnya.',
                   );
