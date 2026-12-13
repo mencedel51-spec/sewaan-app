@@ -253,7 +253,7 @@ class _SearchPageState extends State<SearchPage> {
                                     title: Text(c.name),
                                     subtitle: Text(c.description ?? ''),
                                     onTap: () => context.push(
-                                      '/customer/kategori/${c.slug}',
+                                      '/customer/kategori/${Uri.encodeComponent(c.slug)}',
                                     ),
                                   ),
                                 ),

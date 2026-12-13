@@ -295,7 +295,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
                       title: sewaLabel(category.name),
                       description: category.description ?? '',
                       onTap: () =>
-                          context.push('/customer/kategori/${category.slug}'),
+                          context.push('/customer/kategori/${Uri.encodeComponent(category.slug)}'),
                     );
                   },
                 );

@@ -112,7 +112,7 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'kategori/:slug',
             builder: (_, state) =>
-                ServiceListPage(categorySlug: state.pathParameters['slug']!),
+                ServiceListPage(categorySlug: Uri.decodeComponent(state.pathParameters['slug']!)),
           ),
           GoRoute(
             path: 'cari',
@@ -409,7 +409,7 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
     errorBuilder: (_, state) => Scaffold(
       appBar: AppBar(title: const Text('SEWAAN')),
       body: Center(
-        child: Text('Halaman tidak ditemukan: ${state.matchedLocation}'),
+        child: const Text('Halaman tidak ditemukan. Kembali ke Beranda ya.'),
       ),
     ),
   );
