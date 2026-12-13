@@ -214,8 +214,14 @@ class _AdminDisplaySettingsPageState
                     ),
                   )
                 else
-                  const Text(
-                    'Belum ada gambar banner - banner memakai warna emerald.',
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/banner/banner-5-ikon-sewan.jpg',
+                      height: 140,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 const SizedBox(height: 8),
                 Row(

@@ -209,11 +209,25 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               child: Stack(
                 alignment: Alignment.bottomCenter,
                 children: [
-                  Image.asset(
-                    'assets/banner/banner-5-ikon-sewan.jpg',
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                  ),
+                  if (_display.bannerImageUrl != null &&
+                      _display.bannerImageUrl!.isNotEmpty)
+                    Image.network(
+                      _display.bannerImageUrl!,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Image.asset(
+                            'assets/banner/banner-5-ikon-sewan.jpg',
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                          ),
+                    )
+                  else
+                    Image.asset(
+                      'assets/banner/banner-5-ikon-sewan.jpg',
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                    ),
                   Padding(
                     padding: const EdgeInsets.all(10),
                     child: FilledButton(
