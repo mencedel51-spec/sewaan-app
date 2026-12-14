@@ -677,18 +677,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ),
             ),
             const SizedBox(height: 12),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.local_laundry_service),
-                title: const Text('Laundry Antar Jemput'),
-                subtitle: const Text(
-                  'Tugas mitra laundry + kurir antar jemput.',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/partner/laundry'),
-              ),
-            ),
-            const SizedBox(height: 12),
             if (!auth.isLoggedIn)
               _notice(
                 context,
@@ -1031,6 +1019,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
           'Panduan Mitra Kontrakan',
           'Alur, biaya layanan, dan aturan',
           '/partner/kontrakan/panduan',
+        ),
+        _menu(
+          context,
+          Icons.local_laundry_service,
+          'Laundry Antar Jemput',
+          'Tugas mitra laundry + kurir antar jemput',
+          '/partner/laundry',
         ),
         _menu(
           context,
