@@ -537,6 +537,24 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
                                             ),
                                           ),
                                   ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16, 0, 16, 8,
+                                    ),
+                                    child: OutlinedButton.icon(
+                                      icon: const Icon(Icons.chat),
+                                      label: const Text(
+                                        'Kirim Pesan ke Mitra Ini',
+                                      ),
+                                      onPressed: () => _messagePartner(
+                                        context,
+                                        userId,
+                                        item['display_name']
+                                                as String? ??
+                                            'Mitra',
+                                      ),
+                                    ),
+                                  ),
                                   _docsSection(id),
                                   _statsSection(id),
                                 ],
@@ -669,6 +687,71 @@ class _DocImage extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+Future<void> _messagePartner(
+  BuildContext context,
+  String partnerUserId,
+  String name,
+) async {
+  final controller = TextEditingController();
+  final body = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Pesan ke $name'),
+      content: TextField(
+        controller: controller,
+        maxLines: 4,
+        decoration: const InputDecoration(
+          hintText: 'Tulis pesan admin untuk mitra ini...',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+          child: const Text('Kirim'),
+        ),
+      ],
+    ),
+  );
+  if (body == null || body.isEmpty || !context.mounted) return;
+  try {
+    final db = SewaanSupabase.client;
+    var conv = await db
+        .from('conversations')
+        .select('id')
+        .eq('kind', 'support')
+        .eq('customer_id', partnerUserId)
+        .maybeSingle();
+    conv ??= await db
+        .from('conversations')
+        .insert({'kind': 'support', 'customer_id': partnerUserId})
+        .select('id')
+        .single();
+    await db.from('chat_messages').insert({
+      'conversation_id': conv['id'],
+      'sender_id': SewaanSupabase.userId,
+      'sender_role': 'admin',
+      'body': body,
+    });
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Pesan terkirim ke $name.')),
+    );
+  } catch (_) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Pesan gagal terkirim. Coba lagi sebentar lagi.'),
       ),
     );
   }
