@@ -1022,6 +1022,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         ),
         _menu(
           context,
+          Icons.mark_chat_unread,
+          'Pesan dari Admin',
+          'Lihat dan balas pesan admin SEWAAN',
+          '/partner/chat/bantuan',
+        ),
+        _menu(
+          context,
           Icons.local_laundry_service,
           'Laundry Antar Jemput',
           'Tugas mitra laundry + kurir antar jemput',
