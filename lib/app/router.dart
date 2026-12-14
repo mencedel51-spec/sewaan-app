@@ -213,6 +213,10 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const ShareFaqPage(),
           ),
           GoRoute(
+            path: 'dompet',
+            builder: (_, _) => const WalletPage(),
+          ),
+          GoRoute(
             path: 'pesanan/:id',
             builder: (_, state) =>
                 BookingDetailByIdPage(bookingId: state.pathParameters['id']!),

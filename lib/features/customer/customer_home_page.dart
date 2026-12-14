@@ -326,6 +326,12 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
+              onPressed: () => context.push('/customer/dompet'),
+              icon: const Icon(Icons.account_balance_wallet),
+              label: const Text('Dompet Saldo'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
               onPressed: () => context.push('/customer/chat/bantuan'),
               icon: const Icon(Icons.support_agent),
               label: const Text('Chat Bantuan Admin'),
