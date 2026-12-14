@@ -653,6 +653,31 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
             const CreatorSupporterCard(),
             const SizedBox(height: 12),
             Card(
+              color: const Color(0xFFFFF3E0),
+              child: ListTile(
+                leading: const Icon(
+                  Icons.photo_camera,
+                  color: Color(0xFF006B4F),
+                ),
+                title: const Text(
+                  'Pasang Foto Profil',
+                  style: TextStyle(
+                    color: Color(0xFF172A35),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Foto profil membuat pelanggan percaya. '
+                  'Sekalian lengkapi layanan, tarif, dan '
+                  'nyalakan status Online agar pesanan masuk.',
+                  style: TextStyle(color: Color(0xFF172A35)),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/partner/profile'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
               child: ListTile(
                 leading: const Icon(Icons.local_laundry_service),
                 title: const Text('Laundry Antar Jemput'),
