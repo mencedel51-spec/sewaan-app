@@ -200,18 +200,21 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Divider(),
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Text(
                     'Statistik Mitra',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  const Spacer(),
                   Chip(
                     label: Text(
                       stats.eligible
                           ? 'Layak voucher pilot'
                           : 'Belum layak voucher pilot',
+                      style: const TextStyle(color: Color(0xFF172A35)),
                     ),
                     backgroundColor: stats.eligible
                         ? Colors.green.shade100

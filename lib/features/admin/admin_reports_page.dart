@@ -62,7 +62,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
           final rating = adminNum(p, 'rating_avg');
           final open = _openComplaintsFor(uid);
           final eligible = done >= 20 && rating >= 4.5 && open == 0;
-          return Card(margin: const EdgeInsets.symmetric(vertical: 4), child: ListTile(title: Text(adminStr(p, 'business_name')), subtitle: Text('Selesai: $done \u2022 Rating: $rating (${adminNum(p, 'rating_count')}) \u2022 Keluhan terbuka: $open'), trailing: Chip(label: Text(eligible ? 'Layak voucher pilot' : adminStr(p, 'status')), backgroundColor: eligible ? Colors.green.shade100 : null)));
+          return Card(margin: const EdgeInsets.symmetric(vertical: 4), child: ListTile(title: Text(adminStr(p, 'business_name')), subtitle: Text('Selesai: $done \u2022 Rating: $rating (${adminNum(p, 'rating_count')}) \u2022 Keluhan terbuka: $open'), trailing: Chip(label: Text(eligible ? 'Layak voucher pilot' : adminStr(p, 'status'), style: eligible ? const TextStyle(color: Color(0xFF172A35)) : null), backgroundColor: eligible ? Colors.green.shade100 : null)));
         }),
       ])),
     );
