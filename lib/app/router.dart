@@ -1,3 +1,4 @@
+import '../features/wallet_page.dart';
 // SEWAAN — Routing (go_router)
 // Struktur rute mengikuti peran (Phase 1 §3):
 //   /              -> splash + tentukan peran -> beranda peran
