@@ -57,6 +57,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   final _formKey = GlobalKey<FormState>();
   final _addressController = TextEditingController();
   final _notesController = TextEditingController();
+  bool _forOther = false;
+  bool _routine = false;
+  String _workMode = 'Di rumah pelanggan';
+  final _recipientController = TextEditingController();
   final _landmarkController = TextEditingController();
   late Future<PartnerService> _future;
 
@@ -243,9 +247,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
       longitude: _pinLng,
       housePhotoUrl: housePhotoUrl,
       scheduledAt: _scheduledAt,
-      notes: _notesController.text.trim().isEmpty
-          ? null
-          : _notesController.text.trim(),
+      notes: [
+        _notesController.text.trim(),
+        'Mode: $_workMode',
+        if (_forOther && _recipientController.text.trim().isNotEmpty)
+          'Untuk orang lain: ${_recipientController.text.trim()}',
+        if (_routine) 'Pesanan rutin tiap minggu.',
+      ].where((e) => e.isNotEmpty).join(' | '),
       landmark: _landmarkController.text.trim().isEmpty
           ? null
           : _landmarkController.text.trim(),
@@ -666,6 +674,54 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     icon: const Icon(Icons.add_a_photo),
                     label: const Text('Pilih Foto Depan Rumah'),
                   ),
+                const SizedBox(height: 16),
+                SwitchListTile(
+                  title: const Text('Pesanan ini untuk orang lain'),
+                  value: _forOther,
+                  onChanged: (v) => setState(() => _forOther = v),
+                ),
+                if (_forOther)
+                  TextFormField(
+                    controller: _recipientController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama, alamat, nomor HP penerima',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                SwitchListTile(
+                  title: const Text('Pesanan rutin tiap minggu'),
+                  subtitle: const Text(
+                    'Tetap lewat persetujuan mitra tiap pesanan.',
+                  ),
+                  value: _routine,
+                  onChanged: (v) => setState(() => _routine = v),
+                ),
+                const Text(
+                  'Mode layanan',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final mode in const [
+                      'Di rumah pelanggan',
+                      'Di rumah mitra/guru',
+                      'Online (Zoom/Meet)',
+                    ])
+                      ChoiceChip(
+                        label: Text(mode),
+                        selected: _workMode == mode,
+                        onSelected: (_) =>
+                            setState(() => _workMode = mode),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Jadwal: pilih tanggal dan jam mulai besok di '
+                  'catatan bila belum memilih; pengingat otomatis '
+                  'malam sebelumnya dan 1 jam sebelumnya.',
+                ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _notesController,

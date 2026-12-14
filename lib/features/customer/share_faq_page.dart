@@ -2,18 +2,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class ShareFaqPage extends StatelessWidget {
+class ShareFaqPage extends StatefulWidget {
   const ShareFaqPage({super.key});
+  @override
+  State<ShareFaqPage> createState() => _ShareFaqPageState();
+}
+
+class _ShareFaqPageState extends State<ShareFaqPage> {
+  bool _large = false;
 
   static const _link = 'https://mencedel51-spec.github.io/sewaan-app/';
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(_large ? 1.4 : 1.0),
+      ),
+      child: Scaffold(
       appBar: AppBar(title: const Text('Bagikan & Bantuan')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          SwitchListTile(
+            title: const Text('Mode tulisan besar'),
+            value: _large,
+            onChanged: (v) => setState(() => _large = v),
+          ),
+          const Text(
+            'Cara Pesan',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const Text(
+            '1. Pilih layanan di Beranda.\n'
+            '2. Pilih mitra, lihat harga dan ulasan.\n'
+            '3. Isi alamat, patokan, dan jadwal.\n'
+            '4. Bayar tunai setelah selesai atau QRIS.\n'
+            '5. Beri penilaian setelah pekerjaan beres. '
+            'Garansi 7 hari — kerjaan kurang beres? '
+            'Diperbaiki gratis.',
+          ),
+          const SizedBox(height: 16),
           const Text(
             'Bagikan SEWAAN ke warga Kampung Sewan. Satu aplikasi, '
             'semua kebutuhan.',
@@ -92,6 +121,7 @@ class ShareFaqPage extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }
