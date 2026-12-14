@@ -5,6 +5,7 @@
 // price the partner sets here is the price the consumer app shows for
 // that partner. Honest empty states when the catalogue is still empty.
 
+import '../../widgets/panduan_layanan.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/money.dart';
@@ -281,6 +282,28 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                                       _reload(partnerId);
                                     }
                                   },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.menu_book),
+                                  tooltip: 'Panduan Mitra',
+                                  onPressed: () => showDialog<void>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      content: SingleChildScrollView(
+                                        child: PanduanLayanan(
+                                          serviceName: name,
+                                          mitra: true,
+                                        ),
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.of(ctx).pop(),
+                                          child: const Text('Tutup'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.edit),

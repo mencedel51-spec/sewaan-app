@@ -1,3 +1,4 @@
+import '../../widgets/panduan_layanan.dart';
 import '../../core/service_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -240,7 +241,9 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              PanduanLayanan(serviceName: service.name, mitra: false),
+              const SizedBox(height: 8),
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 4),
                 child: const GuaranteeBanner(),
