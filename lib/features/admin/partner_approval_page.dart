@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'admin_guard.dart';
 
+import 'dart:typed_data';
+
 import '../../core/supabase_client.dart';
 
 // Statistik kinerja satu mitra, dibaca dari tabel bookings, reviews dan
@@ -593,6 +595,13 @@ extension _DocsSection on _PartnerApprovalPageState {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
+              if (!rows.any((r) => r['doc_type'] == 'selfie_ktp'))
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Selfie dengan KTP: belum diunggah mitra.',
+                  ),
+                ),
               Wrap(
                 spacing: 12,
                 runSpacing: 12,
@@ -630,10 +639,10 @@ class _DocImage extends StatelessWidget {
         children: [
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          FutureBuilder<String>(
+          FutureBuilder<Uint8List>(
             future: SewaanSupabase.client.storage
                 .from('partner_docs')
-                .createSignedUrl(storagePath, 600),
+                .download(storagePath),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const SizedBox(
@@ -642,19 +651,19 @@ class _DocImage extends StatelessWidget {
                 );
               }
               if (snap.hasError || snap.data == null) {
-                return const Text(
-                  'Gambar belum bisa dibuka. Tarik untuk muat ulang.',
+                return Text(
+                  'Gambar belum bisa dibuka sebagai admin. '
+                  'Pastikan masuk dengan akun admin, lalu tarik '
+                  'untuk muat ulang. (${snap.error ?? ''})',
                 );
               }
               return ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(
+                child: Image.memory(
                   snap.data!,
                   height: 110,
                   width: 160,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const Text('Gambar gagal dimuat.'),
                 ),
               );
             },
