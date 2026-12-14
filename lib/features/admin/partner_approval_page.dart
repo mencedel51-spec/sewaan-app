@@ -535,6 +535,7 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
                                             ),
                                           ),
                                   ),
+                                  _docsSection(id),
                                   _statsSection(id),
                                 ],
                               ),
@@ -544,6 +545,119 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
                       );
                     },
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Dokumen KTP + selfie KTP mitra untuk admin (bucket privat
+/// partner_docs, tautan bertanda tangan 10 menit). Tanpa akses
+/// publik.
+extension _DocsSection on _PartnerApprovalPageState {
+  Widget _docsSection(String partnerId) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: () async {
+        final rows = await SewaanSupabase.client
+            .from('partner_documents')
+            .select('doc_type, storage_path, status')
+            .eq('partner_id', partnerId);
+        return List<Map<String, dynamic>>.from(rows as List);
+      }(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text('Memuat dokumen KTP...'),
+          );
+        }
+        final rows = snap.data ?? [];
+        if (rows.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              'Dokumen KTP: belum diunggah mitra.',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Dokumen Verifikasi',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final doc in rows)
+                    _DocImage(
+                      label: doc['doc_type'] == 'ktp'
+                          ? 'KTP'
+                          : 'Selfie dengan KTP',
+                      storagePath:
+                          (doc['storage_path'] as String? ?? '')
+                              .replaceFirst('partner_docs/', ''),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _DocImage extends StatelessWidget {
+  const _DocImage({required this.label, required this.storagePath});
+  final String label;
+  final String storagePath;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 160,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          FutureBuilder<String>(
+            future: SewaanSupabase.client.storage
+                .from('partner_docs')
+                .createSignedUrl(storagePath, 600),
+            builder: (context, snap) {
+              if (snap.connectionState == ConnectionState.waiting) {
+                return const SizedBox(
+                  height: 100,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snap.hasError || snap.data == null) {
+                return const Text(
+                  'Gambar belum bisa dibuka. Tarik untuk muat ulang.',
+                );
+              }
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  snap.data!,
+                  height: 110,
+                  width: 160,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const Text('Gambar gagal dimuat.'),
+                ),
+              );
+            },
           ),
         ],
       ),
