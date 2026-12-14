@@ -43,17 +43,6 @@ double contrast(Color a, Color b) {
 
 String hex(Color c) =>
     '#${(c.toARGB32()).toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
-Color _labelColor(WidgetTester tester, Finder buttonFinder) {
-  final textFinder = find.descendant(
-    of: buttonFinder,
-    matching: find.byType(Text),
-  );
-  final t = tester.widget<Text>(textFinder);
-  final c = t.style?.color;
-  if (c != null) return c;
-  return DefaultTextStyle.of(tester.element(textFinder)).style.color!;
-}
-
 ThemeData _withFont(ThemeData t) =>
     t.copyWith(textTheme: t.textTheme.apply(fontFamily: 'DejaVuSans'));
 
