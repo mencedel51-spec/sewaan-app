@@ -673,7 +673,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
                   style: TextStyle(color: Color(0xFF172A35)),
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/partner/profile'),
+                onTap: () => context.push('/partner/profil'),
               ),
             ),
             const SizedBox(height: 12),
