@@ -73,6 +73,12 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
         Text('Total: ${idr(adminNum(o, 'total_price'))}'),
         Text('Pembayaran: ${labelMetodeBayar(adminStr(o, 'payment_method'))} \u2022 ${adminStr(o, 'payment_status')}'),
         Text('Dibuat: ${adminDate(adminStr(o, 'created_at'))}'),
+        if (adminStr(o, 'cancel_reason').isNotEmpty)
+          Text('Alasan batal/tolak: ${adminStr(o, 'cancel_reason')}'),
+        if (o['cancel_conflict_proven'] == true)
+          const Text('Bentrok jadwal: TERBUKTI sistem (tanpa sanksi)'),
+        if (o['cancel_needs_admin_review'] == true)
+          const Text('PERLU DITINJAU ADMIN: pembatalan/penolakan mitra', style: TextStyle(fontWeight: FontWeight.bold)),
         const SizedBox(height: 12),
         const Text('Linimasa status:', style: TextStyle(fontWeight: FontWeight.bold)),
         if (history.isEmpty) const Text('Belum ada riwayat status.')

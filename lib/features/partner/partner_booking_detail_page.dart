@@ -28,6 +28,8 @@ import '../booking/accept_gate.dart';
 import '../booking/booking_location.dart';
 import '../booking/booking_timeline.dart';
 import '../booking/cash_confirmation_section.dart';
+import '../booking/completion_page.dart';
+import '../booking/receipt_page.dart';
 import '../booking/order_help.dart';
 import '../chat/chat_service.dart';
 import 'partner_chat_button.dart';
@@ -84,8 +86,7 @@ class PartnerBookingDetailPage extends StatefulWidget {
       _PartnerBookingDetailPageState();
 }
 
-class _PartnerBookingDetailPageState
-    extends State<PartnerBookingDetailPage> {
+class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
   final _repo = PartnerRepository();
   late Future<_Loaded> _future;
   String? _busyAction;
@@ -190,12 +191,11 @@ class _PartnerBookingDetailPageState
   /// menandainya di checkout (migrasi 0021 — lebih akurat daripada
   /// alamat tertulis), alamat tertulis bila tidak ada pin.
   /// null bila tidak ada alamat.
-  String? _navigationDestination(Booking booking) =>
-      navigationDestination(
-        latitude: booking.latitude,
-        longitude: booking.longitude,
-        address: booking.addressSnapshot,
-      );
+  String? _navigationDestination(Booking booking) => navigationDestination(
+    latitude: booking.latitude,
+    longitude: booking.longitude,
+    address: booking.addressSnapshot,
+  );
 
   Future<void> _openNavigation(Booking booking) async {
     final destination = _navigationDestination(booking);
@@ -218,9 +218,52 @@ class _PartnerBookingDetailPageState
   /// alasan ini yang diterima pelanggan di notifikasi penolakan.
   /// Batal di dialog = tidak ada transisi.
   Future<void> _reject() async {
-    final reason = await askRejectReason(context);
+    final reason = await askRejectReason(
+      context,
+      categories: partnerCancelReasons,
+      allowRescheduleProposal: true,
+      fieldLabel: 'Keterangan tambahan (opsional)',
+      hint: 'cth: ada pesanan lain di jam yang sama',
+    );
     if (reason == null) return;
     await _transition('rejected', note: reason);
+  }
+
+  /// Pembatalan beralasan (15 Des 2026): mitra boleh membatalkan
+  /// pesanan yang sudah diterima, wajib alasan terkunci. Bentrok
+  /// terbukti sistem = tanpa sanksi; tidak terbukti ditinjau admin.
+  Future<void> _cancel() async {
+    final reason = await askRejectReason(
+      context,
+      title: 'Batalkan pesanan',
+      description:
+          'Pelanggan diberi tahu alasan ini. Alasan jadwal bentrok '
+          'diperiksa sistem: terbukti bentrok tidak kena sanksi, '
+          'tidak terbukti ditinjau admin.',
+      categories: partnerCancelReasons,
+      allowRescheduleProposal: true,
+      fieldLabel: 'Keterangan tambahan (opsional)',
+      hint: 'cth: ada pesanan lain di jam yang sama',
+      confirmLabel: 'Batalkan Pesanan',
+    );
+    if (reason == null) return;
+    await _transition('cancelled', note: reason);
+  }
+
+  /// Selesai wajib bukti (15 Des 2026): foto sebelum/sesudah +
+  /// tanda tangan serah terima, ditegakkan juga di server.
+  Future<void> _complete() async {
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CompletionPage(bookingId: widget.bookingId),
+      ),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Udah rengse! Pesananmu selesai.')),
+      );
+      _reload();
+    }
   }
 
   /// Chat Pelanggan (perintah Riki 11 Des 2026 17:09 WIB): mitra
@@ -278,7 +321,8 @@ class _PartnerBookingDetailPageState
     final destination = _navigationDestination(booking);
     // Phase 17 (gate Terima): pesanan QRIS/transfer belum diklaim
     // pelanggan tidak bisa diterima mitra. Tunai tidak kena gate.
-    final acceptBlocked = booking.status == 'pending' &&
+    final acceptBlocked =
+        booking.status == 'pending' &&
         acceptBlockedByPayment(
           paymentMethod: booking.paymentMethod,
           hasPaymentRow: loaded.hasPaymentRow,
@@ -292,10 +336,7 @@ class _PartnerBookingDetailPageState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
                 color: color.withOpacity(0.12),
                 borderRadius: BorderRadius.circular(12),
@@ -325,10 +366,7 @@ class _PartnerBookingDetailPageState
             if (booking.paymentMethod == 'cash' &&
                 booking.status == 'completed') ...[
               const SizedBox(height: 8),
-              CashConfirmationSection(
-                bookingId: booking.id,
-                isPartner: true,
-              ),
+              CashConfirmationSection(bookingId: booking.id, isPartner: true),
             ],
             if (booking.paymentMethod == 'qris' &&
                 booking.status == 'completed')
@@ -503,10 +541,7 @@ class _PartnerBookingDetailPageState
                     center: LatLng(booking.latitude!, booking.longitude!),
                     markers: [
                       homeMarker(
-                        point: LatLng(
-                          booking.latitude!,
-                          booking.longitude!,
-                        ),
+                        point: LatLng(booking.latitude!, booking.longitude!),
                         label: 'Rumah pelanggan',
                       ),
                     ],
@@ -539,8 +574,9 @@ class _PartnerBookingDetailPageState
                 width: double.infinity,
                 height: 52,
                 child: OutlinedButton.icon(
-                  onPressed:
-                      _openingChat ? null : () => _openCustomerChat(booking),
+                  onPressed: _openingChat
+                      ? null
+                      : () => _openCustomerChat(booking),
                   icon: const Icon(Icons.chat),
                   label: Text(
                     _openingChat ? 'Membuka chat...' : 'Chat Pelanggan',
@@ -565,10 +601,7 @@ class _PartnerBookingDetailPageState
                   icon: const Icon(Icons.support_agent),
                   label: const Text(
                     'Butuh Bantuan',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -610,20 +643,40 @@ class _PartnerBookingDetailPageState
                       child: const Text('Tolak'),
                     ),
                   ],
-                  if (booking.status == 'accepted')
+                  if (booking.status == 'accepted') ...[
                     FilledButton(
                       onPressed: () => _transition('on_the_way'),
                       child: const Text('Berangkat'),
                     ),
-                  if (booking.status == 'on_the_way')
+                    OutlinedButton(
+                      onPressed: () => _cancel(),
+                      child: const Text('Batalkan'),
+                    ),
+                  ],
+                  if (booking.status == 'on_the_way') ...[
                     FilledButton(
                       onPressed: () => _transition('in_progress'),
                       child: const Text('Mulai kerja'),
                     ),
+                    OutlinedButton(
+                      onPressed: () => _cancel(),
+                      child: const Text('Batalkan'),
+                    ),
+                  ],
                   if (booking.status == 'in_progress')
                     FilledButton(
-                      onPressed: () => _transition('completed'),
+                      onPressed: () => _complete(),
                       child: const Text('Selesai'),
+                    ),
+                  if (booking.status == 'completed')
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ReceiptPage(booking: booking),
+                        ),
+                      ),
+                      icon: const Icon(Icons.receipt_long),
+                      label: const Text('Lihat Struk'),
                     ),
                 ],
               ),

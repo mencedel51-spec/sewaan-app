@@ -1,5 +1,6 @@
 import '../../core/supabase_client.dart';
 import '../../widgets/partner_avatar.dart';
+
 import 'package:flutter/material.dart';
 
 import '../maps/partner_location_card.dart';
@@ -9,6 +10,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
+import '../../core/work_hours.dart';
+
+import 'package:cached_network_image/cached_network_image.dart';
+
 import '../../core/result.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/service.dart';
@@ -107,12 +112,66 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
                   style: TextStyle(color: SewaanColors.emerald),
                 ),
               ],
+              if (parseWorkHours(partner?.workHours) != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Jam kerja: '
+                  '${workHoursSummary(parseWorkHours(partner!.workHours)!)}',
+                  textAlign: TextAlign.center,
+                ),
+              ],
               if (partner?.bio != null && partner!.bio!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(partner.bio!),
                 PartnerRatingCard(
                   partnerId: partner.profileId,
                   partnerUserId: partner.userId,
+                ),
+              ],
+              if (partner != null && partner.galleryUrls.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  'Galeri Hasil Kerja',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 140,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: partner.galleryUrls.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
+                    itemBuilder: (context, i) => GestureDetector(
+                      onTap: () => showDialog(
+                        context: context,
+                        builder: (_) => Dialog(
+                          insetPadding: const EdgeInsets.all(16),
+                          child: InteractiveViewer(
+                            child: CachedNetworkImage(
+                              imageUrl: partner.galleryUrls[i],
+                              errorWidget: (_, _, _) => const Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Text('Foto tidak bisa dimuat.'),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: CachedNetworkImage(
+                          imageUrl: partner.galleryUrls[i],
+                          width: 180,
+                          height: 140,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, _, _) => const SizedBox(
+                            width: 180,
+                            child: Center(child: Icon(Icons.broken_image)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 20),
@@ -171,7 +230,6 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
   }
 }
 
-
 class _FavoriteHideButtons extends StatefulWidget {
   const _FavoriteHideButtons({required this.partnerId});
   final String partnerId;
@@ -204,9 +262,8 @@ class _FavoriteHideButtonsState extends State<_FavoriteHideButtons> {
         if (table.contains('favorite')) _fav = !current;
         if (table.contains('hidden')) _hidden = !current;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(label)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(label)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

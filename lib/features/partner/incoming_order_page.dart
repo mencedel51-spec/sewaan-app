@@ -440,22 +440,17 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
     if (last != null && last.bookingId == widget.bookingId) {
       _cycleStartedAt = last.startedAt;
     }
-    PartnerOrderNotifier.instance.lastAlertCycle.addListener(
-      _onAlertCycle,
-    );
+    PartnerOrderNotifier.instance.lastAlertCycle.addListener(_onAlertCycle);
     _future = _load();
-    _countdownTimer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) {
-        if (!mounted) return;
-        setState(() {
-          _remaining = remainingInCycle(
-            cycleStartedAt: _cycleStartedAt,
-            now: DateTime.now(),
-          );
-        });
-      },
-    );
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        _remaining = remainingInCycle(
+          cycleStartedAt: _cycleStartedAt,
+          now: DateTime.now(),
+        );
+      });
+    });
     // Pesanan bisa berubah dari tempat lain (diterima dari notifikasi
     // lain, ditolak, dibatalkan pelanggan) — periksa tiap 5 detik dan
     // tinggalkan layar ini bila sudah tidak pending. Gagal memuat
@@ -525,9 +520,8 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
             LatLng(pos.latitude, pos.longitude),
             LatLng(booking.latitude!, booking.longitude!),
           );
-          distanceLabel = LiveLocationService.formatDistanceKm(
-            km,
-          ).replaceAll('.', ',');
+          distanceLabel = LiveLocationService.formatDistanceKm(km)
+              .replaceAll('.', ',');
         }
       }
     } catch (_) {
@@ -582,16 +576,14 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
     if (!mounted) return;
     setState(() => _busyAction = null);
     if (r is Fail<void>) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(r.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(r.message)));
       return;
     }
     await PartnerOrderNotifier.instance.cancelNewOrder(widget.bookingId);
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Pesanan diterima.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Pesanan diterima.')));
     context.pushReplacement(partnerBookingDetailRoute(widget.bookingId));
   }
 
@@ -600,7 +592,11 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       context,
       description:
           'Pesanan ditandai ditolak dan pelanggan diberi tahu. Alasan '
-          'wajib diisi.',
+          'wajib dipilih.',
+      categories: partnerCancelReasons,
+      allowRescheduleProposal: true,
+      fieldLabel: 'Keterangan tambahan (opsional)',
+      hint: 'cth: ada pesanan lain di jam yang sama',
     );
     if (reason == null || !mounted) return;
     setState(() => _busyAction = 'rejected');
@@ -612,24 +608,20 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
     if (!mounted) return;
     setState(() => _busyAction = null);
     if (r is Fail<void>) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(r.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(r.message)));
       return;
     }
     await PartnerOrderNotifier.instance.cancelNewOrder(widget.bookingId);
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Pesanan ditolak.')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Pesanan ditolak.')));
     context.pop();
   }
 
   @override
   void dispose() {
-    PartnerOrderNotifier.instance.lastAlertCycle.removeListener(
-      _onAlertCycle,
-    );
+    PartnerOrderNotifier.instance.lastAlertCycle.removeListener(_onAlertCycle);
     _countdownTimer?.cancel();
     _statusTimer?.cancel();
     super.dispose();
@@ -665,9 +657,8 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
               ),
               onAccept: _accept,
               onReject: _reject,
-              onOpenDetail: () => context.push(
-                partnerBookingDetailRoute(widget.bookingId),
-              ),
+              onOpenDetail: () =>
+                  context.push(partnerBookingDetailRoute(widget.bookingId)),
             ),
           );
         },

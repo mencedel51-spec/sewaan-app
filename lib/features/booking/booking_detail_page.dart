@@ -2,6 +2,7 @@
 // Status diubah HANYA lewat transition_booking() — tombol di sini
 // memanggil BookingRepository.transition(), bukan update langsung.
 import 'cash_confirmation_section.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,6 +13,8 @@ import '../../app/app_flavor.dart';
 import '../../core/errors.dart';
 import '../../data/models/booking.dart';
 import 'booking_timeline.dart';
+import 'receipt_page.dart';
+import '../partner/reject_reason.dart';
 import 'order_help.dart';
 import '../maps/live_tracking_section.dart';
 import '../../data/repositories/booking_repository.dart';
@@ -134,10 +137,7 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             if (_booking.paymentMethod == 'cash' &&
                 _booking.status == 'completed') ...[
               const SizedBox(height: 12),
-              CashConfirmationSection(
-                bookingId: _booking.id,
-                isPartner: false,
-              ),
+              CashConfirmationSection(bookingId: _booking.id, isPartner: false),
             ],
             const SizedBox(height: 16),
             BookingTimeline(
@@ -238,17 +238,12 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                 height: 52,
                 child: OutlinedButton.icon(
                   onPressed: () => context.push(
-                    helpChatRouteFor(
-                      isPartner: AppFlavorConfig.isPartner,
-                    ),
+                    helpChatRouteFor(isPartner: AppFlavorConfig.isPartner),
                   ),
                   icon: const Icon(Icons.support_agent),
                   label: const Text(
                     'Butuh Bantuan',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -259,11 +254,48 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             ],
             const SizedBox(height: 24),
             // Tombol aksi tampil sesuai status + peran (Phase 8 melengkapi).
+            if (_booking.status == 'completed') ...[
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ReceiptPage(booking: _booking),
+                    ),
+                  ),
+                  icon: const Icon(Icons.receipt_long),
+                  label: const Text(
+                    'Lihat Struk',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (_booking.status == 'pending' || _booking.status == 'accepted')
               PrimaryButton(
                 label: 'Batalkan Pesanan',
-                onPressed: () =>
-                    _transition('cancelled', note: 'Dibatalkan pelanggan'),
+                onPressed: () async {
+                  // Pembatalan beralasan (15 Des 2026): alasan wajib
+                  // dipilih, tercatat untuk mitra + admin.
+                  final reason = await askRejectReason(
+                    context,
+                    title: 'Batalkan pesanan',
+                    description: 'Mitra diberi tahu alasan ini.',
+                    categories: const [
+                      'Jadwal berubah',
+                      'Berubah pikiran',
+                      'Salah pesan',
+                      'Lainnya',
+                    ],
+                    fieldLabel: 'Keterangan tambahan (opsional)',
+                    hint: 'cth: ada keperluan mendadak',
+                    confirmLabel: 'Batalkan Pesanan',
+                  );
+                  if (reason == null) return;
+                  await _transition('cancelled', note: reason);
+                },
                 isLoading: _loading,
               ),
           ],

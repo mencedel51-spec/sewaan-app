@@ -11,7 +11,9 @@ import 'package:flutter/material.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../customer/gender_sections.dart';
+import 'partner_gallery_section.dart';
 import 'partner_photo_section.dart';
+import 'work_hours_section.dart';
 import 'partner_radius_control.dart';
 import 'payout_account_section.dart';
 
@@ -75,8 +77,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
             _loaded = true;
             _name.text = (profile['display_name'] as String?) ?? '';
             _bio.text = (profile['bio'] as String?) ?? '';
-            _radius =
-                (profile['max_service_radius_km'] as num?)?.toDouble();
+            _radius = (profile['max_service_radius_km'] as num?)?.toDouble();
             _acceptedGender =
                 profile['accepted_customer_gender'] as String? ?? 'all';
           }
@@ -99,8 +100,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
               ),
               const SizedBox(height: 12),
               PartnerPhotoSection(
-                displayName:
-                    (profile['display_name'] as String?) ?? 'Mitra',
+                displayName: (profile['display_name'] as String?) ?? 'Mitra',
               ),
               const SizedBox(height: 12),
               TextField(
@@ -134,8 +134,23 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 },
               ),
               const SizedBox(height: 12),
-              PayoutAccountSection(
+              PayoutAccountSection(partnerProfileId: profile['id'] as String),
+              const SizedBox(height: 12),
+              // Galeri Hasil Kerja (15 Des 2026): foto kerja nyata
+              // yang dilihat pelanggan di Detail Mitra.
+              PartnerGallerySection(
                 partnerProfileId: profile['id'] as String,
+                initialUrls:
+                    (profile['gallery_urls'] as List?)
+                        ?.map((e) => e.toString())
+                        .toList() ??
+                    const [],
+              ),
+              const SizedBox(height: 12),
+              // Jam kerja + hari libur (15 Des 2026).
+              WorkHoursSection(
+                partnerProfileId: profile['id'] as String,
+                initialWorkHours: profile['work_hours'] as String?,
               ),
               const SizedBox(height: 12),
               FilledButton(

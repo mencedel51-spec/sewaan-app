@@ -20,6 +20,7 @@ import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../booking/accept_gate.dart';
+import '../booking/completion_page.dart';
 import '../booking/order_help.dart';
 import 'reject_reason.dart';
 
@@ -82,8 +83,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
         }
       }
       final endedIds = orders.value
-          .where((b) =>
-              b['status'] == 'cancelled' || b['status'] == 'rejected')
+          .where((b) => b['status'] == 'cancelled' || b['status'] == 'rejected')
           .map((b) => b['id'] as String)
           .toList();
       if (endedIds.isNotEmpty) {
@@ -142,9 +142,53 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   /// 'Mitra: rejected' (bukti live 11 Des 03:07 WIB). Batal di dialog
   /// = tidak ada transisi.
   Future<void> _reject(Map<String, dynamic> booking) async {
-    final reason = await askRejectReason(context);
+    final reason = await askRejectReason(
+      context,
+      categories: partnerCancelReasons,
+      allowRescheduleProposal: true,
+      fieldLabel: 'Keterangan tambahan (opsional)',
+      hint: 'cth: ada pesanan lain di jam yang sama',
+    );
     if (reason == null) return;
     await _transition(booking, 'rejected', note: reason);
+  }
+
+  /// Pembatalan beralasan dari daftar (15 Des 2026): sama seperti
+  /// Detail — wajib alasan terkunci, bentrok diverifikasi sistem.
+  Future<void> _cancel(Map<String, dynamic> booking) async {
+    final reason = await askRejectReason(
+      context,
+      title: 'Batalkan pesanan',
+      description:
+          'Pelanggan diberi tahu alasan ini. Alasan jadwal bentrok '
+          'diperiksa sistem: terbukti bentrok tidak kena sanksi, '
+          'tidak terbukti ditinjau admin.',
+      categories: partnerCancelReasons,
+      allowRescheduleProposal: true,
+      fieldLabel: 'Keterangan tambahan (opsional)',
+      hint: 'cth: ada pesanan lain di jam yang sama',
+      confirmLabel: 'Batalkan Pesanan',
+    );
+    if (reason == null) return;
+    await _transition(booking, 'cancelled', note: reason);
+  }
+
+  /// Selesai wajib bukti foto + tanda tangan (15 Des 2026).
+  Future<void> _complete(Map<String, dynamic> booking) async {
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CompletionPage(bookingId: booking['id'] as String),
+      ),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Udah rengse! Pesananmu selesai.')),
+      );
+      final profile = await _repo.myProfile();
+      if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
+        _load(profile.value!['id'] as String);
+      }
+    }
   }
 
   @override
@@ -259,7 +303,8 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
     // pembayaran yang tercatat, UI tidak memblokir — database tetap
     // menegakkan gate.
     final bookingId = b['id'] as String;
-    final acceptBlocked = status == 'pending' &&
+    final acceptBlocked =
+        status == 'pending' &&
         acceptBlockedByPayment(
           paymentMethod: b['payment_method'] as String?,
           hasPaymentRow: _claims.containsKey(bookingId),
@@ -284,7 +329,9 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
               ],
             ),
             const SizedBox(height: 4),
-            Text('Jadwal: ${formatJadwalDariIso(b['scheduled_at'] as String?)}'),
+            Text(
+              'Jadwal: ${formatJadwalDariIso(b['scheduled_at'] as String?)}',
+            ),
             Text(
               'Total: ${formatRupiah((b['total_price'] as num?)?.toInt() ?? 0)}'
               '  -  Bayar: ${labelMetodeBayar(b['payment_method'] as String?)}',
@@ -328,9 +375,8 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                   spacing: 8,
                   children: [
                     OutlinedButton(
-                      onPressed: () => context.push(
-                        '/partner/pesanan/${b['id']}',
-                      ),
+                      onPressed: () =>
+                          context.push('/partner/pesanan/${b['id']}'),
                       child: const Text('Detail'),
                     ),
                     // Tombol Butuh Bantuan (Phase 11): satu ketukan
@@ -338,9 +384,8 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                     // AKTIF; pesanan selesai/batal memakai Pengaduan.
                     if (shouldShowHelpButton(status))
                       OutlinedButton.icon(
-                        onPressed: () => context.push(
-                          helpChatRouteFor(isPartner: true),
-                        ),
+                        onPressed: () =>
+                            context.push(helpChatRouteFor(isPartner: true)),
                         icon: const Icon(Icons.support_agent),
                         label: const Text('Butuh Bantuan'),
                       ),
@@ -356,19 +401,29 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                         child: const Text('Tolak'),
                       ),
                     ],
-                    if (status == 'accepted')
+                    if (status == 'accepted') ...[
                       FilledButton(
                         onPressed: () => _transition(b, 'on_the_way'),
                         child: const Text('Berangkat'),
                       ),
-                    if (status == 'on_the_way')
+                      OutlinedButton(
+                        onPressed: () => _cancel(b),
+                        child: const Text('Batalkan'),
+                      ),
+                    ],
+                    if (status == 'on_the_way') ...[
                       FilledButton(
                         onPressed: () => _transition(b, 'in_progress'),
                         child: const Text('Mulai kerja'),
                       ),
+                      OutlinedButton(
+                        onPressed: () => _cancel(b),
+                        child: const Text('Batalkan'),
+                      ),
+                    ],
                     if (status == 'in_progress')
                       FilledButton(
-                        onPressed: () => _transition(b, 'completed'),
+                        onPressed: () => _complete(b),
                         child: const Text('Selesai'),
                       ),
                   ],

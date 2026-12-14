@@ -44,6 +44,15 @@ class Booking {
   /// (migrasi 0041); null = menunggu pencairan.
   final DateTime? payoutAt;
 
+  /// Alasan pembatalan/penolakan tercatat (0063 mengisi juga untuk
+  /// rejected). null untuk pesanan aktif/selesai.
+  final String? cancelReason;
+
+  /// Bentrok jadwal terbukti sistem (0063): true = tanpa sanksi,
+  /// false = tidak terbukti, null = bukan alasan bentrok.
+  final bool? cancelConflictProven;
+  final bool cancelNeedsAdminReview;
+
   const Booking({
     required this.id,
     required this.bookingCode,
@@ -68,6 +77,9 @@ class Booking {
     this.completedAt,
     this.payoutAt,
     this.housePhotoUrl,
+    this.cancelReason,
+    this.cancelConflictProven,
+    this.cancelNeedsAdminReview = false,
   });
 
   /// Label status Bahasa Indonesia (selalu tampil bersama warna).
@@ -109,11 +121,14 @@ class Booking {
     notes: json['notes'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
     payoutAt: json['payout_at'] == null
-          ? null
-          : DateTime.parse(json['payout_at'] as String),
-      completedAt: json['completed_at'] == null
+        ? null
+        : DateTime.parse(json['payout_at'] as String),
+    completedAt: json['completed_at'] == null
         ? null
         : DateTime.parse(json['completed_at'] as String),
     housePhotoUrl: json['house_photo_url'] as String?,
+    cancelReason: json['cancel_reason'] as String?,
+    cancelConflictProven: json['cancel_conflict_proven'] as bool?,
+    cancelNeedsAdminReview: json['cancel_needs_admin_review'] as bool? ?? false,
   );
 }

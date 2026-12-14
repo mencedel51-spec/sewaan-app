@@ -22,13 +22,42 @@ String? normalizeRejectReason(String? input) {
   return reason;
 }
 
-/// Catatan yang dikirim ke transition_booking. Penolakan wajib alasan
-/// asli; status lain memakai label default.
+/// Pilihan alasan pembatalan/penolakan mitra TERKUNCI (Riki 9 Des
+/// 2026). 'Jadwal bentrok' diverifikasi sistem di migrasi 0063:
+/// terbukti = tanpa sanksi, tidak terbukti = ditinjau admin.
+const partnerCancelReasons = [
+  'Jadwal bentrok',
+  'Alamat tidak ditemukan',
+  'Pelanggan tidak bisa dihubungi',
+  'Lainnya',
+];
+
+/// Susun catatan alasan: kategori terkunci di depan (dibaca server
+/// untuk verifikasi bentrok), lalu keterangan bebas dan usulan
+/// jadwal ulang bila mitra mengisinya.
+String composeCancelReason({
+  required String category,
+  String? detail,
+  String? rescheduleProposal,
+}) {
+  final parts = <String>[category.trim()];
+  final d = detail?.trim();
+  if (d != null && d.isNotEmpty) parts.add(d);
+  final r = rescheduleProposal?.trim();
+  if (r != null && r.isNotEmpty) parts.add('Usulan jadwal ulang: $r');
+  return parts.join(' — ');
+}
+
+/// Catatan yang dikirim ke transition_booking. Penolakan dan
+/// pembatalan oleh mitra wajib alasan asli; status lain memakai
+/// label default.
 String transitionNote({required String toStatus, String? reason}) {
-  if (toStatus == 'rejected') {
+  if (toStatus == 'rejected' || toStatus == 'cancelled') {
     final ok = normalizeRejectReason(reason);
     if (ok == null) {
-      throw ArgumentError('Penolakan wajib alasan yang diisi mitra.');
+      throw ArgumentError(
+        'Penolakan/pembatalan wajib alasan yang diisi mitra.',
+      );
     }
     return ok;
   }
@@ -53,6 +82,14 @@ Future<String?> askRejectReason(
   String fieldLabel = 'Alasan penolakan (wajib)',
   String hint = 'cth: jadwal bentrok',
   String confirmLabel = 'Tolak Pesanan',
+
+  /// Bila diisi: pilihan kategori wajib dipilih dulu (alasan
+  /// terkunci mitra/pelanggan), keterangan bebas menjadi pelengkap.
+  List<String>? categories,
+
+  /// Mitra boleh mengusulkan jadwal ulang (tercatat di alasan yang
+  /// diterima pelanggan + riwayat pesanan).
+  bool allowRescheduleProposal = false,
 }) async {
   final reason = await showDialog<String>(
     context: context,
@@ -62,6 +99,8 @@ Future<String?> askRejectReason(
       fieldLabel: fieldLabel,
       hint: hint,
       confirmLabel: confirmLabel,
+      categories: categories,
+      allowRescheduleProposal: allowRescheduleProposal,
     ),
   );
   return normalizeRejectReason(reason);
@@ -74,6 +113,8 @@ class _RejectReasonDialog extends StatefulWidget {
     required this.fieldLabel,
     required this.hint,
     required this.confirmLabel,
+    this.categories,
+    this.allowRescheduleProposal = false,
   });
 
   final String title;
@@ -81,6 +122,8 @@ class _RejectReasonDialog extends StatefulWidget {
   final String fieldLabel;
   final String hint;
   final String confirmLabel;
+  final List<String>? categories;
+  final bool allowRescheduleProposal;
 
   @override
   State<_RejectReasonDialog> createState() => _RejectReasonDialogState();
@@ -88,37 +131,99 @@ class _RejectReasonDialog extends StatefulWidget {
 
 class _RejectReasonDialogState extends State<_RejectReasonDialog> {
   final _reasonController = TextEditingController();
+  final _rescheduleController = TextEditingController();
+  String? _category;
 
   @override
   void dispose() {
     _reasonController.dispose();
+    _rescheduleController.dispose();
     super.dispose();
+  }
+
+  bool get _canConfirm {
+    if (widget.categories != null) {
+      if (_category == null) return false;
+      // 'Lainnya' tetap wajib keterangan bebas.
+      if (_category == 'Lainnya' && _reasonController.text.trim().isEmpty) {
+        return false;
+      }
+      return true;
+    }
+    return _reasonController.text.trim().isNotEmpty;
+  }
+
+  String get _composed {
+    if (widget.categories != null && _category != null) {
+      return composeCancelReason(
+        category: _category!,
+        detail: _reasonController.text,
+        rescheduleProposal: widget.allowRescheduleProposal
+            ? _rescheduleController.text
+            : null,
+      );
+    }
+    return _reasonController.text.trim();
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.description != null) ...[
-            Text(widget.description!),
-            const SizedBox(height: 12),
-          ],
-          TextField(
-            controller: _reasonController,
-            autofocus: true,
-            maxLines: 2,
-            decoration: InputDecoration(
-              labelText: widget.fieldLabel,
-              hintText: widget.hint,
-              border: const OutlineInputBorder(),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (widget.description != null) ...[
+              Text(widget.description!),
+              const SizedBox(height: 12),
+            ],
+            if (widget.categories != null) ...[
+              const Text(
+                'Pilih alasan (wajib):',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in widget.categories!)
+                    ChoiceChip(
+                      label: Text(c),
+                      selected: _category == c,
+                      onSelected: (_) => setState(() => _category = c),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _reasonController,
+              autofocus: true,
+              maxLines: 2,
+              decoration: InputDecoration(
+                labelText: widget.fieldLabel,
+                hintText: widget.hint,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
             ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ],
+            if (widget.allowRescheduleProposal) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _rescheduleController,
+                maxLines: 1,
+                decoration: const InputDecoration(
+                  labelText: 'Usulan jadwal ulang (opsional)',
+                  hintText: 'cth: besok jam 09.00',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -126,10 +231,9 @@ class _RejectReasonDialogState extends State<_RejectReasonDialog> {
           child: const Text('Batal'),
         ),
         FilledButton(
-          onPressed: _reasonController.text.trim().isEmpty
-              ? null
-              : () => Navigator.of(context)
-                  .pop(_reasonController.text.trim()),
+          onPressed: _canConfirm
+              ? () => Navigator.of(context).pop(_composed)
+              : null,
           child: Text(widget.confirmLabel),
         ),
       ],

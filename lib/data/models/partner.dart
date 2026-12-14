@@ -36,6 +36,13 @@ class Partner {
   final String acceptedCustomerGender;
   final String? avatarUrl;
 
+  /// Jam kerja JSON per hari (0062, tampil via view 0063).
+  /// null = belum diatur mitra.
+  final String? workHours;
+
+  /// URL publik foto Galeri Hasil Kerja (0062 + view 0063).
+  final List<String> galleryUrls;
+
   const Partner({
     required this.profileId,
     this.userId,
@@ -51,30 +58,38 @@ class Partner {
     this.maxServiceRadiusKm,
     this.acceptedCustomerGender = 'all',
     this.avatarUrl,
+    this.workHours,
+    this.galleryUrls = const [],
   });
 
   bool get isVerifiedAndOnline => verificationStatus == 'verified' && isOnline;
 
   factory Partner.fromJson(Map<String, dynamic> json) => Partner(
-        profileId: json['id'] as String,
-        // user_id TIDAK ADA di view partner_profiles_public — null bila
-        // JSON dari view; terisi bila JSON dari tabel dasar / sumber lain.
-        userId: json['user_id'] as String?,
-        displayName: json['display_name'] as String,
-        bio: json['bio'] as String?,
-        verificationStatus: json['verification_status'] as String? ?? 'pending',
-        isOnline: (json['is_online'] as bool?) ?? false,
-        ratingAvg: (json['rating_avg'] as num?)?.toDouble() ?? 0,
-        ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
-        totalJobs: (json['total_jobs'] as num?)?.toInt() ?? 0,
-        // View memakai lat_public/lng_public (bulat 2 desimal), BUKAN
-        // base_lat/base_lng (kolom privat tabel dasar, tidak di output).
-        latPublic: (json['lat_public'] as num?)?.toDouble(),
-        lngPublic: (json['lng_public'] as num?)?.toDouble(),
-        maxServiceRadiusKm:
-            (json['max_service_radius_km'] as num?)?.toDouble(),
-        acceptedCustomerGender:
-            json['accepted_customer_gender'] as String? ?? 'all',
-        avatarUrl: json['avatar_url'] as String?,
-      );
+    profileId: json['id'] as String,
+    // user_id TIDAK ADA di view partner_profiles_public — null bila
+    // JSON dari view; terisi bila JSON dari tabel dasar / sumber lain.
+    userId: json['user_id'] as String?,
+    displayName: json['display_name'] as String,
+    bio: json['bio'] as String?,
+    verificationStatus: json['verification_status'] as String? ?? 'pending',
+    isOnline: (json['is_online'] as bool?) ?? false,
+    ratingAvg: (json['rating_avg'] as num?)?.toDouble() ?? 0,
+    ratingCount: (json['rating_count'] as num?)?.toInt() ?? 0,
+    totalJobs: (json['total_jobs'] as num?)?.toInt() ?? 0,
+    // View memakai lat_public/lng_public (bulat 2 desimal), BUKAN
+    // base_lat/base_lng (kolom privat tabel dasar, tidak di output).
+    latPublic: (json['lat_public'] as num?)?.toDouble(),
+    lngPublic: (json['lng_public'] as num?)?.toDouble(),
+    maxServiceRadiusKm: (json['max_service_radius_km'] as num?)?.toDouble(),
+    acceptedCustomerGender:
+        json['accepted_customer_gender'] as String? ?? 'all',
+    avatarUrl: json['avatar_url'] as String?,
+    workHours: json['work_hours'] as String?,
+    galleryUrls:
+        (json['gallery_urls'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const [],
+  );
 }
