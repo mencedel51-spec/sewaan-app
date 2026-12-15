@@ -677,6 +677,32 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ),
             ),
             const SizedBox(height: 12),
+            Card(
+              color: const Color(0xFF006B4F),
+              child: ListTile(
+                leading: const Icon(
+                  Icons.mark_chat_unread,
+                  color: Colors.white,
+                ),
+                title: const Text(
+                  'Pesan dari Admin',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Lihat dan balas pesan Admin SEWAAN di sini.',
+                  style: TextStyle(color: Colors.white),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right,
+                  color: Colors.white,
+                ),
+                onTap: () => context.push('/partner/chat/bantuan'),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (!auth.isLoggedIn)
               _notice(
                 context,
