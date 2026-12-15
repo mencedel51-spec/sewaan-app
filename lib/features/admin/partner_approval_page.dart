@@ -729,14 +729,29 @@ Future<void> _messagePartner(
     var conv = await db
         .from('conversations')
         .select('id')
-        .eq('kind', 'support')
-        .eq('customer_id', partnerUserId)
+        .eq('kind', 'support_partner')
+        .eq('partner_id', partnerUserId)
         .maybeSingle();
-    conv ??= await db
-        .from('conversations')
-        .insert({'kind': 'support', 'customer_id': partnerUserId})
-        .select('id')
-        .single();
+    if (conv == null) {
+      try {
+        conv = await db
+            .from('conversations')
+            .insert({
+              'kind': 'support_partner',
+              'customer_id': partnerUserId,
+              'partner_id': partnerUserId,
+            })
+            .select('id')
+            .single();
+      } catch (_) {
+        conv = await db
+            .from('conversations')
+            .select('id')
+            .eq('kind', 'support_partner')
+            .eq('partner_id', partnerUserId)
+            .single();
+      }
+    }
     await db.from('chat_messages').insert({
       'conversation_id': conv['id'],
       'sender_id': SewaanSupabase.userId,
