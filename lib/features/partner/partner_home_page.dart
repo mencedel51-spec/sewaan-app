@@ -716,6 +716,20 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ),
             ),
             const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_balance),
+                title: const Text('Lengkapi Rekening Pencairan'),
+                subtitle: const Text(
+                  'Rekening/e-wallet wajib agar penghasilan bisa '
+                  'dicairkan. Hanya terlihat admin, tidak '
+                  'ditampilkan ke pelanggan.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/partner/dompet'),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (!auth.isLoggedIn)
               _notice(
                 context,
