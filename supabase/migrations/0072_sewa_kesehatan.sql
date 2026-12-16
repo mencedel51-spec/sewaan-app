@@ -2,14 +2,14 @@
 -- (koreksi Riki 17 Des 2026 03:00 WIB: hanya 3 dari saran
 -- terakhir). Perawat/Fisioterapi/Pendamping/Kerokan/Gizi
 -- TIDAK ditambah.
-insert into public.services (category_id, name, description, base_price, unit)
-select c.id, v.name, v.description, v.price, v.unit
+insert into public.services (category_id, slug, name, description, base_price, unit)
+select c.id, v.slug, v.name, v.description, v.price, v.unit
   from public.categories c
   cross join (values
-    ('Senam dan Yoga Panggilan', 'Instruktur senam/yoga ke rumah.', 100000, 'sesi'),
-    ('Antar Jemput Pasien', 'Antar jemput pasien berobat.', 50000, 'perjalanan'),
-    ('Sewa Alat Kesehatan', 'Kursi roda, tongkat, tabung oksigen.', 50000, 'hari')
-  ) as v(name, description, price, unit)
+    ('senam-dan-yoga-panggilan', 'Senam dan Yoga Panggilan', 'Instruktur senam/yoga ke rumah.', 100000, 'sesi'),
+    ('antar-jemput-pasien', 'Antar Jemput Pasien', 'Antar jemput pasien berobat.', 50000, 'perjalanan'),
+    ('sewa-alat-kesehatan', 'Sewa Alat Kesehatan', 'Kursi roda, tongkat, tabung oksigen.', 50000, 'hari')
+  ) as v(slug, name, description, price, unit)
  where c.name ilike '%kesehatan%'
    and not exists (
      select 1 from public.services s
