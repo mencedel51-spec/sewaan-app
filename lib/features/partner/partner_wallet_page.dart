@@ -100,9 +100,68 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
             }
           }
         }
+        final now = DateTime.now();
+        int earnedSince(DateTime from) {
+          var sum = 0;
+          for (final b in bookings) {
+            if (b['status'] != 'completed' ||
+                !paidBookingIds.contains(b['id'])) {
+              continue;
+            }
+            final at = DateTime.tryParse(
+              (b['completed_at'] ?? b['created_at'] ?? '') as String,
+            );
+            if (at != null && !at.isBefore(from)) {
+              sum += (b['partner_amount'] as num?)?.toInt() ?? 0;
+            }
+          }
+          return sum;
+        }
+
+        final today = earnedSince(DateTime(now.year, now.month, now.day));
+        final week = earnedSince(
+          now.subtract(Duration(days: now.weekday - 1)),
+        );
+        final month = earnedSince(DateTime(now.year, now.month));
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Card(
+              color: const Color(0xFF006B4F),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Statistik Pendapatan',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Hari ini: ${formatRupiah(today)}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    Text(
+                      'Minggu ini: ${formatRupiah(week)}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    Text(
+                      'Bulan ini: ${formatRupiah(month)}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                    Text(
+                      'Total: ${formatRupiah(completedEarned)} '
+                      '• $completedCount pesanan selesai',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
