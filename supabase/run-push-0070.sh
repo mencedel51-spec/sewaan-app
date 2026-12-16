@@ -68,8 +68,6 @@ apply_one supabase/migrations/0061_dompet_saldo.sql
 apply_one supabase/migrations/0062_antrean_ronde2.sql
 apply_one supabase/migrations/0063_lima_tugas_ronde3.sql
 
-unset DB_PASSWORD ENCODED_PASSWORD DB_URL
-echo "Done. Migrasi 0033-0070 kini ada di cloud — galeri hasil kerja, pembatalan beralasan, foto sebelum/sesudah + tanda tangan, dan jam kerja mitra berfungsi penuh."
 apply_one supabase/migrations/0064_mitra_pengganti.sql
 apply_one supabase/migrations/0065_bimbel.sql
 apply_one supabase/migrations/0066_sewa_kebutuhan_harian.sql
@@ -77,3 +75,6 @@ apply_one supabase/migrations/0067_sewa_kecantikan.sql
 apply_one supabase/migrations/0068_sewa_profesional.sql
 apply_one supabase/migrations/0069_profesional_tambahan.sql
 apply_one supabase/migrations/0070_sewa_lainnya.sql
+
+unset DB_PASSWORD ENCODED_PASSWORD DB_URL
+echo "Done. Migrasi 0033-0070 kini ada di cloud — galeri hasil kerja, pembatalan beralasan, foto sebelum/sesudah + tanda tangan, dan jam kerja mitra berfungsi penuh."
