@@ -2,6 +2,8 @@
 // Menggunakan logo resmi + tombol besar + pesan error yang bisa diperbaiki.
 // Logika sign-in penuh di Phase 4 (AuthService.signIn).
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/supabase_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/errors.dart';
@@ -147,6 +149,38 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 TextButton(
                   onPressed: _showForgotPassword,
                   child: const Text('Lupa kata sandi?'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    final email = _email.text.trim();
+                    if (email.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Isi email dulu, lalu ketuk Kirim Ulang.',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    try {
+                      await SewaanSupabase.client.auth.resend(
+                        type: OtpType.signup,
+                        email: email,
+                      );
+                    } catch (_) {}
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Bila email terdaftar, tautan verifikasi '
+                          'dikirim ulang. Cek Kotak Masuk, Spam, dan '
+                          'Promosi. Pastikan email tidak salah ketik.',
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Kirim Ulang Email Verifikasi'),
                 ),
               ],
             ),
