@@ -97,7 +97,7 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
           .select(
             'id, user_id, display_name, bio, verification_status, '
             'verification_note, created_at, '
-            'users!partner_profiles_user_id_fkey(avatar_url)',
+            'users!partner_profiles_user_id_fkey(avatar_url, phone)',
           )
           .eq('verification_status', _status)
           .order('created_at', ascending: true)
@@ -486,6 +486,10 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
                                         Text(
                                           'Daftar ${_date(item['created_at'] as String?)}'
                                           ' \u2022 ID ${userId.length > 8 ? userId.substring(0, 8) : userId}',
+                                        ),
+                                        Text(
+                                          'HP/WA: '
+                                          '${(item['users'] as Map?)?['phone'] ?? 'belum diisi'}',
                                         ),
                                         if (bio.isNotEmpty)
                                           Text(

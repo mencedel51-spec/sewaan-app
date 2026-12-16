@@ -101,11 +101,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    labelText: 'Nomor HP (opsional)',
+                    labelText: 'Nomor HP/WhatsApp (wajib)',
                     hintText: '081234567890',
                   ),
-                  validator: (v) =>
-                      v == null || v.isEmpty ? null : SewaanValidators.phone(v),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Nomor HP/WhatsApp wajib diisi.'
+                      : SewaanValidators.phone(v),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

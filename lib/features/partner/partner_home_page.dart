@@ -703,6 +703,19 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ),
             ),
             const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.phone_android),
+                title: const Text('Lengkapi Nomor HP/WhatsApp'),
+                subtitle: const Text(
+                  'Nomor wajib agar admin bisa menghubungi Anda. '
+                  'Nomor tidak ditampilkan ke pelanggan.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/partner/profil'),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (!auth.isLoggedIn)
               _notice(
                 context,
