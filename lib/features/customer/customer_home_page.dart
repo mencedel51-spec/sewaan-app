@@ -325,6 +325,20 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               ],
             ),
             const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.phone_android),
+                title: const Text('Lengkapi Nomor HP/WhatsApp'),
+                subtitle: const Text(
+                  'Nomor wajib agar mitra dan admin bisa '
+                  'menghubungi Anda soal pesanan. Tidak '
+                  'ditampilkan bebas ke publik.',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/customer/profil'),
+              ),
+            ),
+            const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => context.push('/customer/dompet'),
               icon: const Icon(Icons.account_balance_wallet),
