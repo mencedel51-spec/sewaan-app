@@ -650,6 +650,19 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               onButtonPressed: () {},
             ),
             const SizedBox(height: 8),
+            Card(
+              color: const Color(0xFF006B4F),
+              child: const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Promo SEWAAN — Voucher Indomaret Rp100.000 '
+                  'tiap dua minggu untuk 5 mitra terbaik. '
+                  'Upahmu utuh tanpa potongan.',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             const CreatorSupporterCard(),
             const SizedBox(height: 12),
             Card(
