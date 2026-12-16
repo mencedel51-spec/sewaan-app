@@ -2,7 +2,7 @@
 -- (perintah Riki 17 Des 2026 02:45 WIB). Les Bahasa Inggris
 -- sudah tercakup Les Privat, tidak ditambah.
 insert into public.services (category_id, slug, name, description, base_price, unit)
-select c.id, 'Bimbel Persiapan Ujian',
+select c.id, 'bimbel-persiapan-ujian', 'Bimbel Persiapan Ujian',
        'Bimbingan belajar persiapan ujian sekolah.',
        50000, 'jam'
   from public.categories c
