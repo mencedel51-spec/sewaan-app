@@ -71,10 +71,6 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
                 results[1] is Ok<List<Map<String, dynamic>>>
             ? (results[1] as Ok<List<Map<String, dynamic>>>).value
             : <Map<String, dynamic>>[];
-        final commissions = results.length > 2 &&
-                results[2] is Ok<List<Map<String, dynamic>>>
-            ? (results[2] as Ok<List<Map<String, dynamic>>>).value
-            : <Map<String, dynamic>>[];
         // Penghasilan hanya dari pembayaran Lunas (0042: tunai
         // masuk setelah konfirmasi dua pihak / tandai admin).
         final paidBookingIds = <String>{
@@ -86,7 +82,7 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
         var cashEarned = 0;
         var cashWaiting = 0;
         var commissionTotal = 0;
-        for (final b in bookings) {
+        for (final b in bookings.take(5)) {
           if (b['status'] == 'completed') {
             completedCount++;
             final amount = (b['partner_amount'] as num?)?.toInt() ?? 0;
@@ -210,48 +206,6 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
                     trailing: Text(
                       formatRupiah((b['partner_amount'] as num?)?.toInt() ?? 0),
                       style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                ),
-            const SizedBox(height: 16),
-            Text('Pembayaran',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            if (payments.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Belum ada catatan pembayaran.'),
-                ),
-              )
-            else
-              for (final p in payments)
-                Card(
-                  child: ListTile(
-                    title: Text('${p['method'] ?? '-'} - ${p['status'] ?? '-'}'),
-                    subtitle: Text('Dibayar: ${p['paid_at'] ?? '-'}'),
-                    trailing: Text(
-                      formatRupiah((p['amount'] as num?)?.toInt() ?? 0),
-                    ),
-                  ),
-                ),
-            const SizedBox(height: 16),
-            Text('Komisi', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            if (commissions.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Belum ada catatan komisi.'),
-                ),
-              )
-            else
-              for (final c in commissions)
-                Card(
-                  child: ListTile(
-                    title: Text("Komisi ${c['rate'] ?? ''} - ${c['status'] ?? '-'}"),
-                    trailing: Text(
-                      formatRupiah((c['amount'] as num?)?.toInt() ?? 0),
                     ),
                   ),
                 ),
