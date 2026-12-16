@@ -206,19 +206,6 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               onButtonPressed: () {},
             ),
             const SizedBox(height: 8),
-            Card(
-              color: const Color(0xFF006B4F),
-              child: const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Promo SEWAAN — Pesan dari tetangga sendiri di '
-                  'Kampung Sewan, Neglasari, Tangerang. Mitra '
-                  'terverifikasi KTP, harga jelas, garansi 7 hari.',
-                  style: TextStyle(color: Colors.white),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
             const CreatorSupporterCard(),
             const SizedBox(height: 12),
             Text(

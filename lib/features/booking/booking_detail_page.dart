@@ -225,6 +225,37 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                 ),
               ),
             const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  final notes = _booking.notes ?? '';
+                  final match = RegExp(
+                    r'https?://[^\s|]+',
+                  ).firstMatch(notes);
+                  if (match == null) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Tautan kelas belum ditempel guru. '
+                          'Minta lewat chat pesanan.',
+                        ),
+                      ),
+                    );
+                    return;
+                  }
+                  await launchUrl(
+                    Uri.parse(match.group(0)!),
+                    mode: LaunchMode.externalApplication,
+                  );
+                },
+                icon: const Icon(Icons.video_call),
+                label: const Text('Gabung Kelas (Zoom/Meet)'),
+              ),
+            ),
+            const SizedBox(height: 16),
             BookingActions(booking: _booking),
             // Tombol Butuh Bantuan (Phase 11): satu ketukan membuka Chat
             // Bantuan ke admin. Hanya di pesanan AKTIF; pesanan selesai
