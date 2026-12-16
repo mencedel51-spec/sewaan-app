@@ -65,8 +65,8 @@ apply_one supabase/migrations/0058_kebutuhan_harian.sql
 apply_one supabase/migrations/0059_kurir_lengkap.sql
 apply_one supabase/migrations/0060_slug_kesehatan.sql
 apply_one supabase/migrations/0061_dompet_saldo.sql
-apply_one supabase/migrations/0064_antrean_ronde2.sql
-apply_one supabase/migrations/0064_lima_tugas_ronde3.sql
+apply_one supabase/migrations/0062_antrean_ronde2.sql
+apply_one supabase/migrations/0063_lima_tugas_ronde3.sql
 
 unset DB_PASSWORD ENCODED_PASSWORD DB_URL
 echo "Done. Migrasi 0033-0064 kini ada di cloud — galeri hasil kerja, pembatalan beralasan, foto sebelum/sesudah + tanda tangan, dan jam kerja mitra berfungsi penuh."
