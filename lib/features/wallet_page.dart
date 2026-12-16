@@ -45,14 +45,36 @@ class _WalletPageState extends State<WalletPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Isi Saldo'),
-        content: Column(
+        content: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
-              'Scan QRIS SEWAAN di halaman pembayaran, bayar '
-              'nominal yang diinginkan, lalu isi nominalnya di '
-              'sini. Saldo masuk setelah admin mengonfirmasi.',
+              '1) Tulis nominal.\n'
+              '2) Pindai QRIS di bawah dan bayar.\n'
+              '3) Ketuk Saya Sudah Bayar.\n'
+              'Saldo masuk setelah admin mengonfirmasi.',
             ),
+            const SizedBox(height: 12),
+            Image.asset(
+              'assets/qris/qris-sewaan-home-service.jpg',
+              width: 220,
+              height: 220,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final v in [10000, 20000, 50000, 100000])
+                  ChoiceChip(
+                    label: Text('Rp$v'),
+                    selected: false,
+                    onSelected: (_) => controller.text = '$v',
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: controller,
               keyboardType: TextInputType.number,
@@ -62,6 +84,7 @@ class _WalletPageState extends State<WalletPage> {
               ),
             ),
           ],
+          ),
         ),
         actions: [
           TextButton(
