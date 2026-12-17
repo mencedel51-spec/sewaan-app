@@ -105,7 +105,8 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: () async {
-                  final controller = TextEditingController();
+                  final existing = await SewaanSupabase.client.from('users').select('phone').eq('id', SewaanSupabase.userId ?? '').maybeSingle();
+                  final controller = TextEditingController(text: (existing?['phone'] as String?) ?? '');
                   final value = await showDialog<String>(
                     context: context,
                     builder: (ctx) => AlertDialog(
@@ -132,10 +133,19 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                     ),
                   );
                   if (value == null || value.isEmpty) return;
-                  await SewaanSupabase.client
+                  final saved = await SewaanSupabase.client
                       .from('users')
                       .update({'phone': value})
-                      .eq('id', SewaanSupabase.userId ?? '');
+                      .eq('id', SewaanSupabase.userId ?? '')
+                      .select('phone')
+                      .maybeSingle();
+                  if (saved == null) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Gagal menyimpan nomor HP. Coba lagi.')),
+                    );
+                    return;
+                  }
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
