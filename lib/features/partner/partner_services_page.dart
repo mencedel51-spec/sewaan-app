@@ -36,7 +36,6 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
     final rows = await SewaanSupabase.client
         .from('services')
         .select('id, name, slug, base_price, unit')
-        .eq('is_active', true)
         .order('name', ascending: true)
         .limit(200);
     return List<Map<String, dynamic>>.from(rows as List);
@@ -353,9 +352,21 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                     child: FilledButton.icon(
                       icon: const Icon(Icons.add),
                       label: const Text('Tambah layanan'),
-                      onPressed: list.isEmpty
-                          ? null
-                          : () => _addService(partnerId, list, owned),
+                      onPressed: () {
+                        if (list.isEmpty) {
+                          _reload(partnerId);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Katalog sedang dimuat ulang. '
+                                'Ketuk Tambah layanan lagi sebentar.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        _addService(partnerId, list, owned);
+                      },
                     ),
                   );
                 },
