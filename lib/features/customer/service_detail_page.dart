@@ -218,7 +218,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
             distancesKm: _distances,
           );
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
             children: [
               Icon(
                 sewaanServiceIcon(service.name),
