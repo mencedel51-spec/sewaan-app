@@ -27,14 +27,14 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
       final names = <String, String>{};
       for (final u in users) { names[adminStr(u, 'id')] = adminStr(u, 'full_name').isEmpty ? adminStr(u, 'email') : adminStr(u, 'full_name'); }
       final profs = await AdminApi.list('partner_profiles', order: 'created_at');
-      for (final p in profs) { names[adminStr(p, 'user_id')] = adminStr(p, 'business_name'); }
+      for (final p in profs) { final n = adminStr(p, 'display_name').isNotEmpty ? adminStr(p, 'display_name') : adminStr(p, 'business_name'); names[adminStr(p, 'user_id')] = n; names[adminStr(p, 'id')] = n; }
       if (mounted) setState(() { _orders = orders; _names = names; _loading = false; });
     } catch (e) {
       if (mounted) { setState(() => _loading = false); adminSnack(context, 'Gagal memuat pesanan: $e', error: true); }
     }
   }
 
-  String _who(String id) => _names[id] ?? id;
+  String _who(String id) => (_names[id]?.isNotEmpty ?? false) ? _names[id]! : '(nama belum tercatat)';
 
   @override
   Widget build(BuildContext context) {
@@ -68,8 +68,8 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
         Text('Mitra: ${_who(adminStr(o, 'partner_id'))}'),
         Text('Status: ${adminStr(o, 'status')}'),
         Text('Jadwal: ${adminDate(adminStr(o, 'scheduled_at'))}'),
-        Text('Alamat: ${adminStr(o, 'address_text')}'),
-        Text('Catatan: ${adminStr(o, 'customer_note')}'),
+        Text('Alamat: ${adminStr(o, 'address_text').isEmpty ? '(belum diisi)' : adminStr(o, 'address_text')}'),
+        Text('Catatan: ${adminStr(o, 'customer_note').isEmpty ? '(tidak ada)' : adminStr(o, 'customer_note')}'),
         Text('Total: ${idr(adminNum(o, 'total_price'))}'),
         Text('Pembayaran: ${labelMetodeBayar(adminStr(o, 'payment_method'))} \u2022 ${adminStr(o, 'payment_status')}'),
         Text('Dibuat: ${adminDate(adminStr(o, 'created_at'))}'),
@@ -84,7 +84,22 @@ class _AdminOrdersPageState extends State<AdminOrdersPage> {
         if (history.isEmpty) const Text('Belum ada riwayat status.')
         else for (final h in history) ListTile(dense: true, leading: const Icon(Icons.circle, size: 10), title: Text('${adminStr(h, 'from_status')} \u2192 ${adminStr(h, 'to_status')}'), subtitle: Text('${adminDate(adminStr(h, 'created_at'))}${adminStr(h, 'note').isEmpty ? '' : ' \u2022 ${adminStr(h, 'note')}'}')),
       ])),
-      actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup'))],
+      actions: [
+        if (adminStr(o, 'status') == 'pending')
+          FilledButton(
+            onPressed: () async {
+              await AdminApi.client.from('bookings').update({
+                'status': 'cancelled',
+                'cancel_reason': 'Dibatalkan admin',
+              }).eq('id', adminStr(o, 'id'));
+              if (!ctx.mounted) return;
+              Navigator.of(ctx).pop();
+              _load();
+            },
+            child: const Text('Batalkan Pesanan'),
+          ),
+        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Tutup')),
+      ],
     ));
   }
 }
