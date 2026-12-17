@@ -92,7 +92,6 @@ class PartnerRepository {
             'services(id, name, slug, unit)',
           )
           .eq('partner_id', partnerId)
-          .isFilter('archived_at', null)
           .order('created_at', ascending: true);
       return Ok(List<Map<String, dynamic>>.from(rows as List));
     } catch (e) {
