@@ -327,7 +327,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                 const Text('Geser untuk melihat mitra lain →'),
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 430,
+                  height: 560,
                   child: ListView.builder(
                     scrollDirection: Axis.horizontal,
                     itemCount: sorted.length,
