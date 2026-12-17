@@ -231,15 +231,49 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
           children: [
             Expanded(
               child: rows.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'Anda belum punya layanan. Tambahkan layanan '
-                          'dari katalog di bawah, lalu atur harga Anda.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
+                  ? FutureBuilder<Result<List<Map<String, dynamic>>>>(
+                      future: _catalogue,
+                      builder: (context, catSnap) {
+                        final cat = catSnap.data;
+                        final list =
+                            (cat as Ok<List<Map<String, dynamic>>>?)
+                                    ?.value ??
+                                [];
+                        if (catSnap.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+                        return ListView(
+                          padding: const EdgeInsets.all(16),
+                          children: [
+                            const Text(
+                              'Anda belum punya layanan. Pilih dari '
+                              'katalog ini, lalu atur harga Anda.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            if (list.isEmpty)
+                              const Text(
+                                'Katalog belum terbaca. Tarik layar '
+                                'atau ketuk Tambah layanan untuk '
+                                'memuat ulang.',
+                                textAlign: TextAlign.center,
+                              ),
+                            for (final svc in list)
+                              Card(
+                                child: ListTile(
+                                  title: Text('${svc['name']}'),
+                                  subtitle: Text(
+                                      'Patokan ${formatRupiah((svc['base_price'] as num?)?.toInt() ?? 0)}'),
+                                  trailing: const Icon(Icons.add),
+                                  onTap: () =>
+                                      _addService(partnerId, list, owned),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     )
                   : ListView.builder(
                       itemCount: rows.length,
