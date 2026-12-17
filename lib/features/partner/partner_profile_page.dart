@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/result.dart';
+import '../../core/supabase_client.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../customer/gender_sections.dart';
 import 'partner_gallery_section.dart';
@@ -101,6 +102,50 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
               const SizedBox(height: 12),
               PartnerPhotoSection(
                 displayName: (profile['display_name'] as String?) ?? 'Mitra',
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () async {
+                  final controller = TextEditingController();
+                  final value = await showDialog<String>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Nomor HP/WhatsApp'),
+                      content: TextField(
+                        controller: controller,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Nomor HP/WhatsApp',
+                          hintText: '08xxxxxxxxxx',
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Batal'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.of(ctx)
+                              .pop(controller.text.trim()),
+                          child: const Text('Simpan'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (value == null || value.isEmpty) return;
+                  await SewaanSupabase.client
+                      .from('users')
+                      .update({'phone': value})
+                      .eq('id', SewaanSupabase.userId ?? '');
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Nomor HP tersimpan.'),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.phone_android),
+                label: const Text('Isi / Ubah Nomor HP/WhatsApp'),
               ),
               const SizedBox(height: 12),
               TextField(
