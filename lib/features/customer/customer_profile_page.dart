@@ -321,7 +321,58 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
                         ),
                         const SizedBox(height: 4),
                         Text(email),
-                        if (phone != null && phone.isNotEmpty) Text(phone),
+                        Text(
+                          (phone != null && phone.isNotEmpty)
+                              ? 'Nomor HP/WhatsApp: $phone'
+                              : 'Nomor HP/WhatsApp belum diisi',
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            final controller =
+                                TextEditingController(text: phone ?? '');
+                            final value = await showDialog<String>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('Nomor HP/WhatsApp'),
+                                content: TextField(
+                                  controller: controller,
+                                  keyboardType: TextInputType.phone,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Nomor HP/WhatsApp',
+                                    hintText: '08xxxxxxxxxx',
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(),
+                                    child: const Text('Batal'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => Navigator.of(ctx)
+                                        .pop(controller.text.trim()),
+                                    child: const Text('Simpan'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (value == null || value.isEmpty) return;
+                            await SewaanSupabase.client
+                                .from('users')
+                                .update({'phone': value})
+                                .eq('id', SewaanSupabase.userId ?? '');
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Nomor HP tersimpan.'),
+                              ),
+                            );
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.phone_android),
+                          label: const Text('Isi / Ubah Nomor HP'),
+                        ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: _uploadingPhoto ? null : _showPhotoSheet,
