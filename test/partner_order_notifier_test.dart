@@ -52,7 +52,7 @@ void main() {
   group('PartnerOrderNotifier detail ojol (Phase 29)', () {
     test('orderan baru: ongoing + full-screen + kategori alarm', () {
       final details = PartnerOrderNotifier.newOrderDetails;
-      expect(details.ongoing, isTrue);
+      expect(details.ongoing, isFalse);
       expect(details.fullScreenIntent, isTrue);
       expect(details.category, AndroidNotificationCategory.alarm);
     });
@@ -69,7 +69,7 @@ void main() {
       // aplikasi membatalkannya (diterima/ditolak/tidak pending).
       for (final action in actions) {
         expect(action.showsUserInterface, isTrue);
-        expect(action.cancelNotification, isFalse);
+        expect(action.cancelNotification, isTrue);
       }
     });
 

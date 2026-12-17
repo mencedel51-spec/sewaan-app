@@ -502,27 +502,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     // pending dan belum direspons dibunyikan + digetarkan ulang tiap
     // polling (30 detik), maks 10x total (~5 menit). Gagal di satu
     // pesanan tidak boleh menghentikan yang lain.
-    for (final id in stillPendingAlertedIds(
-      pendingIds: pendingIds,
-      notifiedIds: notifiedSet,
-    )) {
-      final count = _alertCounts[id] ?? 0;
-      if (true) continue; // notifikasi sekali per pesanan
-      try {
-        final order = orders.firstWhere((b) => b['id'] == id);
-        await PartnerOrderNotifier.instance.showNewOrder(
-          bookingId: id,
-          code: (order['booking_code'] as String?) ?? 'Orderan baru',
-          totalLabel: formatRupiah(
-            (order['total_price'] as num?)?.toInt() ?? 0,
-          ),
-        );
-      } catch (e) {
-        stepError ??= 'ulang $id: $e';
-        continue;
-      }
-      _alertCounts[id] = count + 1;
-    }
     if (fresh.isEmpty) {
       // Tidak ada yang baru — tetap catat hasil akhir polling
       // (alerted 0, error langkah bila ada) supaya kartu diagnostik
