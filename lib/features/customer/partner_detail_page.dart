@@ -10,7 +10,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
-import '../../core/work_hours.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 
@@ -110,14 +109,6 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
                   'Sedang online',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: SewaanColors.emerald),
-                ),
-              ],
-              if (parseWorkHours(partner?.workHours) != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Jam kerja: '
-                  '${workHoursSummary(parseWorkHours(partner!.workHours)!)}',
-                  textAlign: TextAlign.center,
                 ),
               ],
               if (partner?.bio != null && partner!.bio!.isNotEmpty) ...[

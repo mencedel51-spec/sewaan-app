@@ -14,7 +14,6 @@ import '../../data/repositories/partner_repository.dart';
 import '../customer/gender_sections.dart';
 import 'partner_gallery_section.dart';
 import 'partner_photo_section.dart';
-import 'work_hours_section.dart';
 import 'partner_radius_control.dart';
 import 'payout_account_section.dart';
 
@@ -190,12 +189,6 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                         ?.map((e) => e.toString())
                         .toList() ??
                     const [],
-              ),
-              const SizedBox(height: 12),
-              // Jam kerja + hari libur (15 Des 2026).
-              WorkHoursSection(
-                partnerProfileId: profile['id'] as String,
-                initialWorkHours: profile['work_hours'] as String?,
               ),
               const SizedBox(height: 12),
               FilledButton(
