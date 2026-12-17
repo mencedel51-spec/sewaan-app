@@ -594,6 +594,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
             ),
           ),
         );
+        await PartnerOrderNotifier.instance
+            .cancelNewOrder(widget.bookingId);
+        if (!mounted) return;
         context.push('/partner/profil');
         return;
       }
