@@ -38,6 +38,7 @@ import '../../core/money.dart';
 import '../../core/order_alert_cycle.dart';
 import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
+import '../../core/supabase_client.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../../widgets/customer_info_card.dart';
@@ -568,6 +569,35 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
   }
 
   Future<void> _accept() async {
+    // Aturan Riki 17 Des 2026: mitra belum isi nomor HP atau
+    // rekening pencairan tidak bisa menerima pesanan.
+    try {
+      final uid = SewaanSupabase.userId ?? '';
+      final user = await SewaanSupabase.client
+          .from('users')
+          .select('phone')
+          .eq('id', uid)
+          .maybeSingle();
+      final payout = await SewaanSupabase.client
+          .from('partner_payout_accounts')
+          .select('account_number')
+          .limit(1);
+      final phone = (user?['phone'] as String?)?.trim() ?? '';
+      if (phone.isEmpty || (payout as List).isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Belum bisa terima pesanan. Lengkapi dulu nomor '
+              'HP/WhatsApp dan nomor rekening pencairan di '
+              'Profil Mitra.',
+            ),
+          ),
+        );
+        context.push('/partner/profil');
+        return;
+      }
+    } catch (_) {}
     setState(() => _busyAction = 'accepted');
     final r = await _repo.transitionBooking(
       bookingId: widget.bookingId,
