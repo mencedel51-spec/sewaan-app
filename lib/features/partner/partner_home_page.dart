@@ -696,8 +696,9 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
                 leading: const Icon(Icons.phone_android),
                 title: const Text('Lengkapi Nomor HP/WhatsApp'),
                 subtitle: const Text(
-                  'Nomor wajib agar admin bisa menghubungi Anda. '
-                  'Nomor tidak ditampilkan ke pelanggan.',
+                  'Wajib isi nomor HP/WhatsApp dan nomor rekening '
+                  'pencairan dalam satu tempat. Hanya terlihat '
+                  'admin, tidak ditampilkan ke pelanggan.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/partner/profil'),
