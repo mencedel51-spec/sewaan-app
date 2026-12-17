@@ -507,7 +507,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       notifiedIds: notifiedSet,
     )) {
       final count = _alertCounts[id] ?? 0;
-      if (!shouldRepeatAlert(alertCount: count)) continue;
+      if (true) continue; // notifikasi sekali per pesanan
       try {
         final order = orders.firstWhere((b) => b['id'] == id);
         await PartnerOrderNotifier.instance.showNewOrder(

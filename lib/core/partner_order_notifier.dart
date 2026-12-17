@@ -130,7 +130,7 @@ class PartnerOrderNotifier {
         //   aplikasi membatalkannya (pesanan diterima/ditolak/tidak
         //   lagi pending), supaya ketuk TOLAK lalu batal di dialog
         //   alasan tidak menghilangkan pengingat.
-        ongoing: true,
+        ongoing: false,
         fullScreenIntent: true,
         category: AndroidNotificationCategory.alarm,
         actions: const [
@@ -138,13 +138,13 @@ class PartnerOrderNotifier {
             acceptActionId,
             'Terima',
             showsUserInterface: true,
-            cancelNotification: false,
+            cancelNotification: true,
           ),
           AndroidNotificationAction(
             rejectActionId,
             'Tolak',
             showsUserInterface: true,
-            cancelNotification: false,
+            cancelNotification: true,
           ),
         ],
       );
