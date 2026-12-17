@@ -148,6 +148,8 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 label: const Text('Isi / Ubah Nomor HP/WhatsApp'),
               ),
               const SizedBox(height: 12),
+              PayoutAccountSection(partnerProfileId: profile['id'] as String),
+              const SizedBox(height: 12),
               TextField(
                 controller: _name,
                 decoration: const InputDecoration(labelText: 'Nama tampilan'),
@@ -178,8 +180,6 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                   });
                 },
               ),
-              const SizedBox(height: 12),
-              PayoutAccountSection(partnerProfileId: profile['id'] as String),
               const SizedBox(height: 12),
               // Galeri Hasil Kerja (15 Des 2026): foto kerja nyata
               // yang dilihat pelanggan di Detail Mitra.
