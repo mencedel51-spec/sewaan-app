@@ -15,7 +15,7 @@ import 'supabase_client.dart';
 
 /// Build aplikasi ini. WAJIB naik bersama pubspec.yaml version
 /// (+N) setiap rilis, lalu admin menaikkan angka di server.
-const appBuildNumber = 64;
+const appBuildNumber = 65;
 
 const consumerDownloadUrl =
     'https://github.com/mencedel51-spec/sewaan-app/releases/'

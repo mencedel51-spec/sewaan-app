@@ -197,7 +197,9 @@ class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
     setState(() { _ctrl.text = (row?['phone'] as String?) ?? ''; _loaded = true; });
   }
   Future<void> _save() async {
-    final v = _ctrl.text.trim();
+    var v = _ctrl.text.trim().replaceAll(RegExp(r'[^0-9+]'), '');
+    if (v.startsWith('0')) v = '+62${v.substring(1)}';
+    if (v.startsWith('62')) v = '+$v';
     if (v.isEmpty) { setState(() => _msg = 'Isi nomor HP dulu.'); return; }
     try {
       final saved = await SewaanSupabase.client.from('users').update({'phone': v}).eq('id', SewaanSupabase.userId ?? '').select('phone').maybeSingle();
@@ -205,7 +207,7 @@ class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
       setState(() => _msg = saved == null ? 'Gagal menyimpan. Coba lagi.' : 'Nomor HP tersimpan: ${saved['phone']}');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _msg = 'Gagal menyimpan: $e');
+      setState(() => _msg = 'Gagal menyimpan nomor HP. Periksa nomornya lalu coba lagi.');
     }
   }
   @override

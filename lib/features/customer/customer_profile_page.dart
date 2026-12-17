@@ -358,9 +358,12 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
                               ),
                             );
                             if (value == null || value.isEmpty) return;
+                            var phoneValue = value.replaceAll(RegExp(r'[^0-9+]'), '');
+                            if (phoneValue.startsWith('0')) phoneValue = '+62${phoneValue.substring(1)}';
+                            if (phoneValue.startsWith('62')) phoneValue = '+$phoneValue';
                             await SewaanSupabase.client
                                 .from('users')
-                                .update({'phone': value})
+                                .update({'phone': phoneValue})
                                 .eq('id', SewaanSupabase.userId ?? '');
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
