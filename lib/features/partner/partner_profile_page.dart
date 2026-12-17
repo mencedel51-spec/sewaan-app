@@ -103,59 +103,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 displayName: (profile['display_name'] as String?) ?? 'Mitra',
               ),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () async {
-                  final existing = await SewaanSupabase.client.from('users').select('phone').eq('id', SewaanSupabase.userId ?? '').maybeSingle();
-                  final controller = TextEditingController(text: (existing?['phone'] as String?) ?? '');
-                  final value = await showDialog<String>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Nomor HP/WhatsApp'),
-                      content: TextField(
-                        controller: controller,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Nomor HP/WhatsApp',
-                          hintText: '08xxxxxxxxxx',
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          child: const Text('Batal'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.of(ctx)
-                              .pop(controller.text.trim()),
-                          child: const Text('Simpan'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (value == null || value.isEmpty) return;
-                  final saved = await SewaanSupabase.client
-                      .from('users')
-                      .update({'phone': value})
-                      .eq('id', SewaanSupabase.userId ?? '')
-                      .select('phone')
-                      .maybeSingle();
-                  if (saved == null) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Gagal menyimpan nomor HP. Coba lagi.')),
-                    );
-                    return;
-                  }
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Nomor HP tersimpan.'),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.phone_android),
-                label: const Text('Isi / Ubah Nomor HP/WhatsApp'),
-              ),
+              _PhoneInlineSection(),
               const SizedBox(height: 12),
               PayoutAccountSection(partnerProfileId: profile['id'] as String),
               const SizedBox(height: 12),
@@ -225,5 +173,49 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
         },
       ),
     );
+  }
+}
+
+
+class _PhoneInlineSection extends StatefulWidget {
+  @override
+  State<_PhoneInlineSection> createState() => _PhoneInlineSectionState();
+}
+
+class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
+  final _ctrl = TextEditingController();
+  bool _loaded = false;
+  String? _msg;
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+  Future<void> _load() async {
+    final row = await SewaanSupabase.client.from('users').select('phone').eq('id', SewaanSupabase.userId ?? '').maybeSingle();
+    if (!mounted) return;
+    setState(() { _ctrl.text = (row?['phone'] as String?) ?? ''; _loaded = true; });
+  }
+  Future<void> _save() async {
+    final v = _ctrl.text.trim();
+    if (v.isEmpty) { setState(() => _msg = 'Isi nomor HP dulu.'); return; }
+    try {
+      final saved = await SewaanSupabase.client.from('users').update({'phone': v}).eq('id', SewaanSupabase.userId ?? '').select('phone').maybeSingle();
+      if (!mounted) return;
+      setState(() => _msg = saved == null ? 'Gagal menyimpan. Coba lagi.' : 'Nomor HP tersimpan: ${saved['phone']}');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _msg = 'Gagal menyimpan: $e');
+    }
+  }
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(controller: _ctrl, keyboardType: TextInputType.phone,
+        decoration: const InputDecoration(labelText: 'Nomor HP/WhatsApp', hintText: '08xxxxxxxxxx', border: OutlineInputBorder())),
+      const SizedBox(height: 8),
+      FilledButton.icon(onPressed: _loaded ? _save : null, icon: const Icon(Icons.phone_android), label: const Text('Simpan Nomor HP/WhatsApp')),
+      if (_msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg!)),
+    ]);
   }
 }
