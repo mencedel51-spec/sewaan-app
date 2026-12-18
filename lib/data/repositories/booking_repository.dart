@@ -61,10 +61,10 @@ class BookingRepository {
   /// platform_settings commission_rate_percent / service_fee_default)
   /// — pemanggil tidak pernah memasok nominal. Total mengikuti
   /// check di migrasi 0001: total = service_price + service_fee,
-  /// partner = total - commission, dengan commission =
-  /// round((service_price + service_fee) * rate / 100) sesuai
-  /// guard server (awal 0%, keputusan
-  /// Phase 3 K-6, masih menunggu konfirmasi pemilik). Check di
+  /// partner = total - commission, dengan commission = service_fee
+  /// + round(service_price * rate / 100) sesuai guard server
+  /// (migrasi 0076: biaya layanan pelanggan Rp1.000, gratis 3
+  /// pesanan pertama, upah mitra utuh pada rate 0). Check di
   /// database adalah verifikasi akhir atas hitungan ini.
   ///
   /// Live, metode ini butuh tabel bookings / payments /
@@ -181,13 +181,42 @@ class BookingRepository {
       }
 
       final commissionRate = setting('commission_rate_percent', 0);
-      final serviceFee = setting('service_fee_default', 0);
+      // Biaya layanan pelanggan (keputusan Riki 19 Des 2026, migrasi
+      // 0076): Rp1.000 per pesanan, gratis 3 pesanan pertama.
+      // Hitungan yang sama persis dengan guard server: pesanan
+      // bukan-uji berstatus aktif/selesai; batal/ditolak tidak
+      // menghabiskan jatah. Pesanan ke layanan sendiri (uji) gratis.
+      var serviceFee = setting('service_fee_default', 1000);
+      final partnerUserRow = await SewaanSupabase.client
+          .from('partner_profiles')
+          .select('user_id')
+          .eq('id', partnerId)
+          .maybeSingle();
+      if (partnerUserRow?['user_id'] == userId) {
+        serviceFee = 0;
+      } else {
+        final prior = await SewaanSupabase.client
+            .from('bookings')
+            .select('id')
+            .eq('customer_id', userId)
+            .eq('is_test', false)
+            .inFilter('status', const [
+              'pending',
+              'accepted',
+              'on_the_way',
+              'in_progress',
+              'completed',
+              'disputed',
+            ]);
+        if ((prior as List).length < 3) serviceFee = 0;
+      }
       final totalPrice = servicePrice + serviceFee;
-      // Rumus server (guard_bookings_price_insert): komisi dari
-      // service_price + fee, dibulatkan — bukan truncation dari
-      // service_price saja. service_price = harga satuan * quantity.
+      // Rumus server (guard_bookings_price_insert, 0076): bagian
+      // SEWAAN = biaya layanan pelanggan + komisi persen dari harga
+      // layanan. Upah mitra utuh pada rate 0:
+      // partner_amount = harga layanan.
       final commissionAmount =
-          ((servicePrice + serviceFee) * commissionRate / 100).round();
+          serviceFee + (servicePrice * commissionRate / 100).round();
       final partnerAmount = totalPrice - commissionAmount;
 
       // 3. INSERT booking (status awal 'pending'; kode diisi trigger).

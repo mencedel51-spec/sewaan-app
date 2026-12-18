@@ -81,6 +81,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   /// yang dibaca server saat membuat pesanan, T-03). null = belum
   /// termuat / gagal dimuat — jangan tampilkan Rp0 karangan.
   int? _serviceFee;
+
+  /// True bila biaya layanan Rp0 karena jatah gratis 3 pesanan
+  /// pertama (migrasi 0076), untuk teks penjelasan di checkout.
+  bool _serviceFeeFree = false;
   bool _submitting = false;
   List<SavedAddress> _savedAddresses = <SavedAddress>[];
   SavedAddress? _selectedSavedAddress;
@@ -121,12 +125,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
           .eq('key', 'service_fee_default')
           .maybeSingle();
       var fee = int.tryParse('${row?['value']}') ?? 1000;
+      var free = false;
       try {
-        final orders = await SewaanSupabase.client.from('bookings').select('id').eq('customer_id', SewaanSupabase.userId ?? '').eq('status', 'completed');
-        if ((orders as List).length < 3) fee = 0;
+        // Sama persis dengan guard server (migrasi 0076): gratis
+        // untuk 3 pesanan pertama (aktif/selesai, bukan uji);
+        // batal/ditolak tidak menghabiskan jatah.
+        final orders = await SewaanSupabase.client
+            .from('bookings')
+            .select('id')
+            .eq('customer_id', SewaanSupabase.userId ?? '')
+            .eq('is_test', false)
+            .inFilter('status', const [
+              'pending',
+              'accepted',
+              'on_the_way',
+              'in_progress',
+              'completed',
+              'disputed',
+            ]);
+        if ((orders as List).length < 3) {
+          fee = 0;
+          free = true;
+        }
       } catch (_) {}
       if (!mounted) return;
-      setState(() => _serviceFee = fee);
+      setState(() {
+        _serviceFee = fee;
+        _serviceFeeFree = free;
+      });
     } catch (_) {
       // Tetap null: tampilan jujur bahwa biaya belum termuat,
       // total akhir tetap mengikuti server.
@@ -969,9 +995,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         Text(
                           _serviceFee == null
                               ? 'Biaya layanan belum bisa dimuat. Total akhir mengikuti rincian pesanan setelah dibuat.'
+                              : _serviceFeeFree
+                              ? 'Biaya layanan gratis untuk 3 pesanan pertama Anda. Upah mitra utuh tanpa potongan.'
                               : _serviceFee == 0
                               ? 'Harga sudah termasuk semuanya — tidak ada biaya tambahan.'
-                              : 'Total sudah termasuk biaya layanan di atas.',
+                              : 'Total sudah termasuk biaya layanan di atas. Upah mitra utuh tanpa potongan.',
                           style: const TextStyle(fontSize: 12),
                         ),
                       ],
