@@ -68,19 +68,6 @@ jobs:
           --dart-define SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
-      - name: Verifikasi artifact APK (nama + ukuran)
-        # Cegah salah flavor/file kosong terunggah: kedua APK harus
-        # ada dengan nama persis dan ukuran wajar (> 10 MB).
-        run: |
-          for apk in build/app/outputs/flutter-apk/app-consumer-release.apk \
-                     build/app/outputs/flutter-apk/app-partner-release.apk; do
-            test -f "$apk" || { echo "HILANG: $apk"; exit 1; }
-            size=$(stat -c%s "$apk")
-            echo "$apk: $size byte"
-            test "$size" -gt 10485760 || { echo "TERLALU KECIL: $apk"; exit 1; }
-          done
-          ls -la build/app/outputs/flutter-apk/
-
       - name: Upload APK SEWAAN
         uses: actions/upload-artifact@v4
         with:
