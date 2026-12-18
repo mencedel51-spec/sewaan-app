@@ -603,10 +603,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       final user = await SewaanSupabase.client.from('users').select('phone').eq('id', uid).maybeSingle();
       final phone = (user?['phone'] as String?) ?? '';
       if (phone.isEmpty) return false;
-      final profile = await SewaanSupabase.client.from('partner_profiles').select('id').eq('user_id', uid).maybeSingle();
-      if (profile == null) return false;
-      final payout = await SewaanSupabase.client.from('partner_payout_accounts').select('id').eq('partner_id', profile['id']).limit(1);
-      return (payout as List).isNotEmpty;
+      return true;
     } catch (_) { return false; }
   }
 
