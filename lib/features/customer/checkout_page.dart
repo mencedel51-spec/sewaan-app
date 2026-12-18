@@ -120,10 +120,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
           .select('value')
           .eq('key', 'service_fee_default')
           .maybeSingle();
+      var fee = int.tryParse('${row?['value']}') ?? 1000;
+      try {
+        final orders = await SewaanSupabase.client.from('bookings').select('id').eq('customer_id', SewaanSupabase.userId ?? '').eq('status', 'completed');
+        if ((orders as List).length < 3) fee = 0;
+      } catch (_) {}
       if (!mounted) return;
-      setState(
-        () => _serviceFee = int.tryParse('${row?['value']}') ?? 0,
-      );
+      setState(() => _serviceFee = fee);
     } catch (_) {
       // Tetap null: tampilan jujur bahwa biaya belum termuat,
       // total akhir tetap mengikuti server.
