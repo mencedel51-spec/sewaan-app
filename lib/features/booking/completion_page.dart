@@ -182,7 +182,7 @@ class _CompletionPageState extends State<CompletionPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bukti penyelesaian gagal disimpan: $e')),
+          const SnackBar(content: Text('Bukti penyelesaian gagal disimpan. Periksa koneksi lalu coba lagi.')),
         );
       }
     } finally {
