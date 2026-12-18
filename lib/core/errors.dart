@@ -17,6 +17,9 @@ class SewaanErrorMessages {
       return 'Sesi Anda sudah berakhir. Silakan keluar lalu masuk '
           'lagi untuk melanjutkan.';
     }
+    if (text.contains('sendiri') || text.contains('own_service') || text.contains('self_booking')) {
+      return 'Anda tidak bisa memesan layanan Anda sendiri. Pilih mitra lain.';
+    }
     if (text.contains('transisi ilegal') || text.contains('TRANSISI_ILEGAL')) {
       return 'Aksi ini tidak bisa dilakukan untuk pesanan ini. '
           'Muat ulang halaman untuk melihat status terbaru.';
