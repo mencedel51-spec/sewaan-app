@@ -15,6 +15,12 @@
 # atas persetujuan Riki, dan uji live sesudahnya (daftar mitra,
 # pesan quantity >1, laundry, kontrakan).
 #
+# 0075: akun uji coba khusus. Setelah migrasi, script menanyakan email
+# akun SEWAAN Riki dan menetapkan is_test_account hanya pada akun itu
+# (email tidak disimpan di repo). Akun uji boleh memesan layanan
+# sendiri sampai konfirmasi tunai Lunas; pesanan uji ditandai is_test
+# dan tidak masuk statistik/voucher. Mitra biasa tetap ditolak.
+#
 # Dipakai dari Termux di HP Android.
 set -eu
 cd "$(dirname "$0")/.."
@@ -88,5 +94,22 @@ apply_one supabase/migrations/0073_bukti_selesai.sql
 apply_one supabase/migrations/0074_keamanan_insert_dan_rpc.sql
 apply_one supabase/migrations/0075_akun_uji.sql
 
-unset DB_PASSWORD ENCODED_PASSWORD DB_URL
-echo "Done. Migrasi 0033-0075 kini ada di cloud — keamanan INSERT dan RPC build 68 aktif. Uji live: daftar mitra baru, pesanan quantity lebih dari 1, laundry, dan kontrakan."
+# Tetapkan akun uji: hanya akun dengan email yang Riki ketik sendiri.
+read -rp "Email akun SEWAAN untuk uji coba: " TEST_EMAIL
+UPDATED=$(psql "$DB_URL" -q -tA -v ON_ERROR_STOP=1 -v email="$TEST_EMAIL" <<'SQL'
+with flag as (select set_config('sewaan.internal_update', 'true', false))
+update public.users u
+   set is_test_account = true
+  from auth.users a, flag
+ where a.id = u.id and lower(a.email) = lower(:'email')
+returning u.id;
+SQL
+)
+if [ -z "$UPDATED" ]; then
+  echo "GAGAL: email itu tidak ditemukan di akun SEWAAN. Periksa ejaannya, lalu jalankan script ini lagi (migrasi yang sudah masuk akan dilewati)."
+  exit 1
+fi
+echo "Akun uji ditetapkan untuk: $TEST_EMAIL"
+
+unset DB_PASSWORD ENCODED_PASSWORD DB_URL TEST_EMAIL
+echo "Done. Migrasi 0033-0075 kini ada di cloud dan akun uji aktif. Uji live: pesan layanan sendiri dari aplikasi pelanggan, terima di MITRA, Berangkat, Mulai Kerja, Selesai, konfirmasi tunai sampai Lunas."
