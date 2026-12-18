@@ -22,6 +22,7 @@ import '../../core/dnd_access.dart';
 import '../../core/notification_permission.dart';
 import '../../core/emergency_alert.dart';
 import '../../core/money.dart';
+import '../../core/supabase_client.dart';
 import '../../core/partner_notified_orders.dart';
 import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
@@ -595,6 +596,20 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     super.dispose();
   }
 
+  Future<bool> _isProfileComplete() async {
+    try {
+      final uid = SewaanSupabase.userId;
+      if (uid == null) return false;
+      final user = await SewaanSupabase.client.from('users').select('phone').eq('id', uid).maybeSingle();
+      final phone = (user?['phone'] as String?) ?? '';
+      if (phone.isEmpty) return false;
+      final profile = await SewaanSupabase.client.from('partner_profiles').select('id').eq('user_id', uid).maybeSingle();
+      if (profile == null) return false;
+      final payout = await SewaanSupabase.client.from('partner_payout_accounts').select('id').eq('partner_id', profile['id']).limit(1);
+      return (payout as List).isNotEmpty;
+    } catch (_) { return false; }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authStateProvider);
@@ -670,7 +685,11 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ),
             ),
             const SizedBox(height: 12),
-            Card(
+            FutureBuilder<bool>(
+              future: _isProfileComplete(),
+              builder: (context, snap) {
+                if (snap.data == true) return const SizedBox.shrink();
+                return Card(
               child: ListTile(
                 leading: const Icon(Icons.phone_android),
                 title: const Text('Lengkapi Nomor HP/WhatsApp'),
@@ -682,6 +701,8 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/partner/profil'),
               ),
+                );
+              },
             ),
             const SizedBox(height: 12),
             if (!auth.isLoggedIn)
