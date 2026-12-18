@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
+import 'service_fee_deposit_section.dart';
 
 const Map<String, String> _statusLabels = {
   'pending': 'Baru',
@@ -218,6 +219,10 @@ class _PartnerWalletPageState extends State<PartnerWalletPage> {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+              // Tagihan setor biaya layanan tunai (0077): hanya
+              // tampil bila ada yang belum setor/menunggu admin.
+              const ServiceFeeDepositSection(),
               const SizedBox(height: 12),
               Card(
                 child: Padding(

@@ -15,6 +15,9 @@ class AdminPaymentsPage extends StatefulWidget {
 
 class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
   List<Map<String, dynamic>> _payments = [];
+  // Klaim setor biaya layanan tunai menunggu konfirmasi (0077).
+  List<Map<String, dynamic>> _deposits = [];
+  String? _depositsError;
   bool _loading = true;
   String _filter = 'all';
   static const statuses = ['unpaid', 'pending', 'paid', 'failed', 'refunded', 'expired'];
@@ -29,6 +32,138 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       if (mounted) setState(() { _payments = rows; _loading = false; });
     } catch (e) {
       if (mounted) { setState(() => _loading = false); adminSnack(context, 'Gagal memuat pembayaran: $e', error: true); }
+    }
+    await _loadDeposits();
+  }
+
+  Future<void> _loadDeposits() async {
+    try {
+      final rows = await SewaanSupabase.client
+          .from('service_fee_deposits')
+          .select('id, amount, status, claimed_at, created_at, '
+              'bookings(booking_code), partner_profiles(display_name)')
+          .eq('status', 'claimed')
+          .order('claimed_at');
+      if (!mounted) return;
+      setState(() {
+        _deposits = (rows as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _depositsError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _depositsError = 'Klaim setor belum bisa dimuat: $e');
+    }
+  }
+
+  String _depositPartner(Map<String, dynamic> d) =>
+      ((d['partner_profiles'] as Map?)?['display_name'] as String?) ?? '-';
+  String _depositBooking(Map<String, dynamic> d) =>
+      ((d['bookings'] as Map?)?['booking_code'] as String?) ?? '-';
+
+  Widget _depositsSection() {
+    if (_depositsError != null) {
+      return Card(
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: ListTile(
+          title: const Text('Setor biaya layanan'),
+          subtitle: Text(_depositsError!),
+          trailing: TextButton(onPressed: _loadDeposits, child: const Text('Coba lagi')),
+        ),
+      );
+    }
+    if (_deposits.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Text(
+            'Setor biaya layanan menunggu konfirmasi (${_deposits.length})',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            'Mitra mengaku sudah menyetor biaya layanan tunai lewat '
+            'QRIS. Periksa mutasi QRIS SEWAAN dulu, baru konfirmasi.',
+          ),
+        ),
+        for (final d in _deposits)
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: ListTile(
+              title: Text('${idr(adminNum(d, 'amount'))} \u2022 ${_depositPartner(d)}'),
+              subtitle: Text(
+                'Pesanan ${_depositBooking(d)} \u2022 diklaim '
+                '${adminDate(adminStr(d, 'claimed_at'))}',
+              ),
+              trailing: Wrap(
+                spacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: () => _rejectDeposit(d),
+                    child: const Text('Tolak'),
+                  ),
+                  FilledButton(
+                    onPressed: () => _confirmDeposit(d),
+                    child: const Text('Konfirmasi'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _confirmDeposit(Map<String, dynamic> d) async {
+    if (!await adminConfirm(
+      context,
+      'Konfirmasi setoran?',
+      'Tandai setoran ${idr(adminNum(d, 'amount'))} dari '
+          '${_depositPartner(d)} (pesanan ${_depositBooking(d)}) '
+          'sebagai LUNAS. Pastikan uangnya sudah masuk mutasi QRIS.',
+    )) {
+      return;
+    }
+    try {
+      await SewaanSupabase.client.rpc(
+        'admin_confirm_service_fee_deposit',
+        params: {'p_deposit_id': adminStr(d, 'id')},
+      );
+      if (!mounted) return;
+      adminSnack(context, 'Setoran biaya layanan dikonfirmasi lunas');
+      _loadDeposits();
+    } catch (e) {
+      if (mounted) adminSnack(context, 'Gagal: $e', error: true);
+    }
+  }
+
+  Future<void> _rejectDeposit(Map<String, dynamic> d) async {
+    final reason = await askRejectReason(
+      context,
+      title: 'Tolak klaim setor',
+      description:
+          'Tagihan kembali ke belum setor dan mitra diberi tahu '
+          'alasannya supaya bisa setor ulang.',
+      fieldLabel: 'Alasan penolakan (wajib)',
+      hint: 'cth: mutasi QRIS belum masuk',
+      confirmLabel: 'Tolak Setoran',
+    );
+    if (reason == null) return;
+    try {
+      await SewaanSupabase.client.rpc(
+        'admin_reject_service_fee_deposit',
+        params: {'p_deposit_id': adminStr(d, 'id'), 'p_note': reason},
+      );
+      if (!mounted) return;
+      adminSnack(context, 'Klaim setor ditolak — mitra bisa setor ulang');
+      _loadDeposits();
+    } catch (e) {
+      if (mounted) adminSnack(context, 'Gagal: $e', error: true);
     }
   }
 
@@ -45,6 +180,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
           Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [const Text('Sudah dibayar'), Text(idr(_paidTotal), style: const TextStyle(fontWeight: FontWeight.bold))])))),
           Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(children: [const Text('Menunggu'), Text(idr(_pendingTotal), style: const TextStyle(fontWeight: FontWeight.bold))])))),
         ])),
+        _depositsSection(),
         SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), child: Row(children: [
           ChoiceChip(label: const Text('Semua'), selected: _filter == 'all', onSelected: (_) => setState(() => _filter = 'all')),
           for (final s in statuses) Padding(padding: const EdgeInsets.only(left: 4), child: ChoiceChip(label: Text(s), selected: _filter == s, onSelected: (_) => setState(() => _filter = s))),

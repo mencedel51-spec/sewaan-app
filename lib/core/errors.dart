@@ -78,7 +78,7 @@ class SewaanErrorMessages {
     if (serverMessage != null &&
         RegExp(
           r'^(Hanya|Foto|Status|Berat|Tugas|Upah|Pakaian|Pesanan|'
-          r'Jenis|Mitra|Kurir|Aksi)',
+          r'Jenis|Mitra|Kurir|Aksi|Tagihan|Saldo|Anda|Silakan|Alasan|Setoran)',
         ).hasMatch(serverMessage)) {
       return serverMessage;
     }

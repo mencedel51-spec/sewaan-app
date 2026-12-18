@@ -218,6 +218,7 @@ class _WalletPageState extends State<WalletPage> {
     'release_to_partner' => 'Diteruskan ke mitra',
     'refund' => 'Pengembalian saldo',
     'dp_held' => 'DP pekerjaan besar (ditahan)',
+    'service_fee_deposit' => 'Setor biaya layanan',
     _ => kind,
   };
 }
