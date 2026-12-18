@@ -102,3 +102,11 @@ begin
              'Ketuk "Uang tunai sudah diterima" di detail '
              'pesanan bila benar.' end,
 
+      'payment'
+    );
+  end if;
+end;
+$function$;
+
+revoke execute on function public.confirm_cash_payment(uuid) from public;
+grant execute on function public.confirm_cash_payment(uuid) to authenticated, service_role;
