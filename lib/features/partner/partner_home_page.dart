@@ -50,6 +50,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   final _repo = PartnerRepository();
   final _alertRepo = EmergencyAlertRepository();
   late Future<Result<Map<String, dynamic>?>> _profile;
+  late Future<bool> _complete;
   Timer? _pollTimer;
 
   /// Phase 35: peringatan darurat AKTIF milik mitra ini (null bila
@@ -114,6 +115,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     _loadDndStatus();
     _loadNotificationStatus();
     _profile = _repo.myProfile();
+    _complete = _isProfileComplete();
     _orders = _repo.myBookings('__none__');
     _profile.then((result) {
       if (!mounted) return;
@@ -683,7 +685,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
             ),
             const SizedBox(height: 12),
             FutureBuilder<bool>(
-              future: _isProfileComplete(),
+              future: _complete,
               builder: (context, snap) {
                 if (snap.data == true) return const SizedBox.shrink();
                 return Card(
