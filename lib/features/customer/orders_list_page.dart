@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/theme.dart';
 import '../../core/date_format.dart';
+import '../../core/errors.dart';
+import '../../core/supabase_client.dart';
+import '../payment/qris_payment_page.dart';
 import '../../core/customer_order_notifier.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
@@ -65,11 +69,37 @@ class _OrdersListPageState extends State<OrdersListPage> {
           );
           if (notes.isOk) reasons = notes.value ?? {};
         }
+        // Status pembayaran semua pesanan, satu query batch
+        // (K-02). Klaim bukan lunas: lunas hanya status 'paid'.
+        var payments = const <String, Map<String, dynamic>>{};
+        var paymentsFailed = false;
+        if (value.isNotEmpty) {
+          try {
+            final rows = await SewaanSupabase.client
+                .from('payments')
+                .select('booking_id, method, status, transfer_claimed_at')
+                .inFilter('booking_id', value.map((b) => b.id).toList())
+                .order('created_at');
+            final map = <String, Map<String, dynamic>>{};
+            for (final row in rows as List) {
+              final payment = row as Map<String, dynamic>;
+              map.putIfAbsent(
+                payment['booking_id'] as String,
+                () => payment,
+              );
+            }
+            payments = map;
+          } catch (_) {
+            paymentsFailed = true;
+          }
+        }
         unawaited(_maybeRemind(value));
         return _Loaded(
           bookings: value,
           serviceNames: names,
           cancelReasons: reasons,
+          payments: payments,
+          paymentsFailed: paymentsFailed,
         );
       case Fail(:final message):
         throw Exception(message);
@@ -115,19 +145,44 @@ class _OrdersListPageState extends State<OrdersListPage> {
     }
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
-      case 'completed':
-        return Colors.green;
-      case 'cancelled':
-      case 'disputed':
-        return Colors.red;
-      case 'pending':
-        return Colors.orange;
-      default:
-        return Colors.blueGrey;
+  Future<void> _refresh() async {
+    final future = _load();
+    setState(() => _future = future);
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder menampilkan keadaan error + tombol coba lagi.
     }
   }
+
+  String _paymentLabel(Booking booking, Map<String, dynamic>? payment) {
+    final method = labelMetodeBayar(
+      (payment?['method'] as String?) ?? booking.paymentMethod,
+    );
+    if (payment?['status'] == 'paid') return 'Pembayaran $method: Lunas';
+    final isQris =
+        booking.paymentMethod == 'qris' || payment?['method'] == 'qris';
+    if (isQris && payment?['transfer_claimed_at'] != null) {
+      return 'Pembayaran $method: menunggu pemeriksaan admin';
+    }
+    if (isQris) return 'Pembayaran $method: belum dibayar';
+    return 'Pembayaran $method: setelah pekerjaan selesai';
+  }
+
+  bool _canPayQris(Booking booking, Map<String, dynamic>? payment) =>
+      (booking.paymentMethod == 'qris' ||
+          payment?['method'] == 'qris') &&
+      payment?['status'] != 'paid' &&
+      booking.status != 'cancelled' &&
+      booking.status != 'rejected';
+
+  // Warna status dari token tema: kontras >= 4,5:1 di terang+gelap
+  // (audit fondasi build 68; Colors.green/red/orange gagal di gelap).
+  Color _statusColor(BuildContext context, String status) =>
+      SewaanColors.forBookingStatus(
+        status,
+        brightness: Theme.of(context).brightness,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -140,31 +195,45 @@ class _OrdersListPageState extends State<OrdersListPage> {
             return const SewaanLoading(message: 'Memuat pesanan...');
           }
           if (snapshot.hasError || !snapshot.hasData) {
-            return SewaanErrorView(
-              message: 'Ilok ga ada internet, cek dulu aya.',
-              onRetry: () {
-                final future = _load();
-                setState(() {
-                  _future = future;
-                });
-              },
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.6,
+                    child: SewaanErrorView(
+                      message:
+                          'Tidak bisa memuat pesanan. Periksa internet Anda, lalu coba lagi.',
+                      onRetry: _refresh,
+                    ),
+                  ),
+                ],
+              ),
             );
           }
           final loaded = snapshot.data!;
           if (loaded.bookings.isEmpty) {
-            return const SewaanEmptyState(
-              icon: Icons.receipt_long_outlined,
-              title: 'Belum ada pesanan, ayu jiihh.. pesan sekarang!',
-              subtitle: 'Pilih layanan di Beranda untuk membuat pesanan pertama Anda.',
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.6,
+                    child: const SewaanEmptyState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Belum ada pesanan',
+                      subtitle:
+                          'Pilih layanan di Beranda untuk membuat pesanan pertama Anda. Tarik ke bawah untuk memuat ulang.',
+                    ),
+                  ),
+                ],
+              ),
             );
           }
           return RefreshIndicator(
-            onRefresh: () async {
-              final future = _load();
-              setState(() {
-                _future = future;
-              });
-            },
+            onRefresh: _refresh,
             child: Column(
               children: [
                 if (_reminderBooking != null)
@@ -198,6 +267,7 @@ class _OrdersListPageState extends State<OrdersListPage> {
                       // langsung di daftar (bukan hanya di detail).
                       final reason =
                           loaded.cancelReasons[booking.id];
+                      final payment = loaded.payments[booking.id];
                       return Card(
                         child: ListTile(
                           title: Text(
@@ -212,6 +282,26 @@ class _OrdersListPageState extends State<OrdersListPage> {
                                 '${booking.bookingCode} \u00b7 ${formatJadwalIndonesia(booking.scheduledAt)}'
                                 '${reason == null ? '' : '\nAlasan: $reason'}',
                               ),
+                              Text(
+                                loaded.paymentsFailed
+                                    ? 'Status pembayaran belum bisa dimuat.'
+                                    : _paymentLabel(booking, payment),
+                              ),
+                              if (_canPayQris(booking, payment))
+                                TextButton.icon(
+                                  icon: const Icon(Icons.qr_code_2, size: 18),
+                                  label: const Text('Bayar QRIS'),
+                                  onPressed: () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => QrisPaymentPage(
+                                          booking: booking,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted) _refresh();
+                                  },
+                                ),
                               if (booking.status == 'completed')
                                 TextButton.icon(
                                   icon: const Icon(Icons.replay, size: 18),
@@ -230,7 +320,7 @@ class _OrdersListPageState extends State<OrdersListPage> {
                               Text(
                                 booking.statusLabel,
                                 style: TextStyle(
-                                  color: _statusColor(booking.status),
+                                  color: _statusColor(context, booking.status),
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -262,9 +352,13 @@ class _Loaded {
     required this.bookings,
     required this.serviceNames,
     this.cancelReasons = const {},
+    this.payments = const {},
+    this.paymentsFailed = false,
   });
   final List<Booking> bookings;
   final Map<String, String> serviceNames;
+  final Map<String, Map<String, dynamic>> payments;
+  final bool paymentsFailed;
 
   /// Alasan pembatalan/penolakan (note riwayat terakhir) per pesanan
   /// yang dibatalkan/ditolak (Phase 28).
@@ -313,7 +407,12 @@ class _RatingReminderCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(ratingReminderBody(booking.bookingCode)),
-            Text(title, style: const TextStyle(color: Colors.black54)),
+            Text(
+              title,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -385,7 +484,10 @@ class _BookingDetailByIdPageState extends State<BookingDetailByIdPage> {
           case Fail(:final message):
             return Scaffold(
               body: SewaanErrorView(
-                message: message,
+                message: message.contains('tidak ditemukan') ||
+                        message.contains('login dulu')
+                    ? message
+                    : SewaanErrorMessages.from(message),
                 onRetry: () {
                   final future = _bookings.getBookingById(widget.bookingId);
                   setState(() {

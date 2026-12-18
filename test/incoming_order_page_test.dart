@@ -162,7 +162,11 @@ void main() {
 
     testWidgets('hitung mundur 0 tampil tanpa error', (tester) async {
       await _pumpCard(tester, remainingSeconds: 0);
-      expect(find.text('Sisa 0 detik'), findsOneWidget);
+      // Build 68: 0 tidak lagi diam membingungkan; teks jujur tampil.
+      expect(
+        find.textContaining('Waktu bunyi selesai'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 

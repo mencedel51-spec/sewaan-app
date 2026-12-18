@@ -172,13 +172,18 @@ void main() {
       expect(find.byType(Badge), findsNothing);
     });
 
-    testWidgets('daftar menampilkan status kosong bila query gagal',
+    testWidgets('daftar menampilkan error jujur bila query gagal',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: NotificationListPage()),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Belum ada notifikasi'), findsOneWidget);
+      // Build 68: error tidak lagi ditelan jadi "Belum ada".
+      expect(
+        find.textContaining('Notifikasi belum bisa dimuat'),
+        findsOneWidget,
+      );
+      expect(find.text('Belum ada notifikasi'), findsNothing);
     });
   });
 

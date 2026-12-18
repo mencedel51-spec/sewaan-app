@@ -30,6 +30,7 @@ import '../maps/live_location_service.dart';
 import '../notification/notification_bell.dart';
 import '../../data/repositories/emergency_alert_repository.dart';
 import '../../data/repositories/partner_repository.dart';
+import 'accept_gate_check.dart';
 import 'emergency_button.dart';
 import 'incoming_order_page.dart';
 import '../chat/chat_service.dart';
@@ -50,7 +51,13 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   final _repo = PartnerRepository();
   final _alertRepo = EmergencyAlertRepository();
   late Future<Result<Map<String, dynamic>?>> _profile;
-  late Future<bool> _complete;
+  late Future<bool?> _complete;
+  bool _polling = false;
+  bool _onlineBusy = false;
+
+  /// Pesanan yang sudah direspons (tidak pending lagi / diterima
+  /// dari notifikasi): polling tidak boleh membunyikannya lagi.
+  final Set<String> _respondedIds = {};
   Timer? _pollTimer;
 
   /// Phase 35: peringatan darurat AKTIF milik mitra ini (null bila
@@ -87,15 +94,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   /// Phase 36: pesanan baru yang SUDAH otomatis dibuka ke layar
   /// "pesanan masuk" (sekali per pesanan, hanya di memori).
   final Set<String> _autoOpenedIds = {};
-
-  /// Phase 29: jumlah peringatan (bunyi + getar) yang sudah dikirim
-  /// per pesanan, HANYA di memori. Dipakai untuk pengingat berkala
-  /// gaya ojol: pesanan yang masih pending dan belum direspons
-  /// diingatkan ulang tiap polling (30 detik) sampai
-  /// [maxNewOrderAlerts] kali, lalu berhenti. Restart aplikasi
-  /// mengulang hitungan dari 0 — dapat diterima (pesanan yang masih
-  /// pending memang pantas diingatkan lagi saat aplikasi dibuka).
-  final Map<String, int> _alertCounts = {};
 
   @override
   void initState() {
@@ -302,6 +300,17 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   ///   masuk, dan detail lengkap tinggal satu ketukan dari sana.
   Future<void> _handleNotificationAction(PendingOrderAction action) async {
     if (action.kind == OrderActionKind.accept) {
+      // Gerbang bersama fail-closed (build 68): HP + rekening wajib.
+      final gateMessage = await checkPartnerAcceptGate();
+      if (!mounted) return;
+      if (gateMessage != null) {
+        await PartnerOrderNotifier.instance.cancelNewOrder(action.bookingId);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(gateMessage)));
+        context.push('/partner/profil');
+        return;
+      }
       final result = await _repo.transitionBooking(
         bookingId: action.bookingId,
         toStatus: 'accepted',
@@ -309,7 +318,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       if (!mounted) return;
       if (result.isOk) {
         await PartnerOrderNotifier.instance.cancelNewOrder(action.bookingId);
-        _alertCounts.remove(action.bookingId);
+        _respondedIds.add(action.bookingId);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Pesanan diterima.')),
@@ -390,7 +399,11 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     await _loadDndStatus();
     await _loadNotificationStatus();
     final profile = await _repo.myProfile();
+    if (!mounted) return;
     setState(() {
+      // Kartu Lengkapi Nomor HP ikut diperbarui (build 68) —
+      // dulu hanya dimuat sekali di initState.
+      _complete = _isProfileComplete();
       _profile = Future.value(profile);
       if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
         _orders = _repo.myBookings(profile.value!['id'] as String);
@@ -417,7 +430,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       _notifiedIds = <String>[];
       PartnerOrderNotifier.instance.recordPoll(
         at: DateTime.now(),
-        error: 'Gagal memuat daftar yang sudah dinotifikasi: $e',
+        error: 'Gagal memuat daftar yang sudah dinotifikasi.',
       );
     }
     if (!mounted) return;
@@ -433,6 +446,18 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
   }
 
   Future<void> _pollNewOrders(String partnerId) async {
+    // Kunci in-flight: dua polling tumpang tindih bisa membunyikan
+    // ulang pesanan yang sudah direspons (build 68).
+    if (_polling) return;
+    _polling = true;
+    try {
+      await _pollNewOrdersInner(partnerId);
+    } finally {
+      _polling = false;
+    }
+  }
+
+  Future<void> _pollNewOrdersInner(String partnerId) async {
     final result = await _repo.myBookings(partnerId);
     if (!mounted) return;
     if (partnerId != _pollPartnerId) return;
@@ -457,7 +482,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     final fresh = freshPendingIds(
       pendingIds: pendingIds,
       notifiedIds: notifiedSet,
-    );
+    ).where((id) => !_respondedIds.contains(id)).toList();
     // Phase 36: catat hasil polling ke diagnostik (kartu di Beranda).
     PartnerOrderNotifier.instance.recordPoll(
       at: DateTime.now(),
@@ -483,11 +508,12 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     try {
       await PartnerOrderNotifier.instance.deliverUnreadInbox();
     } catch (e) {
-      stepError ??= 'inbox: $e';
+      stepError ??= 'kotak masuk gagal dimuat';
     }
     // Phase 29: batalkan notifikasi orderan yang sudah tidak pending
-    // (diterima/ditolak/dibatalkan pihak lain) supaya pengingat
-    // ongoing tidak tertinggal; bersihkan juga hitungan ulangnya.
+    // (diterima/ditolak/dibatalkan pihak lain) supaya notifikasi
+    // berhenti permanen setelah mitra memilih; tandai sudah
+    // direspons supaya polling tidak menghidupkannya lagi.
     // Per-ID: satu pembatalan gagal tidak boleh menghentikan yang lain.
     for (final id in staleAlertedIds(
       pendingIds: pendingIds,
@@ -496,15 +522,15 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       try {
         await PartnerOrderNotifier.instance.cancelNewOrder(id);
       } catch (e) {
-        stepError ??= 'batal $id: $e';
+        stepError ??= 'pembatalan notifikasi gagal';
         continue;
       }
-      _alertCounts.remove(id);
+      _respondedIds.add(id);
     }
-    // Phase 29: pengingat berkala gaya ojol — pesanan yang masih
-    // pending dan belum direspons dibunyikan + digetarkan ulang tiap
-    // polling (30 detik), maks 10x total (~5 menit). Gagal di satu
-    // pesanan tidak boleh menghentikan yang lain.
+    // Satu pesanan = satu bunyi: hanya pesanan pending yang BELUM
+    // pernah dinotifikasi dan belum direspons yang dibunyikan.
+    // Tidak ada pengulangan berkala. Gagal di satu pesanan tidak
+    // boleh menghentikan yang lain.
     if (fresh.isEmpty) {
       // Tidak ada yang baru — tetap catat hasil akhir polling
       // (alerted 0, error langkah bila ada) supaya kartu diagnostik
@@ -520,6 +546,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
       return;
     }
     for (final id in fresh) {
+      if (_respondedIds.contains(id)) continue;
       try {
         final order = orders.firstWhere((b) => b['id'] == id);
         await PartnerOrderNotifier.instance.showNewOrder(
@@ -530,12 +557,9 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
           ),
         );
       } catch (e) {
-        stepError ??= 'peringatan $id: $e';
+        stepError ??= 'peringatan pesanan gagal dikirim';
         continue;
       }
-      // Peringatan pertama = hitungan 1; pengulangan di atas
-      // menghitung dari sini sampai maks 10.
-      _alertCounts[id] = 1;
       alerted++;
     }
     // Catat PERSISTEN sebelum refresh UI, supaya restart di tengah
@@ -544,7 +568,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     try {
       await PartnerNotifiedOrderStore.save(_notifiedIds);
     } catch (e) {
-      stepError ??= 'simpan: $e';
+      stepError ??= 'daftar notifikasi gagal disimpan';
     }
     // Catat hasil akhir polling: berapa peringatan yang benar-benar
     // terkirim + error langkah bila ada.
@@ -581,7 +605,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         } catch (e) {
           PartnerOrderNotifier.instance.recordPoll(
             at: DateTime.now(),
-            error: 'buka layar $first: $e',
+            error: 'layar pesanan masuk gagal dibuka',
           );
         }
       }
@@ -598,15 +622,23 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     super.dispose();
   }
 
-  Future<bool> _isProfileComplete() async {
+  /// true = nomor HP terisi; false = terbukti belum terisi;
+  /// null = belum bisa diperiksa (loading/error) — kartu TIDAK
+  /// ditampilkan untuk null supaya tidak berkedip/menuduh.
+  Future<bool?> _isProfileComplete() async {
     try {
       final uid = SewaanSupabase.userId;
-      if (uid == null) return false;
-      final user = await SewaanSupabase.client.from('users').select('phone').eq('id', uid).maybeSingle();
-      final phone = (user?['phone'] as String?) ?? '';
-      if (phone.isEmpty) return false;
-      return true;
-    } catch (_) { return false; }
+      if (uid == null) return null;
+      final user = await SewaanSupabase.client
+          .from('users')
+          .select('phone')
+          .eq('id', uid)
+          .maybeSingle();
+      final phone = ((user?['phone'] as String?) ?? '').trim();
+      return phone.isNotEmpty;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -640,7 +672,6 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               AnnouncementBar(text: _display.announcement!),
             HomeDisplayBanner(
               settings: _display,
-              onButtonPressed: () {},
             ),
             const SizedBox(height: 8),
             Card(
@@ -684,21 +715,28 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               ),
             ),
             const SizedBox(height: 12),
-            FutureBuilder<bool>(
+            FutureBuilder<bool?>(
               future: _complete,
               builder: (context, snap) {
-                if (snap.data == true) return const SizedBox.shrink();
+                // Hanya tampil bila terbukti nomor HP belum terisi.
+                if (snap.data != false) return const SizedBox.shrink();
                 return Card(
               child: ListTile(
                 leading: const Icon(Icons.phone_android),
                 title: const Text('Lengkapi Nomor HP/WhatsApp'),
                 subtitle: const Text(
-                  'Wajib isi nomor HP/WhatsApp dan nomor rekening '
-                  'pencairan dalam satu tempat. Hanya terlihat '
-                  'admin, tidak ditampilkan ke pelanggan.',
+                  'Nomor HP/WhatsApp wajib diisi supaya bisa '
+                  'menerima pesanan; kartu ini hilang begitu nomor '
+                  'HP terisi. Nomor rekening pencairan juga wajib '
+                  'diisi di Profil Mitra sebelum menerima pesanan. '
+                  'Hanya terlihat admin, tidak ditampilkan ke '
+                  'pelanggan.',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/partner/profil'),
+                onTap: () async {
+                  await context.push('/partner/profil');
+                  if (mounted) await _reload();
+                },
               ),
                 );
               },
@@ -883,7 +921,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
 
   Widget _dashboard(BuildContext context, Map<String, dynamic> profile) {
     final status = (profile['verification_status'] as String?) ?? 'pending';
-    final rating = (profile['rating_avg'] as num?)?.toDouble() ?? 0;
+    final rating = (profile['rating_avg'] as num?)?.toDouble();
     final jobs = (profile['total_jobs'] as num?)?.toInt() ?? 0;
     final isOnline = profile['is_online'] == true;
     final statusText = switch (status) {
@@ -903,7 +941,12 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 4),
-        Text('Rating ${rating.toStringAsFixed(1)}  -  $jobs pekerjaan selesai'),
+        Text(
+          rating == null
+              ? 'Rating belum ada  -  $jobs pekerjaan selesai'
+              : 'Rating ${rating.toStringAsFixed(1)}  -  '
+                    '$jobs pekerjaan selesai',
+        ),
         const SizedBox(height: 12),
         Card(
           color: status == 'verified'
@@ -920,7 +963,7 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
               status == 'verified' ? Icons.verified : Icons.hourglass_top,
             ),
             title: Text(
-              'Status: $status',
+              'Status: ${verificationStatusLabel(status)}',
 
               style: const TextStyle(
                 color: SewaanColors.onLight,
@@ -938,18 +981,24 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         SwitchListTile(
           title: const Text('Online - siap menerima pesanan'),
           value: isOnline,
-          onChanged: (v) async {
-            final r = await _repo.updateProfile(profile['id'] as String, {
-              'is_online': v,
-            });
-            if (!context.mounted) return;
-            if (r is Fail<void>) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text(r.message)));
-            } else {
-              _reload();
-            }
-          },
+          onChanged: _onlineBusy
+              ? null
+              : (v) async {
+                  setState(() => _onlineBusy = true);
+                  final r = await _repo.updateProfile(
+                    profile['id'] as String,
+                    {'is_online': v},
+                  );
+                  if (!mounted) return;
+                  setState(() => _onlineBusy = false);
+                  if (r is Fail<void>) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(r.message)),
+                    );
+                  } else {
+                    await _reload();
+                  }
+                },
         ),
         const SizedBox(height: 8),
         _loudNotificationCard(),
@@ -957,34 +1006,67 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
         FutureBuilder<Result<List<Map<String, dynamic>>>>(
           future: _orders,
           builder: (context, snap) {
+            // Loading/error TIDAK ditampilkan sebagai 0/Rp0.
+            if (snap.connectionState == ConnectionState.waiting) {
+              return Row(
+                children: [
+                  Expanded(
+                    child: _stat(context, 'Pesanan masuk hari ini', '...'),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _stat(
+                      context,
+                      'Nilai pesanan selesai (belum tentu lunas)',
+                      '...',
+                    ),
+                  ),
+                ],
+              );
+            }
+            final rows = snap.data;
+            if (rows is! Ok<List<Map<String, dynamic>>>) {
+              return Card(
+                child: ListTile(
+                  title: const Text('Statistik belum bisa dimuat'),
+                  subtitle: Text(rows?.message ?? 'Periksa koneksi Anda.'),
+                  trailing: TextButton(
+                    onPressed: _reload,
+                    child: const Text('Coba lagi'),
+                  ),
+                ),
+              );
+            }
             var today = 0;
             var earned = 0;
-            final rows = snap.data;
-            if (rows is Ok<List<Map<String, dynamic>>>) {
-              final now = DateTime.now();
-              for (final b in rows.value) {
-                final created = DateTime.tryParse(
-                  (b['created_at'] as String?) ?? '',
-                );
-                if (created != null &&
-                    created.year == now.year &&
-                    created.month == now.month &&
-                    created.day == now.day) {
-                  today++;
-                }
-                if (b['status'] == 'completed') {
-                  earned += (b['partner_amount'] as num?)?.toInt() ?? 0;
-                }
+            final now = DateTime.now();
+            for (final b in rows.value) {
+              final created = DateTime.tryParse(
+                (b['created_at'] as String?) ?? '',
+              )?.toLocal();
+              if (created != null &&
+                  created.year == now.year &&
+                  created.month == now.month &&
+                  created.day == now.day) {
+                today++;
+              }
+              if (b['status'] == 'completed') {
+                earned += (b['partner_amount'] as num?)?.toInt() ?? 0;
               }
             }
             return Row(
               children: [
-                Expanded(child: _stat(context, 'Pesanan hari ini', '$today')),
+                Expanded(
+                  child: _stat(context, 'Pesanan masuk hari ini', '$today'),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _stat(
                     context,
-                    'Penghasilan (selesai)',
+                    // Query ini tidak memuat data pembayaran, jadi
+                    // labelnya jujur: belum tentu lunas. Angka
+                    // lunas ada di Dompet.
+                    'Nilai pesanan selesai (belum tentu lunas)',
                     formatRupiah(earned),
                   ),
                 ),

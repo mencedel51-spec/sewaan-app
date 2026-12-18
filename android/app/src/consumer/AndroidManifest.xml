@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Aplikasi pelanggan TIDAK butuh izin khusus mitra:
+         full-screen intent + akses kebijakan Jangan Ganggu hanya
+         untuk notifikasi orderan masuk di SEWAAN MITRA.
+         Dicabut dari manifest utama khusus flavor consumer. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"
+        tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"
+        tools:node="remove" />
+</manifest>

@@ -175,7 +175,6 @@ void main() {
                     bannerTitle: 'Satu aplikasi, semua kebutuhan.',
                     bannerButtonLabel: 'Ayu jiihh.., sewa sekarang!',
                   ),
-                  onButtonPressed: () {},
                 ),
               ),
             ),

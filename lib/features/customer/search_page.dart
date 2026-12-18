@@ -20,14 +20,26 @@ import '../maps/live_location_service.dart';
 
 /// A search field for the Home page: typing and submitting opens the
 /// full search page with the query.
-class HomeSearchBar extends StatelessWidget {
+class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({super.key});
 
   @override
+  State<HomeSearchBar> createState() => _HomeSearchBarState();
+}
+
+class _HomeSearchBarState extends State<HomeSearchBar> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final controller = TextEditingController();
     return TextField(
-      controller: controller,
+      controller: _controller,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Cari layanan atau mitra, contoh: kuli, pijit',
@@ -58,8 +70,12 @@ class _SearchPageState extends State<SearchPage> {
   LatLng? _nearestPoint;
   bool _distanceBusy = false;
   String? _distanceError;
+  String _lastQuery = '';
 
   Future<void> _sortByDistance() async {
+    // Urut terdekat hanya masuk akal setelah ada kata kunci;
+    // tanpa kata kunci hasilnya mitra apa pun (K-01).
+    if (_controller.text.trim().isEmpty) return;
     setState(() {
       _distanceBusy = true;
       _distanceError = null;
@@ -79,10 +95,11 @@ class _SearchPageState extends State<SearchPage> {
         _distanceError = e.message;
         _distanceBusy = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _distanceError = 'Tidak dapat mengambil lokasi Anda: $e';
+        _distanceError =
+            'Tidak dapat mengambil lokasi Anda. Periksa GPS lalu coba lagi.';
         _distanceBusy = false;
       });
     }
@@ -93,7 +110,8 @@ class _SearchPageState extends State<SearchPage> {
     super.initState();
     _controller = TextEditingController(text: widget.initialQuery);
     if (widget.initialQuery.trim().isNotEmpty) {
-      _future = _search(widget.initialQuery.trim());
+      _lastQuery = widget.initialQuery.trim();
+      _future = _search(_lastQuery);
     }
   }
 
@@ -103,48 +121,88 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
+  /// Escape wildcard ilike supaya % dan _ dari warga dicari apa
+  /// adanya, bukan jadi pola (T-15).
+  static String _escapeIlike(String value) => value
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
+
   Future<List<_SearchResults>> _search(String query) async {
     final q = query.toLowerCase();
+    final pattern = '%${_escapeIlike(query)}%';
     final client = SewaanSupabase.client;
+    // Error pencarian TIDAK ditelan jadi "tidak ketemu" (K-01):
+    // kegagalan query dilempar ke FutureBuilder yang menampilkan
+    // pesan error + tombol Coba Lagi.
     final catResult = await CategoryRepository().mainCategories();
-    final categories = catResult is Ok<List<Category>>
-        ? catResult.value
-              .where((c) => c.name.toLowerCase().contains(q))
-              .toList()
-        : <Category>[];
-    List<Map<String, dynamic>> services = [];
-    List<Map<String, dynamic>> partners = [];
-
-    try {
-      final s = await client
-          .from('services')
-          .select('id, name, slug, description, base_price')
-          .ilike('name', '%$query%')
-          .eq('is_active', true)
+    if (catResult is Fail<List<Category>>) {
+      throw Exception(catResult.message);
+    }
+    final categories = (catResult as Ok<List<Category>>).value
+        .where((c) => c.name.toLowerCase().contains(q))
+        .toList();
+    final s = await client
+        .from('services')
+        .select('id, name, slug, description, base_price')
+        .ilike('name', pattern)
+        .eq('is_active', true)
+        .limit(20);
+    final services = List<Map<String, dynamic>>.from(s as List);
+    List<Map<String, dynamic>> partners;
+    if (_sortNearest && _nearestPoint != null) {
+      final rows = await client.rpc(
+        'nearest_partners',
+        params: {
+          'p_lat': _nearestPoint!.latitude,
+          'p_lng': _nearestPoint!.longitude,
+          // Ambil lebih banyak lalu saring kata kunci di sini:
+          // mode terdekat tetap harus cocok dengan kata kunci.
+          'p_limit': 100,
+        },
+      );
+      partners = List<Map<String, dynamic>>.from(rows as List)
+          .where(
+            (p) => ((p['display_name'] as String?) ?? '')
+                .toLowerCase()
+                .contains(q),
+          )
+          .take(20)
+          .toList();
+    } else {
+      final p = await client
+          .from('partner_profiles')
+          .select('id, display_name, bio, rating_avg, rating_count')
+          .ilike('display_name', pattern)
+          .eq('verification_status', 'verified')
           .limit(20);
-      services = List<Map<String, dynamic>>.from(s as List);
-    } catch (_) {}
-    try {
-      if (_sortNearest && _nearestPoint != null) {
-        final rows = await client.rpc(
-          'nearest_partners',
-          params: {
-            'p_lat': _nearestPoint!.latitude,
-            'p_lng': _nearestPoint!.longitude,
-            'p_limit': 20,
-          },
+      partners = List<Map<String, dynamic>>.from(p as List);
+    }
+    // Rute /customer/mitra/:id menerima id PENAWARAN
+    // (partner_services.id), bukan id profil mitra (K-01). Ambil
+    // satu penawaran aktif milik tiap mitra hasil pencarian.
+    if (partners.isNotEmpty) {
+      final partnerIds = partners
+          .map((p) => p['id'] as String)
+          .toList();
+      final offers = await client
+          .from('partner_services')
+          .select('id, partner_id')
+          .inFilter('partner_id', partnerIds)
+          .eq('is_available', true)
+          .isFilter('deleted_at', null);
+      final offerByPartner = <String, String>{};
+      for (final row in offers as List) {
+        final map = row as Map<String, dynamic>;
+        offerByPartner.putIfAbsent(
+          map['partner_id'] as String,
+          () => map['id'] as String,
         );
-        partners = List<Map<String, dynamic>>.from(rows as List);
-      } else {
-        final p = await client
-            .from('partner_profiles')
-            .select('id, display_name, bio, rating_avg, rating_count')
-            .ilike('display_name', '%$query%')
-            .eq('verification_status', 'verified')
-            .limit(20);
-        partners = List<Map<String, dynamic>>.from(p as List);
       }
-    } catch (_) {}
+      for (final p in partners) {
+        p['offer_id'] = offerByPartner[p['id']];
+      }
+    }
     return [
       _SearchResults(kind: 'Kategori', categories: categories),
       _SearchResults(kind: 'Layanan', services: services),
@@ -171,9 +229,11 @@ class _SearchPageState extends State<SearchPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
+              onChanged: (_) => setState(() {}),
               onSubmitted: (q) {
                 if (q.trim().isEmpty) return;
-                final future = _search(q.trim());
+                _lastQuery = q.trim();
+                final future = _search(_lastQuery);
                 setState(() {
                   _future = future;
                 });
@@ -186,7 +246,10 @@ class _SearchPageState extends State<SearchPage> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _distanceBusy ? null : _sortByDistance,
+                    onPressed:
+                        _distanceBusy || _controller.text.trim().isEmpty
+                        ? null
+                        : _sortByDistance,
                     icon: const Icon(Icons.near_me_outlined),
                     label: Text(
                       _sortNearest
@@ -223,6 +286,30 @@ class _SearchPageState extends State<SearchPage> {
                       if (snap.connectionState == ConnectionState.waiting) {
                         return const Center(child: CircularProgressIndicator());
                       }
+                      if (snap.hasError) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Pencarian gagal. Periksa internet Anda, lalu coba lagi.',
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 12),
+                                FilledButton(
+                                  onPressed: () {
+                                    final future = _search(_lastQuery);
+                                    setState(() => _future = future);
+                                  },
+                                  child: const Text('Coba Lagi'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }
                       final groups = snap.data ?? [];
                       final total = groups.fold<int>(0, (n, g) => n + g.count);
                       if (total == 0) {
@@ -230,7 +317,7 @@ class _SearchPageState extends State<SearchPage> {
                           child: Padding(
                             padding: EdgeInsets.all(24),
                             child: Text(
-                              'Ambooh.. ga ketemu, coba kata lain ya.',
+                              'Tidak ketemu. Coba kata lain ya.',
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -280,9 +367,23 @@ class _SearchPageState extends State<SearchPage> {
                                     subtitle: Text(
                                       'Rating ${(p['rating_avg'] as num?)?.toStringAsFixed(1) ?? '-'} (${p['rating_count'] ?? 0} ulasan)',
                                     ),
-                                    onTap: () => context.push(
-                                      "/customer/mitra/${p['id']}",
-                                    ),
+                                    onTap: () {
+                                      final offerId = p['offer_id'] as String?;
+                                      if (offerId == null) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Mitra ini belum punya layanan aktif.',
+                                                ),
+                                              ),
+                                            );
+                                        return;
+                                      }
+                                      context.push(
+                                        '/customer/mitra/$offerId',
+                                      );
+                                    },
                                   ),
                                 ),
                               const SizedBox(height: 12),

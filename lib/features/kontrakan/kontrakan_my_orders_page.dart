@@ -32,6 +32,7 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
   late Future<Result<List<KontrakanOrder>>> _future;
   String? _busyId;
   String? _error;
+  String? _errorOrderId;
   String? _openingChatId;
 
   @override
@@ -41,13 +42,46 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = _repo.myOrdersAsRenter());
+    final future = _repo.myOrdersAsRenter();
+    if (mounted) setState(() => _future = future);
+    await future;
+  }
+
+  /// Dialog penegasan untuk aksi yang tidak bisa dibatalkan.
+  Future<void> _confirmTransition(
+    KontrakanOrder order,
+    String toStatus, {
+    required String title,
+    required String body,
+    required String confirmLabel,
+  }) async {
+    if (_busyId != null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    await _transition(order, toStatus);
   }
 
   Future<void> _transition(KontrakanOrder order, String toStatus) async {
     setState(() {
       _busyId = order.id;
       _error = null;
+      _errorOrderId = null;
     });
     final result = await _repo.transition(
       orderId: order.id,
@@ -56,10 +90,14 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
     if (!mounted) return;
     setState(() => _busyId = null);
     if (result.isFail) {
-      setState(() => _error = result.message);
+      // Error hanya di kartu pesanan terkait.
+      setState(() {
+        _error = result.message;
+        _errorOrderId = order.id;
+      });
       return;
     }
-    _reload();
+    await _reload();
   }
 
   /// Chat Pemilik (Phase 37): thread yang sama dengan "Chat Penyewa"
@@ -167,7 +205,9 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                           ),
                         if (order.status == 'survei_tidak_cocok')
                           const Text(
-                            'Admin akan mengembalikan uang Anda penuh.',
+                            'Survei gratis dan belum ada pembayaran, '
+                            'jadi tidak ada uang yang perlu '
+                            'dikembalikan. Pesanan selesai di sini.',
                           ),
                         if (order.status == 'refund')
                           const Text(
@@ -194,7 +234,7 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                           children: [
                             if (actions.contains('bayar'))
                               FilledButton(
-                                onPressed: _busyId == order.id
+                                onPressed: _busyId != null
                                     ? null
                                     : () => context.push(
                                           '/customer/kontrakan/bayar/${order.id}',
@@ -203,28 +243,56 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                               ),
                             if (actions.contains('batal'))
                               OutlinedButton(
-                                onPressed: _busyId == order.id
+                                onPressed: _busyId != null
                                     ? null
-                                    : () => _transition(order, 'batal'),
+                                    : () => _confirmTransition(
+                                          order,
+                                          'batal',
+                                          title: 'Batalkan pesanan kontrakan?',
+                                          body:
+                                              'Pesanan ini akan dibatalkan '
+                                              'dan tidak bisa dilanjutkan. '
+                                              'Survei gratis, jadi tidak '
+                                              'ada uang yang bergerak.',
+                                          confirmLabel: 'Ya, batalkan',
+                                        ),
                                 child: const Text('Batalkan'),
                               ),
                             if (actions.contains('cocok'))
                               FilledButton(
-                                onPressed: _busyId == order.id
+                                onPressed: _busyId != null
                                     ? null
-                                    : () => _transition(
+                                    : () => _confirmTransition(
                                           order,
                                           'menunggu_pembayaran',
+                                          title: 'Anda cocok dengan '
+                                              'kontrakan ini?',
+                                          body:
+                                              'Setelah ini Anda lanjut ke '
+                                              'pembayaran: QRIS ditahan '
+                                              'SEWAAN sampai serah terima '
+                                              'kunci, atau tunai ke '
+                                              'pemilik saat serah terima '
+                                              'kunci.',
+                                          confirmLabel: 'Ya, saya cocok',
                                         ),
                                 child: const Text('Saya cocok, lanjut bayar'),
                               ),
                             if (actions.contains('survei_tidak_cocok'))
                               OutlinedButton(
-                                onPressed: _busyId == order.id
+                                onPressed: _busyId != null
                                     ? null
-                                    : () => _transition(
+                                    : () => _confirmTransition(
                                           order,
                                           'survei_tidak_cocok',
+                                          title: 'Survei tidak cocok?',
+                                          body:
+                                              'Pesanan akan ditutup. '
+                                              'Survei gratis dan belum '
+                                              'ada pembayaran, jadi tidak '
+                                              'ada uang yang perlu '
+                                              'dikembalikan.',
+                                          confirmLabel: 'Ya, tidak cocok',
                                         ),
                                 child: const Text('Survei tidak cocok'),
                               ),
@@ -242,12 +310,16 @@ class _KontrakanMyOrdersPageState extends State<KontrakanMyOrdersPage> {
                               ),
                           ],
                         ),
-                        if (_error != null && _busyId == null)
+                        if (_error != null &&
+                            _errorOrderId == order.id &&
+                            _busyId == null)
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               _error!,
-                              style: const TextStyle(color: Colors.red),
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                             ),
                           ),
                       ],

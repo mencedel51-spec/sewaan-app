@@ -64,13 +64,52 @@ class _HandoverCashSectionState extends State<HandoverCashSection> {
 
   KontrakanOrder get order => widget.order;
 
+  /// Hanya jalur tunai: metode belum dipilih (null, konfirmasi
+  /// pertama yang menetapkannya jadi tunai_pemilik di server)
+  /// atau sudah tunai_pemilik. Pesanan QRIS tidak melihat bagian
+  /// ini (build 68).
   bool get _visible =>
-      order.status == 'menunggu_pembayaran' ||
-      order.status == 'menunggu_verifikasi_serah_terima' ||
-      (order.status == 'selesai' &&
-          order.paymentMethod == 'tunai_pemilik');
+      (order.paymentMethod == null ||
+          order.paymentMethod == 'tunai_pemilik') &&
+      (order.status == 'menunggu_pembayaran' ||
+          order.status == 'menunggu_verifikasi_serah_terima' ||
+          (order.status == 'selesai' &&
+              order.paymentMethod == 'tunai_pemilik'));
 
   Future<void> _confirm() async {
+    if (_busy) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          widget.isRenter
+              ? 'Sudah bayar tunai ke pemilik?'
+              : 'Sudah terima uang dan serahkan kunci?',
+        ),
+        content: Text(
+          widget.isRenter
+              ? 'Pastikan uang tunai sudah Anda serahkan ke pemilik '
+                    'dan kunci sudah Anda terima. Konfirmasi ini '
+                    'tercatat aman di aplikasi dan tidak bisa '
+                    'dibatalkan sendiri.'
+              : 'Pastikan uang tunai sudah Anda terima dari penyewa '
+                    'dan kunci sudah Anda serahkan. Konfirmasi ini '
+                    'tercatat aman di aplikasi dan tidak bisa '
+                    'dibatalkan sendiri.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Belum'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, sudah'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
     setState(() => _busy = true);
     final result = await _repo.transition(
       orderId: order.id,
@@ -94,6 +133,7 @@ class _HandoverCashSectionState extends State<HandoverCashSection> {
   Future<void> _uploadPhoto() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.camera,
+      maxWidth: 1280,
       imageQuality: 80,
     );
     if (picked == null || !mounted) return;

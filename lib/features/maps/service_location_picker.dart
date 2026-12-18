@@ -92,13 +92,16 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
     });
     try {
       final position = await _locations.currentPosition();
+      if (!mounted) return;
       _pick(
         LatLng(position.latitude, position.longitude),
         accuracyMeters: position.accuracy,
       );
     } on LocationPermissionException catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.message);
     } catch (_) {
+      if (!mounted) return;
       setState(
         () => _error =
             'Tidak bisa mendapatkan lokasi. Periksa GPS lalu coba lagi.',
@@ -155,7 +158,7 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
               child: Text(
                 _selected == null
                     ? 'Belum ada titik dipilih.'
-                    : 'Titik dipilih: ${_selected!.latitude.toStringAsFixed(5)}, ${_selected!.longitude.toStringAsFixed(5)}',
+                    : 'Pin sudah ditandai \u2713',
               ),
             ),
           ],
@@ -167,7 +170,10 @@ class _ServiceLocationPickerState extends State<ServiceLocationPicker> {
         const SizedBox(height: 8),
         Text(
           widget.privacyNote,
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

@@ -9,7 +9,9 @@
 // NOT built here - this is the consumer reporting side only.
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
+import '../../core/errors.dart';
 import '../../core/result.dart';
+import '../../data/models/booking.dart';
 import '../../data/repositories/complaint_repository.dart';
 
 class ComplaintPage extends StatefulWidget {
@@ -41,9 +43,50 @@ class _ComplaintPageState extends State<ComplaintPage> {
     _description.dispose();
     super.dispose();
   }
+  static String _categoryLabel(String? category) => switch (category) {
+    'tidak datang' => 'Mitra tidak datang',
+    'hasil buruk' => 'Hasil kerja buruk',
+    'pembayaran' => 'Pembayaran',
+    'perilaku' => 'Perilaku mitra',
+    'lainnya' => 'Lainnya',
+    _ => category ?? '-',
+  };
+
+  static String _statusLabel(String? status) => switch (status) {
+    'open' => 'Menunggu ditinjau',
+    'in_review' => 'Sedang diproses',
+    'resolved' => 'Selesai',
+    'rejected' => 'Ditolak',
+    _ => status ?? '-',
+  };
+
+  static String _friendly(String message) =>
+      message.contains('masuk dulu')
+      ? message
+      : SewaanErrorMessages.from(message);
+
   Future<void> _submit() async {
+    if (_sentId != null) return;
+    if (_description.text.trim().isEmpty) {
+      setState(
+        () => _error = 'Ceritakan dulu masalahnya, jangan dikosongkan.',
+      );
+      return;
+    }
     if (_bookingId == null) {
       setState(() => _error = 'Pilih dulu pesanan yang mau diadukan.');
+      return;
+    }
+    // Pesanan awal dari tautan bisa saja tidak ada di daftar
+    // (mis. bukan milik pelanggan ini): jangan kirim membabi buta.
+    final bookingsResult = await _bookings;
+    if (!mounted) return;
+    if (bookingsResult is Ok<List<Map<String, dynamic>>> &&
+        !bookingsResult.value.any((b) => b['id'] == _bookingId)) {
+      setState(() {
+        _bookingId = null;
+        _error = 'Pilih dulu pesanan yang mau diadukan.';
+      });
       return;
     }
     setState(() {
@@ -74,7 +117,9 @@ class _ComplaintPageState extends State<ComplaintPage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Laporkan mitra yang bekerja tidak sesuai SOP. Pengaduan Anda tercatat untuk admin (tabel complaints). Hanya pelanggan pemilik pesanan yang boleh mengadu.',
+            'Laporkan bila hasil kerja mitra tidak sesuai. '
+            'Pengaduan Anda tercatat untuk admin dan hanya '
+            'pelanggan pemilik pesanan yang boleh mengadu.',
           ),
           const SizedBox(height: 16),
           if (_sentId != null)
@@ -105,7 +150,7 @@ class _ComplaintPageState extends State<ComplaintPage> {
               }
               final result = snap.data;
               if (result is Fail<List<Map<String, dynamic>>>) {
-                return Text(result.message);
+                return Text(_friendly(result.message));
               }
               final rows = (result as Ok<List<Map<String, dynamic>>>?)?.value ?? [];
               if (rows.isEmpty) {
@@ -119,16 +164,24 @@ class _ComplaintPageState extends State<ComplaintPage> {
                 );
               }
               return DropdownButtonFormField<String>(
-                value: _bookingId,
+                // Nilai awal yang tidak ada di daftar tidak boleh
+                // membuat dropdown crash (T-12).
+                value: rows.any((b) => b['id'] == _bookingId)
+                    ? _bookingId
+                    : null,
                 hint: const Text('Pilih pesanan'),
                 items: [
                   for (final b in rows)
                     DropdownMenuItem<String>(
                       value: b['id'] as String,
-                      child: Text('${b['booking_code'] ?? '-'} - ${b['status'] ?? '-'}'),
+                      child: Text(
+                        '${b['booking_code'] ?? '-'} - ${Booking.statusLabels[b['status']] ?? b['status'] ?? '-'}',
+                      ),
                     ),
                 ],
-                onChanged: (v) => setState(() => _bookingId = v),
+                onChanged: _sentId != null
+                    ? null
+                    : (v) => setState(() => _bookingId = v),
               );
             },
           ),
@@ -138,13 +191,19 @@ class _ComplaintPageState extends State<ComplaintPage> {
             decoration: const InputDecoration(labelText: 'Jenis masalah'),
             items: [
               for (final c in complaintCategories)
-                DropdownMenuItem<String>(value: c, child: Text(c)),
+                DropdownMenuItem<String>(
+                  value: c,
+                  child: Text(_categoryLabel(c)),
+                ),
             ],
-            onChanged: (v) => setState(() => _category = v ?? 'lainnya'),
+            onChanged: _sentId != null
+                ? null
+                : (v) => setState(() => _category = v ?? 'lainnya'),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _description,
+            enabled: _sentId == null,
             maxLines: 4,
             decoration: const InputDecoration(
               labelText: 'Ceritakan masalahnya',
@@ -157,10 +216,14 @@ class _ComplaintPageState extends State<ComplaintPage> {
           ],
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy || _sentId != null ? null : _submit,
             child: _busy
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Kirim pengaduan'),
+                : Text(
+                    _sentId != null
+                        ? 'Pengaduan terkirim'
+                        : 'Kirim pengaduan',
+                  ),
           ),
           const SizedBox(height: 24),
           Text('Pengaduan saya', style: Theme.of(context).textTheme.titleMedium),
@@ -176,7 +239,7 @@ class _ComplaintPageState extends State<ComplaintPage> {
               }
               final result = snap.data;
               if (result is Fail<List<Map<String, dynamic>>>) {
-                return Text(result.message);
+                return Text(_friendly(result.message));
               }
               final rows = (result as Ok<List<Map<String, dynamic>>>?)?.value ?? [];
               if (rows.isEmpty) {
@@ -191,7 +254,9 @@ class _ComplaintPageState extends State<ComplaintPage> {
                           (c['description'] as String? ?? '').startsWith(emergencyPrefix) ? Icons.warning : Icons.report,
                           color: (c['description'] as String? ?? '').startsWith(emergencyPrefix) ? Colors.red : null,
                         ),
-                        title: Text('${c['category'] ?? '-'} - ${c['status'] ?? '-'}'),
+                        title: Text(
+                          '${_categoryLabel(c['category'] as String?)} - ${_statusLabel(c['status'] as String?)}',
+                        ),
                         subtitle: Text(
                           (c['description'] as String?) ?? '',
                           maxLines: 3,

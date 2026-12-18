@@ -18,10 +18,8 @@ class AppFlavorConfig {
   static bool get isConsumer => current == AppFlavor.consumer;
 
   /// Launcher / MaterialApp title. Partner is ALL CAPS: "SEWAAN MITRA".
-  static String get label =>
-      isPartner ? 'SEWAAN MITRA' : 'SEWAAN';
+  static String get label => isPartner ? 'SEWAAN MITRA' : 'SEWAAN';
 
   /// Initial route for the flavor.
-  static String get initialRoute =>
-      isPartner ? '/partner' : '/customer/home';
+  static String get initialRoute => isPartner ? '/partner' : '/customer';
 }

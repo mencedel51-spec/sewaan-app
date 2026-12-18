@@ -14,7 +14,9 @@
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 
+import '../../core/errors.dart';
 import '../../core/result.dart';
+import '../../data/models/booking.dart';
 import '../../data/repositories/complaint_repository.dart';
 
 class EmergencyPage extends StatefulWidget {
@@ -47,13 +49,29 @@ class _EmergencyPageState extends State<EmergencyPage> {
     super.dispose();
   }
 
+  static String _friendly(String message) =>
+      message.contains('masuk dulu')
+      ? message
+      : SewaanErrorMessages.from(message);
+
   Future<void> _send() async {
+    if (_sentId != null) return;
     if (_description.text.trim().isEmpty) {
       setState(() => _error = 'Tulis dulu apa keadaan daruratnya.');
       return;
     }
     if (_bookingId == null) {
-      setState(() => _error = 'Pilih dulu pesanan terkait (atau buat laporan tanpa pesanan tidak bisa - pilih pesanan).');
+      setState(() => _error = 'Pilih dulu pesanan terkait.');
+      return;
+    }
+    final bookingsResult = await _bookings;
+    if (!mounted) return;
+    if (bookingsResult is Ok<List<Map<String, dynamic>>> &&
+        !bookingsResult.value.any((b) => b['id'] == _bookingId)) {
+      setState(() {
+        _bookingId = null;
+        _error = 'Pilih dulu pesanan terkait.';
+      });
       return;
     }
     setState(() {
@@ -86,6 +104,23 @@ class _EmergencyPageState extends State<EmergencyPage> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const Card(
+            color: Color(0xFFFFEBEE),
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Bila ada bahaya langsung, telepon 112 atau hubungi '
+                'RT/RW terdekat dulu. Formulir ini hanya laporan '
+                'ke admin SEWAAN.',
+                style: TextStyle(
+                  color: SewaanColors.onLight,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           const Card(
             color: Color(0xFFFFEBEE),
             child: Padding(
@@ -139,7 +174,7 @@ class _EmergencyPageState extends State<EmergencyPage> {
               }
               final result = snap.data;
               if (result is Fail<List<Map<String, dynamic>>>) {
-                return Text(result.message);
+                return Text(_friendly(result.message));
               }
               final rows = (result as Ok<List<Map<String, dynamic>>>?)?.value ?? [];
               if (rows.isEmpty) {
@@ -153,22 +188,29 @@ class _EmergencyPageState extends State<EmergencyPage> {
                 );
               }
               return DropdownButtonFormField<String>(
-                value: _bookingId,
+                value: rows.any((b) => b['id'] == _bookingId)
+                    ? _bookingId
+                    : null,
                 hint: const Text('Pilih pesanan terkait'),
                 items: [
                   for (final b in rows)
                     DropdownMenuItem<String>(
                       value: b['id'] as String,
-                      child: Text('${b['booking_code'] ?? '-'} - ${b['status'] ?? '-'}'),
+                      child: Text(
+                        '${b['booking_code'] ?? '-'} - ${Booking.statusLabels[b['status']] ?? b['status'] ?? '-'}',
+                      ),
                     ),
                 ],
-                onChanged: (v) => setState(() => _bookingId = v),
+                onChanged: _sentId != null
+                    ? null
+                    : (v) => setState(() => _bookingId = v),
               );
             },
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _description,
+            enabled: _sentId == null,
             maxLines: 4,
             decoration: const InputDecoration(
               labelText: 'Apa keadaan daruratnya?',
@@ -182,11 +224,15 @@ class _EmergencyPageState extends State<EmergencyPage> {
           const SizedBox(height: 16),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: _busy ? null : _send,
+            onPressed: _busy || _sentId != null ? null : _send,
             icon: const Icon(Icons.warning),
             label: _busy
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('Kirim laporan darurat (SIMULASI)'),
+                : Text(
+                    _sentId != null
+                        ? 'Laporan darurat terkirim (SIMULASI)'
+                        : 'Lapor Darurat ke Admin (SIMULASI)',
+                  ),
           ),
         ],
       ),

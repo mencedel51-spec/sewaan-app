@@ -97,6 +97,7 @@ class _ReviewPageState extends State<ReviewPage> {
             .eq('id', booking.id);
       } catch (_) {}
     }
+    if (!mounted) return;
     setState(() => _sent = 'Terima kasih! Penilaian Anda terkirim.');
   }
 
@@ -111,8 +112,30 @@ class _ReviewPageState extends State<ReviewPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final result = snap.data;
-          if (result is Fail<Booking>) {
-            return Center(child: Text(result.message));
+          if (snap.hasError || result == null || result is Fail<Booking>) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Pesanan belum bisa dimuat. Periksa internet Anda, lalu coba lagi.',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () {
+                        final future = BookingRepository()
+                            .getBookingById(widget.bookingId);
+                        setState(() => _booking = future);
+                      },
+                      child: const Text('Coba Lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final booking = (result as Ok<Booking>).value;
           return _form(booking);
@@ -141,13 +164,16 @@ class _ReviewPageState extends State<ReviewPage> {
                 color: Colors.amber,
                 size: 36,
               ),
-              onPressed: () => setState(() => _rating = index + 1),
+              onPressed: _busy || _sent != null
+                  ? null
+                  : () => setState(() => _rating = index + 1),
             );
           }),
         ),
         const SizedBox(height: 8),
         TextField(
           controller: _comment,
+          enabled: !_busy && _sent == null,
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Ulasan singkat (opsional)',
@@ -169,9 +195,11 @@ class _ReviewPageState extends State<ReviewPage> {
           onPressed: _busy || _sent != null ? null : () => _submit(booking),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Penilaian hanya bisa dikirim untuk pesanan yang sudah selesai, dan hanya sekali per pesanan.',
-          style: TextStyle(color: Colors.grey),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

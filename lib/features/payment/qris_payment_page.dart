@@ -61,6 +61,7 @@ class _QrisPaymentPageState extends State<QrisPaymentPage> {
         final any = await _repo.anyPaymentForBooking(widget.booking.id);
         if (any.isFail) throw Exception(any.message);
         if (any.value != null) {
+          if (!mounted) return;
           setState(() {
             _otherMethodChosen = true;
             _loading = false;
@@ -93,6 +94,30 @@ class _QrisPaymentPageState extends State<QrisPaymentPage> {
   Future<void> _markPaid() async {
     final payment = _payment;
     if (payment == null) return;
+    // Penegasan sebelum klaim tercatat (S-11): klaim bukan lunas,
+    // admin tetap memeriksa.
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Sudah membayar QRIS?'),
+        content: Text(
+          'Anda menyatakan sudah membayar ${formatRupiah(widget.booking.totalPrice)} '
+          'ke $qrisMerchantName. Admin akan memeriksa pembayaran '
+          'Anda; pesanan lanjut setelah admin mengonfirmasi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Belum'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, Saya Sudah Bayar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() {
       _claiming = true;
       _error = null;

@@ -10,7 +10,7 @@ String? avatarPublicUrl(String? path) {
   return SewaanSupabase.client.storage.from('avatars').getPublicUrl(path);
 }
 
-class PartnerAvatar extends StatelessWidget {
+class PartnerAvatar extends StatefulWidget {
   const PartnerAvatar({
     required this.name,
     this.avatarPath,
@@ -23,20 +23,42 @@ class PartnerAvatar extends StatelessWidget {
   final double radius;
 
   @override
+  State<PartnerAvatar> createState() => _PartnerAvatarState();
+}
+
+class _PartnerAvatarState extends State<PartnerAvatar> {
+  bool _imageFailed = false;
+
+  @override
+  void didUpdateWidget(PartnerAvatar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.avatarPath != widget.avatarPath) {
+      _imageFailed = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final url = avatarPublicUrl(avatarPath);
+    final url = _imageFailed ? null : avatarPublicUrl(widget.avatarPath);
     return CircleAvatar(
-      radius: radius,
+      radius: widget.radius,
       backgroundColor: const Color(0xFF006B4F),
       foregroundColor: Colors.white,
       backgroundImage: url == null ? null : NetworkImage(url),
+      // URL rusak/kosong di server: tampilkan inisial, bukan
+      // lingkaran kosong.
+      onBackgroundImageError: url == null
+          ? null
+          : (_, _) {
+              if (mounted) setState(() => _imageFailed = true);
+            },
       child: url == null
           ? Text(
-              name.isNotEmpty ? name[0].toUpperCase() : '?',
+              widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?',
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
-                fontSize: radius * 0.8,
+                fontSize: widget.radius * 0.8,
               ),
             )
           : null,

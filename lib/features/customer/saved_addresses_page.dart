@@ -189,8 +189,7 @@ class _SavedAddressesPageState extends State<SavedAddressesPage> {
                             if (address.landmark != null &&
                                 address.landmark!.trim().isNotEmpty)
                               'Patokan: ${address.landmark!.trim()}',
-                            if (address.hasPin)
-                              'Pin: ${address.lat}, ${address.lng}',
+                            if (address.hasPin) 'Pin sudah ditandai \u2713',
                           ].join('\n'),
                         ),
                         isThreeLine: true,
@@ -365,7 +364,7 @@ class _AddressFormDialogState extends State<_AddressFormDialog> {
               Text(
                 _lat == null || _lng == null
                     ? 'Belum ada pin. Ketuk peta atau pakai tombol GPS di peta.'
-                    : 'Pin: $_lat, $_lng',
+                    : 'Pin sudah ditandai \u2713',
                 style: textTheme.bodySmall,
               ),
             ],

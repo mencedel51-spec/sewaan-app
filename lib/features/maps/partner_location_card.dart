@@ -54,8 +54,10 @@ class _PartnerLocationCardState extends State<PartnerLocationCard> {
             'Sekitar ${LiveLocationService.formatDistanceKm(km)} dari Anda (perkiraan).',
       );
     } on LocationPermissionException catch (e) {
+      if (!mounted) return;
       setState(() => _error = e.message);
     } catch (_) {
+      if (!mounted) return;
       setState(
         () =>
             _error = 'Tidak bisa menghitung jarak. Periksa GPS lalu coba lagi.',
@@ -108,9 +110,12 @@ class _PartnerLocationCardState extends State<PartnerLocationCard> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Pin perkiraan \u2014 bukan titik persis. Alamat lengkap baru terlihat setelah Anda memesan ke mitra ini.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 8),
             if (_distanceText != null) Text(_distanceText!),

@@ -16,10 +16,17 @@ import 'package:intl/intl.dart';
 import 'chat_service.dart';
 
 class ChatListPage extends StatefulWidget {
-  const ChatListPage({super.key, required this.forAdmin});
+  const ChatListPage({
+    super.key,
+    required this.forAdmin,
+    this.forCustomer = false,
+  });
 
   /// true = daftar Chat Bantuan (admin), false = daftar Chat pelanggan (mitra).
   final bool forAdmin;
+
+  /// true = daftar chat mitra milik pelanggan (build 68, T-07).
+  final bool forCustomer;
 
   @override
   State<ChatListPage> createState() => _ChatListPageState();
@@ -36,13 +43,18 @@ class _ChatListPageState extends State<ChatListPage> {
 
   void _reload() {
     setState(() {
-      _future = ChatService.listConversations(forAdmin: widget.forAdmin);
+      _future = ChatService.listConversations(
+        forAdmin: widget.forAdmin,
+        forCustomer: widget.forCustomer,
+      );
     });
   }
 
   void _open(ChatConversation conversation) {
     final route = widget.forAdmin
         ? '/admin/chat-bantuan/${conversation.id}'
+        : widget.forCustomer
+        ? '/customer/chat/mitra/${conversation.id}'
         : '/partner/chat/${conversation.id}';
     context.push(route).then((_) => _reload());
   }
@@ -51,7 +63,13 @@ class _ChatListPageState extends State<ChatListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.forAdmin ? 'Chat Bantuan' : 'Chat Pelanggan'),
+        title: Text(
+          widget.forAdmin
+              ? 'Chat Bantuan'
+              : widget.forCustomer
+              ? 'Chat Mitra'
+              : 'Chat Pelanggan',
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -77,6 +95,8 @@ class _ChatListPageState extends State<ChatListPage> {
                 child: Text(
                   widget.forAdmin
                       ? 'Belum ada percakapan Bantuan.\nPercakapan dari pelanggan yang menekan tombol Bantuan akan muncul di sini.'
+                      : widget.forCustomer
+                      ? 'Belum ada percakapan dengan mitra.\nChat dengan mitra dari halaman mitra atau detail pesanan akan muncul di sini.'
                       : 'Belum ada percakapan.\nPesan dari pelanggan akan muncul di sini. Anda juga bisa memulai chat dari tombol Chat Pelanggan di detail pesanan.',
                   textAlign: TextAlign.center,
                 ),
@@ -162,8 +182,9 @@ class _ChatListPageState extends State<ChatListPage> {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            Text(
-              '$error\n\nBila ini terjadi di APK baru, pastikan migrasi chat (0009_chat.sql) sudah diterapkan ke cloud lewat supabase/run-push-0009-chat.sh.',
+            const Text(
+              'Periksa internet Anda, lalu coba lagi. Bila tetap '
+              'gagal, hubungi admin SEWAAN.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),

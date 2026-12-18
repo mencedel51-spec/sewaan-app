@@ -51,7 +51,9 @@ class _KontrakanPartnerOrdersPageState
   }
 
   Future<void> _reload() async {
-    setState(() => _future = _load());
+    final future = _load();
+    if (mounted) setState(() => _future = future);
+    await future;
   }
 
   /// Chat Penyewa (Phase 37): thread yang sama dengan "Chat Pemilik"
@@ -92,23 +94,40 @@ class _KontrakanPartnerOrdersPageState
             }
             final result = snapshot.data;
             if (result is Fail<List<KontrakanOrder>>) {
-              return SewaanErrorView(
-                message: result.message,
-                onRetry: _reload,
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: 420,
+                    child: SewaanErrorView(
+                      message: result.message,
+                      onRetry: _reload,
+                    ),
+                  ),
+                ],
               );
             }
             final orders = (result as Ok<List<KontrakanOrder>>?)?.value ??
                 const <KontrakanOrder>[];
             if (orders.isEmpty) {
-              return const SewaanEmptyState(
-                icon: Icons.home,
-                title: 'Belum ada pesanan kontrakan',
-                subtitle:
-                    'Pesanan dari penyewa untuk listing kontrakan Anda akan '
-                    'tampil di sini.',
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(
+                    height: 420,
+                    child: SewaanEmptyState(
+                      icon: Icons.home,
+                      title: 'Belum ada pesanan kontrakan',
+                      subtitle:
+                          'Pesanan dari penyewa untuk listing '
+                          'kontrakan Anda akan tampil di sini.',
+                    ),
+                  ),
+                ],
               );
             }
             return ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: orders.length,
               itemBuilder: (context, index) {
@@ -160,14 +179,14 @@ class _KontrakanPartnerOrdersPageState
                           ),
                         if (order.status == 'dana_diteruskan')
                           const Text(
-                            'Dana sudah diteruskan admin. Sepakati serah '
-                            'terima kunci dengan penyewa.',
+                            'Dana sudah diteruskan admin setelah '
+                            'serah terima kunci. Pesanan selesai.',
                           ),
                         if (order.status == 'survei_tidak_cocok')
                           const Text(
-                            'Penyewa tidak cocok setelah survei. Uang '
-                            'penyewa kembali penuh; Anda tidak dipotong '
-                            'biaya apa pun.',
+                            'Penyewa tidak cocok setelah survei. '
+                            'Survei gratis dan belum ada pembayaran; '
+                            'Anda tidak dipotong biaya apa pun.',
                           ),
                         if (order.status == 'batal')
                           const Text(

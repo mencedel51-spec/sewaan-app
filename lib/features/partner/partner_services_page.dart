@@ -8,6 +8,7 @@
 import '../../widgets/panduan_layanan.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/errors.dart';
 import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
@@ -20,8 +21,22 @@ class PartnerServicesPage extends StatefulWidget {
   State<PartnerServicesPage> createState() => _PartnerServicesPageState();
 }
 
+/// Harga dari teks warga: menerima format bertitik (50.000),
+/// wajib lebih dari 0 dan tidak lebih dari batas wajar.
+int? parsePartnerPrice(String text) {
+  final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return null;
+  final value = int.tryParse(digits);
+  if (value == null || value <= 0 || value > 100000000) return null;
+  return value;
+}
+
+const partnerPriceError =
+    'Tulis harga yang benar, lebih dari Rp0. Contoh: 50.000';
+
 class _PartnerServicesPageState extends State<PartnerServicesPage> {
   final _repo = PartnerRepository();
+  final Set<String> _busyServiceIds = {};
   late Future<Result<Map<String, dynamic>?>> _profile;
   Future<Result<List<Map<String, dynamic>>>>? _mine;
   Future<Result<List<Map<String, dynamic>>>>? _catalogue;
@@ -36,6 +51,8 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
     final rows = await SewaanSupabase.client
         .from('services')
         .select('id, name, slug, base_price, unit')
+        .eq('is_active', true)
+        .isFilter('deleted_at', null)
         .order('name', ascending: true)
         .limit(200);
     return List<Map<String, dynamic>>.from(rows as List);
@@ -46,7 +63,11 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
       _mine = _repo.myServices(partnerId);
       _catalogue = _loadCatalogue()
           .then<Result<List<Map<String, dynamic>>>>(Ok.new)
-          .catchError((e) => Fail<List<Map<String, dynamic>>>('$e'));
+          .catchError(
+            (e) => Fail<List<Map<String, dynamic>>>(
+              SewaanErrorMessages.from(e),
+            ),
+          );
     });
   }
 
@@ -58,57 +79,105 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
       text: ((row['price'] as num?)?.toInt() ?? 0).toString(),
     );
     final name = ((row['services'] as Map?)?['name'] as String?) ?? 'Layanan';
-    final saved = await showDialog<bool>(
+    String? errorText;
+    final price = await showDialog<int>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Harga - $name'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Harga (Rp)',
-            hintText: 'contoh: 50000',
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('Harga - $name'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Harga (Rp)',
+              hintText: 'contoh: 50.000',
+              errorText: errorText,
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final parsed = parsePartnerPrice(controller.text);
+                if (parsed == null) {
+                  setDialogState(() => errorText = partnerPriceError);
+                  return;
+                }
+                Navigator.pop(context, parsed);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Simpan'),
-          ),
-        ],
       ),
     );
-    if (saved != true || !mounted) return;
-    final price = int.tryParse(controller.text.trim());
-    if (price == null || price < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Harga harus angka rupiah.')), 
-      );
-      return;
-    }
+    controller.dispose();
+    if (price == null || !mounted) return;
     final r = await _repo.updateService(row['id'] as String, {'price': price});
     if (!mounted) return;
     if (r is Fail<void>) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.message)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(r.message)));
     } else {
       _reload(partnerId);
     }
   }
 
+  Future<void> _deleteService(
+    String partnerId,
+    Map<String, dynamic> row,
+  ) async {
+    final name = ((row['services'] as Map?)?['name'] as String?) ?? 'Layanan';
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Hapus layanan $name?'),
+        content: const Text(
+          'Layanan ini tidak akan tampil lagi ke pelanggan. '
+          'Anda bisa menambahkannya lagi nanti dari katalog.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _busyServiceIds.add(row['id'] as String));
+    final r = await _repo.removeService(row['id'] as String);
+    if (!mounted) return;
+    setState(() => _busyServiceIds.remove(row['id'] as String));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          r is Fail<String> ? r.message : (r.value ?? 'Selesai.'),
+        ),
+      ),
+    );
+    if (r is! Fail<String>) _reload(partnerId);
+  }
+
   Future<void> _addService(
     String partnerId,
     List<Map<String, dynamic>> catalogue,
-    Set<String> ownedServiceIds,
-  ) async {
-    String? selectedId;
+    Set<String> ownedServiceIds, {
+    String? preselectedId,
+  }) async {
+    String? selectedId = preselectedId;
     final priceController = TextEditingController();
     final available =
         catalogue.where((s) => !ownedServiceIds.contains(s['id'])).toList();
     if (available.isEmpty) {
+      priceController.dispose();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Semua layanan katalog sudah Anda miliki.'),
@@ -116,6 +185,7 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
       );
       return;
     }
+    String? errorText;
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -140,8 +210,10 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
               TextField(
                 controller: priceController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Harga Anda (Rp)',
+                  hintText: 'contoh: 50.000',
+                  errorText: errorText,
                 ),
               ),
             ],
@@ -152,19 +224,28 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
               child: const Text('Batal'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () {
+                if (selectedId == null) {
+                  setDialogState(
+                    () => errorText = 'Pilih layanan dulu.',
+                  );
+                  return;
+                }
+                if (parsePartnerPrice(priceController.text) == null) {
+                  setDialogState(() => errorText = partnerPriceError);
+                  return;
+                }
+                Navigator.pop(context, true);
+              },
               child: const Text('Tambah'),
             ),
           ],
         ),
       ),
     );
-    if (saved != true || selectedId == null || !mounted) return;
-    final price = int.tryParse(priceController.text.trim());
-    if (price == null || price < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Harga harus angka rupiah.')), 
-      );
+    final price = parsePartnerPrice(priceController.text);
+    priceController.dispose();
+    if (saved != true || selectedId == null || price == null || !mounted) {
       return;
     }
     final r = await _repo.addService(
@@ -192,7 +273,23 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
           }
           final result = snap.data;
           if (result is Fail<Map<String, dynamic>?>) {
-            return Center(child: Text(result.message));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(result.message, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          setState(() => _profile = _repo.myProfile()),
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
           if (profile == null) {
@@ -207,7 +304,11 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
           _mine ??= _repo.myServices(partnerId);
           _catalogue ??= _loadCatalogue()
               .then<Result<List<Map<String, dynamic>>>>(Ok.new)
-              .catchError((e) => Fail<List<Map<String, dynamic>>>('$e'));
+              .catchError(
+            (e) => Fail<List<Map<String, dynamic>>>(
+              SewaanErrorMessages.from(e),
+            ),
+          );
           return _body(partnerId);
         },
       ),
@@ -223,7 +324,25 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
         }
         final result = snap.data;
         if (result is Fail<List<Map<String, dynamic>>>) {
-          return Center(child: Text(result.message));
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Layanan Anda belum bisa dimuat. ${result.message}',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => _reload(partnerId),
+                    child: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            ),
+          );
         }
         final rows = (result as Ok<List<Map<String, dynamic>>>?)?.value ?? [];
         final owned = rows.map((r) => r['service_id'] as String).toSet();
@@ -244,22 +363,38 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                           return const Center(
                               child: CircularProgressIndicator());
                         }
-                        return ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            const Text(
-                              'Anda belum punya layanan. Pilih dari '
-                              'katalog ini, lalu atur harga Anda.',
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 12),
-                            if (list.isEmpty)
+                        return RefreshIndicator(
+                          onRefresh: () async => _reload(partnerId),
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(16),
+                            children: [
                               const Text(
-                                'Katalog belum terbaca. Tarik layar '
-                                'atau ketuk Tambah layanan untuk '
-                                'memuat ulang.',
+                                'Anda belum punya layanan. Pilih dari '
+                                'katalog ini, lalu atur harga Anda.',
                                 textAlign: TextAlign.center,
                               ),
+                              const SizedBox(height: 12),
+                              if (cat case Fail<List<Map<String, dynamic>>> f)
+                                Column(
+                                  children: [
+                                    Text(
+                                      'Katalog belum bisa dimuat. '
+                                      '${f.message}',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    OutlinedButton(
+                                      onPressed: () => _reload(partnerId),
+                                      child: const Text('Coba lagi'),
+                                    ),
+                                  ],
+                                )
+                              else if (list.isEmpty)
+                                const Text(
+                                  'Katalog layanan masih kosong.',
+                                  textAlign: TextAlign.center,
+                                ),
                             for (final svc in list)
                               Card(
                                 child: ListTile(
@@ -267,16 +402,24 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                                   subtitle: Text(
                                       'Patokan ${formatRupiah((svc['base_price'] as num?)?.toInt() ?? 0)}'),
                                   trailing: const Icon(Icons.add),
-                                  onTap: () =>
-                                      _addService(partnerId, list, owned),
+                                  onTap: () => _addService(
+                                    partnerId,
+                                    list,
+                                    owned,
+                                    preselectedId: svc['id'] as String?,
+                                  ),
                                 ),
                               ),
-                          ],
+                            ],
+                          ),
                         );
                       },
                     )
-                  : ListView.builder(
-                      itemCount: rows.length,
+                  : RefreshIndicator(
+                      onRefresh: () async => _reload(partnerId),
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        itemCount: rows.length,
                       itemBuilder: (context, i) {
                         final row = rows[i];
                         final service = row['services'] as Map?;
@@ -300,21 +443,37 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                               children: [
                                 Switch(
                                   value: available,
-                                  onChanged: (v) async {
-                                    final r = await _repo.updateService(
-                                      row['id'] as String,
-                                      {'is_available': v},
-                                    );
-                                    if (!context.mounted) return;
-                                    if (r is Fail<void>) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        SnackBar(content: Text(r.message)),
-                                      );
-                                    } else {
-                                      _reload(partnerId);
-                                    }
-                                  },
+                                  onChanged: _busyServiceIds.contains(
+                                        row['id'],
+                                      )
+                                      ? null
+                                      : (v) async {
+                                          setState(
+                                            () => _busyServiceIds.add(
+                                              row['id'] as String,
+                                            ),
+                                          );
+                                          final r = await _repo.updateService(
+                                            row['id'] as String,
+                                            {'is_available': v},
+                                          );
+                                          if (!mounted) return;
+                                          setState(
+                                            () => _busyServiceIds.remove(
+                                              row['id'] as String,
+                                            ),
+                                          );
+                                          if (r is Fail<void>) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(r.message),
+                                              ),
+                                            );
+                                          } else {
+                                            _reload(partnerId);
+                                          }
+                                        },
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.menu_book),
@@ -341,36 +500,28 @@ class _PartnerServicesPageState extends State<PartnerServicesPage> {
                                 IconButton(
                                   icon: const Icon(Icons.edit),
                                   tooltip: 'Ubah harga',
-                                  onPressed: () => _editPrice(partnerId, row),
+                                  onPressed: _busyServiceIds.contains(
+                                        row['id'],
+                                      )
+                                      ? null
+                                      : () => _editPrice(partnerId, row),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete),
                                   tooltip: 'Hapus layanan',
-                                  onPressed: () async {
-                                    final r = await _repo.removeService(
-                                      row['id'] as String,
-                                    );
-                                    if (!context.mounted) return;
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          r is Fail<String>
-                                              ? r.message
-                                              : (r.value ?? 'Selesai.'),
-                                        ),
-                                      ),
-                                    );
-                                    if (r is! Fail<String>) {
-                                      _reload(partnerId);
-                                    }
-                                  },
+                                  onPressed: _busyServiceIds.contains(
+                                        row['id'],
+                                      )
+                                      ? null
+                                      : () =>
+                                            _deleteService(partnerId, row),
                                 ),
                               ],
                             ),
                           ),
                         );
-                      },
+                        },
+                      ),
                     ),
             ),
             Padding(

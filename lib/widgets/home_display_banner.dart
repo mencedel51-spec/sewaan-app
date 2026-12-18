@@ -10,13 +10,10 @@ import '../data/models/display_settings.dart';
 
 class HomeDisplayBanner extends StatelessWidget {
   final DisplaySettings settings;
-  final VoidCallback onButtonPressed;
 
-  const HomeDisplayBanner({
-    super.key,
-    required this.settings,
-    required this.onButtonPressed,
-  });
+  // Banner gambar bersih tanpa tombol (perintah Riki 14 Des 2026);
+  // parameter onButtonPressed lama dihapus total di build 68.
+  const HomeDisplayBanner({super.key, required this.settings});
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +31,10 @@ class HomeDisplayBanner extends StatelessWidget {
               child: Image.asset(
                 'assets/banner/banner-5-ikon-sewan.jpg',
                 fit: BoxFit.cover,
+                // Aset bawaan hilang: latar emerald polos, bukan
+                // ikon error di Beranda warga.
+                errorBuilder: (_, _, _) =>
+                    Container(color: SewaanColors.emerald),
               ),
             ),
             content,

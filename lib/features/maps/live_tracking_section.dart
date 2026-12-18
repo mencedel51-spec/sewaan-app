@@ -40,14 +40,38 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
   LiveLocation? _last;
   bool _movedToFix = false;
 
+  /// Stream dibuat sekali di initState (S-16), bukan tiap build.
+  late Stream<LiveLocation?> _stream;
+
+  /// Peta mengikuti mitra hanya bila pelanggan mengizinkan;
+  /// pelanggan tetap bisa menggeser peta sendiri.
+  bool _follow = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = _service.watchBooking(widget.bookingId);
+  }
+
+  @override
+  void didUpdateWidget(LiveTrackingSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bookingId != widget.bookingId) {
+      _last = null;
+      _movedToFix = false;
+      _stream = _service.watchBooking(widget.bookingId);
+    }
+  }
+
   String get _statusText => switch (widget.status) {
     'accepted' => 'Mitra sudah menerima pesanan dan akan berangkat.',
-    'on_the_way' => 'Santai aja, mitra lagi di jalan',
+    'on_the_way' => 'Mitra lagi di jalan.',
     'in_progress' => 'Mitra sedang mengerjakan pesanan.',
     _ => 'Pesanan sedang berjalan.',
   };
 
   void _moveMap(LiveLocation loc) {
+    if (!_follow) return;
     if (!_movedToFix) {
       _movedToFix = true;
       _mapController.move(loc.point, 15);
@@ -103,13 +127,15 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
             const SizedBox(height: 4),
             Text(_statusText),
             const SizedBox(height: 2),
-            const Text(
-              'Ora usah khawatir',
-              style: TextStyle(color: Colors.grey),
+            Text(
+              'Tidak usah khawatir, posisi mitra tampil di peta.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 8),
             StreamBuilder<LiveLocation?>(
-              stream: _service.watchBooking(widget.bookingId),
+              stream: _stream,
               builder: (context, snapshot) {
                 final loc = snapshot.data ?? _last;
                 if (loc != null && loc != _last) {
@@ -148,7 +174,15 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
                         etaText,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                    if (loc == null)
+                    if (snapshot.hasError && loc == null)
+                      const Text(
+                        'Lokasi mitra belum bisa dimuat. Periksa internet Anda.',
+                      )
+                    else if (loc == null &&
+                        snapshot.connectionState ==
+                            ConnectionState.waiting)
+                      const Text('Memuat lokasi mitra\u2026')
+                    else if (loc == null)
                       const Text(
                         'Mitra belum membagikan lokasi. Lokasi muncul setelah mitra mengaktifkan berbagi lokasi untuk pesanan ini.',
                       )
@@ -161,9 +195,27 @@ class _LiveTrackingSectionState extends State<LiveTrackingSection> {
               },
             ),
             const SizedBox(height: 8),
-            const Text(
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() => _follow = !_follow);
+                final loc = _last;
+                if (_follow && loc != null) {
+                  _movedToFix = false;
+                  _moveMap(loc);
+                }
+              },
+              icon: Icon(_follow ? Icons.gps_fixed : Icons.my_location),
+              label: Text(
+                _follow ? 'Berhenti mengikuti mitra' : 'Ikuti mitra',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
               'Lokasi ini hanya terlihat oleh Anda sebagai pemilik pesanan ini, selama pesanan berjalan.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

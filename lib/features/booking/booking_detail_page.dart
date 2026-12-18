@@ -8,6 +8,9 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/date_format.dart';
+import '../../core/money.dart';
+import '../../core/supabase_client.dart';
+import '../payment/qris_payment_page.dart';
 import '../../app/theme.dart';
 import '../../app/app_flavor.dart';
 import '../../core/errors.dart';
@@ -33,11 +36,83 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
   bool _loading = false;
   String? _error;
 
+  /// Baris payments pesanan ini (K-02): status pembayaran nyata
+  /// dari database. Klaim "sudah bayar" bukan lunas — lunas hanya
+  /// bila status 'paid' (dikonfirmasi admin).
+  Map<String, dynamic>? _payment;
+  bool _paymentLoading = true;
+  bool _paymentError = false;
+
   @override
   void initState() {
     super.initState();
     _booking = widget.booking;
+    _loadPayment();
   }
+
+  Future<void> _loadPayment() async {
+    setState(() {
+      _paymentLoading = true;
+      _paymentError = false;
+    });
+    try {
+      final row = await SewaanSupabase.client
+          .from('payments')
+          .select('method, status, transfer_claimed_at')
+          .eq('booking_id', _booking.id)
+          .order('created_at')
+          .limit(1)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _payment = row;
+        _paymentLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _paymentLoading = false;
+        _paymentError = true;
+      });
+    }
+  }
+
+  bool get _isQris =>
+      _booking.paymentMethod == 'qris' || _payment?['method'] == 'qris';
+  bool get _paymentPaid => _payment?['status'] == 'paid';
+  bool get _paymentClaimed => _payment?['transfer_claimed_at'] != null;
+  bool get _canPayQris =>
+      _isQris &&
+      !_paymentPaid &&
+      _booking.status != 'cancelled' &&
+      _booking.status != 'rejected' &&
+      !AppFlavorConfig.isPartner;
+
+  String get _paymentStatusText {
+    final method = labelMetodeBayar(
+      (_payment?['method'] as String?) ?? _booking.paymentMethod,
+    );
+    if (_paymentPaid) {
+      return _isQris
+          ? 'Pembayaran $method: Lunas (dikonfirmasi admin).'
+          : 'Pembayaran $method: Lunas.';
+    }
+    if (_isQris && _paymentClaimed) {
+      return 'Pembayaran $method: sudah Anda tandai dibayar, '
+          'menunggu pemeriksaan admin. Belum lunas.';
+    }
+    if (_isQris) return 'Pembayaran $method: belum dibayar.';
+    return 'Pembayaran $method: bayar langsung ke mitra '
+        'setelah pekerjaan selesai.';
+  }
+
+  /// Tautan kelas di catatan, bila ada (T-10).
+  String? get _classLink =>
+      RegExp(r'https?://[^\s|]+').firstMatch(_booking.notes ?? '')?.group(0);
+
+  bool get _showClassButton =>
+      _classLink != null ||
+      (_booking.notes ?? '').contains('Mode: Online');
 
   Future<void> _transition(String toStatus, {String? note}) async {
     setState(() {
@@ -96,7 +171,8 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final color = SewaanColors.forBookingStatus(_booking.status);
+    final color = SewaanColors.forBookingStatus(_booking.status,
+        brightness: Theme.of(context).brightness);
     return Scaffold(
       appBar: AppBar(title: Text(_booking.bookingCode)),
       // Phase 27: halaman BISA digulir. Dulu Column biasa tanpa scroll
@@ -129,11 +205,57 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
             const SizedBox(height: 16),
             Text('Alamat: ${_booking.addressSnapshot}'),
             const SizedBox(height: 8),
-            Text('Total: Rp${_booking.totalPrice}'),
+            Text('Total: ${formatRupiah(_booking.totalPrice)}'),
             Text('Jumlah: ${_booking.quantity}'),
             const SizedBox(height: 8),
-            const SizedBox(height: 8),
             Text('Jadwal: ${formatJadwalIndonesia(_booking.scheduledAt)}'),
+            const SizedBox(height: 12),
+            if (_paymentLoading)
+              const Text('Memuat status pembayaran\u2026')
+            else if (_paymentError)
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('Status pembayaran belum bisa dimuat.'),
+                  ),
+                  TextButton(
+                    onPressed: _loadPayment,
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
+              )
+            else ...[
+              Text(
+                _paymentStatusText,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              if (_canPayQris) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              QrisPaymentPage(booking: _booking),
+                        ),
+                      );
+                      if (mounted) _loadPayment();
+                    },
+                    icon: const Icon(Icons.qr_code_2),
+                    label: const Text(
+                      'Bayar QRIS',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
             if (_booking.paymentMethod == 'cash' &&
                 _booking.status == 'completed') ...[
               const SizedBox(height: 12),
@@ -220,21 +342,19 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Udah rengse! Makasih sudah pesan di SEWAAN.',
+                  'Pesanan selesai. Terima kasih sudah pesan di SEWAAN.',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: () async {
-                  final notes = _booking.notes ?? '';
-                  final match = RegExp(
-                    r'https?://[^\s|]+',
-                  ).firstMatch(notes);
-                  if (match == null) {
+            if (_showClassButton) ...[
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    final link = _classLink;
+                    if (link == null) {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -246,15 +366,16 @@ class _BookingDetailPageState extends State<BookingDetailPage> {
                     );
                     return;
                   }
-                  await launchUrl(
-                    Uri.parse(match.group(0)!),
-                    mode: LaunchMode.externalApplication,
-                  );
-                },
-                icon: const Icon(Icons.video_call),
-                label: const Text('Gabung Kelas (Zoom/Meet)'),
+                    await launchUrl(
+                      Uri.parse(link),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                  icon: const Icon(Icons.video_call),
+                  label: const Text('Gabung Kelas (Zoom/Meet)'),
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 16),
             BookingActions(booking: _booking),
             // Tombol Butuh Bantuan (Phase 11): satu ketukan membuka Chat

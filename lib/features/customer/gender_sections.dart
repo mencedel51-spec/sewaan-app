@@ -8,7 +8,11 @@ import '../../core/result.dart';
 /// Jenis kelamin pelanggan (hanya untuk pencocokan Urut/Pijit,
 /// tidak ditampilkan ke publik).
 class MyGenderSection extends StatefulWidget {
-  const MyGenderSection({super.key});
+  const MyGenderSection({super.key, this.onSaved});
+
+  /// Dipanggil setelah jenis kelamin tersimpan, supaya halaman
+  /// pemanggil bisa memuat ulang daftar mitra (T-09).
+  final VoidCallback? onSaved;
 
   @override
   State<MyGenderSection> createState() => _MyGenderSectionState();
@@ -44,6 +48,7 @@ class _MyGenderSectionState extends State<MyGenderSection> {
         ),
       ),
     );
+    if (result is Ok<void>) widget.onSaved?.call();
   }
 
   @override

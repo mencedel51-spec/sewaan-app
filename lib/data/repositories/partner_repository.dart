@@ -237,7 +237,7 @@ class PartnerRepository {
           .select(
             'id, booking_code, customer_id, partner_id, partner_service_id, status, scheduled_at, '
             'total_price, partner_amount, commission_amount, '
-            'payment_method, created_at, quantity',
+            'payment_method, created_at, completed_at, quantity',
           )
           .eq('partner_id', partnerId)
           .order('created_at', ascending: false)
@@ -296,8 +296,7 @@ class PartnerRepository {
         final raw = row['transfer_claimed_at'] as String?;
         final claimed = raw == null ? null : DateTime.tryParse(raw);
         final existing = claims[id];
-        if (!claims.containsKey(id) ||
-            (existing == null && claimed != null)) {
+        if (!claims.containsKey(id) || (existing == null && claimed != null)) {
           claims[id] = claimed;
         }
       }
@@ -406,7 +405,10 @@ class PartnerRepository {
     try {
       final rows = await SewaanSupabase.client
           .from('commissions')
-          .select('id, booking_id, amount, rate, status, created_at')
+          .select(
+            'id, booking_id, commission_amount, rate_percent, '
+            'payout_status, created_at',
+          )
           .eq('partner_id', partnerId)
           .order('created_at', ascending: false)
           .limit(100);

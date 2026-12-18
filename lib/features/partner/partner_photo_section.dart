@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import '../../core/errors.dart';
 import '../../core/supabase_client.dart';
 import '../../widgets/partner_avatar.dart';
 
@@ -55,7 +56,7 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
       imageQuality: 85,
     );
     final uid = SewaanSupabase.userId;
-    if (picked == null || uid == null) return;
+    if (picked == null || uid == null || !mounted) return;
     setState(() => _busy = true);
     try {
       final path = '$uid/avatar.jpg';
@@ -78,7 +79,11 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengunggah foto: $e')),
+        SnackBar(
+          content: Text(
+            'Gagal mengunggah foto. ${SewaanErrorMessages.from(e)}',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -102,7 +107,11 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menghapus foto: $e')),
+        SnackBar(
+          content: Text(
+            'Gagal menghapus foto. ${SewaanErrorMessages.from(e)}',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

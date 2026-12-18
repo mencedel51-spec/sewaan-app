@@ -4,6 +4,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'validators.dart';
+
 class SewaanSupabase {
   static SupabaseClient get client => Supabase.instance.client;
 
@@ -39,40 +41,37 @@ class SewaanSupabase {
     }
     try {
       final metadata = user.userMetadata ?? <String, dynamic>{};
-    // Peran di tabel users SELALU 'customer'. Peran mitra/admin hidup di
-    // partner_profiles / app metadata, bukan di sini. Mengirim role lain
-    // (mis. 'partner' dari appMetadata) ditolak RLS users_insert_own dan
-    // trigger guard_users_insert (role harus 'customer', is_active true).
-    // full_name wajib NOT NULL: pakai metadata bila terisi, bila kosong
-    // pakai bagian lokal email, terakhir 'Pengguna'.
-    final rawName =
-        (metadata['full_name'] as String?) ??
-        (metadata['name'] as String?);
-    final trimmedName = (rawName ?? '').trim();
-    final emailLocal = (user.email ?? '').split('@').first.trim();
-    final fullName = trimmedName.isNotEmpty
-        ? trimmedName
-        : emailLocal.isNotEmpty
-            ? emailLocal
-            : 'Pengguna';
-    // Kolom users.phone punya CHECK phone_format (nomor +62, 8-13 digit
-    // setelah +62). Nomor yang tidak cocok harus diabaikan, bukan
-    // menggagalkan seluruh insert profil.
-    final rawPhone = metadata['phone'];
-    final phoneDigits = rawPhone is String ? rawPhone.trim() : '';
-    final phone = phoneDigits.startsWith('+62') &&
-            phoneDigits.length >= 11 &&
-            phoneDigits.length <= 16 &&
-            int.tryParse(phoneDigits.substring(3)) != null
-        ? phoneDigits
-        : null;
-    await client.from('users').insert({
-      'id': user.id,
-      'role': 'customer',
-      'is_active': true,
-      'full_name': fullName,
-      if (phone != null) 'phone': phone,
-    });
+      // Peran di tabel users SELALU 'customer'. Peran mitra/admin hidup di
+      // partner_profiles / app metadata, bukan di sini. Mengirim role lain
+      // (mis. 'partner' dari appMetadata) ditolak RLS users_insert_own dan
+      // trigger guard_users_insert (role harus 'customer', is_active true).
+      // full_name wajib NOT NULL: pakai metadata bila terisi, bila kosong
+      // pakai bagian lokal email, terakhir 'Pengguna'.
+      final rawName =
+          (metadata['full_name'] as String?) ?? (metadata['name'] as String?);
+      final trimmedName = (rawName ?? '').trim();
+      final emailLocal = (user.email ?? '').split('@').first.trim();
+      final fullName = trimmedName.isNotEmpty
+          ? trimmedName
+          : emailLocal.isNotEmpty
+          ? emailLocal
+          : 'Pengguna';
+      // Kolom users.phone punya CHECK phone_format (nomor +62).
+      // Metadata lama bisa berisi format 08 (daftar sebelum
+      // normalisasi registrasi): normalisasi di sini juga agar nomor
+      // tidak hilang. Nomor yang tetap tidak valid diabaikan, bukan
+      // menggagalkan seluruh insert profil.
+      final rawPhone = metadata['phone'];
+      final phone = SewaanValidators.normalizePhone(
+        rawPhone is String ? rawPhone : null,
+      );
+      await client.from('users').insert({
+        'id': user.id,
+        'role': 'customer',
+        'is_active': true,
+        'full_name': fullName,
+        if (phone != null) 'phone': phone,
+      });
       return true;
     } catch (e) {
       final text = e.toString();
@@ -85,25 +84,24 @@ class SewaanSupabase {
     }
   }
 
-  /// Peran aktif pengguna (dari tabel public.users, dicerminkan di
-  /// app_metadata oleh Edge Function admin-set-role).
+  /// Peran aktif pengguna. SATU sumber: users.role (sama dengan
+  /// is_admin() di server). appMetadata['role'] hanya cadangan
+  /// bila baris users belum ada / tidak terbaca.
   static Future<String?> currentRole() async {
     final id = userId;
     if (id == null) return null;
-    // Role yang dicerminkan ke auth metadata (oleh admin-set-role).
-    final metaRole = client.auth.currentUser?.appMetadata['role'];
-    if (metaRole is String && metaRole.isNotEmpty) return metaRole;
     try {
       final row = await client
           .from('users')
           .select('role')
           .eq('id', id)
           .maybeSingle();
-      return row?['role'] as String?;
+      final role = row?['role'] as String?;
+      if (role != null && role.isNotEmpty) return role;
     } catch (_) {
-      // Tabel public.users belum ada di Supabase Cloud (0 tabel):
-      // peran tidak diketahui, perlakukan sebagai pelanggan biasa.
-      return null;
+      // Baris users belum terbaca: jatuh ke cadangan metadata.
     }
+    final metaRole = client.auth.currentUser?.appMetadata['role'];
+    return metaRole is String && metaRole.isNotEmpty ? metaRole : null;
   }
 }

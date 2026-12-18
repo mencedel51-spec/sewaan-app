@@ -97,6 +97,8 @@ Future<void> _pumpCheckout(
         serviceRepository: _FakeServices(),
         bookingRepository: bookings,
         addressRepository: _FakeAddresses(),
+        // Gerbang nomor HP (build 68) dilewati di test alamat ini.
+        phoneChecker: () async => true,
       ),
     ),
   );

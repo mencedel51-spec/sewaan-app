@@ -392,6 +392,7 @@ class ChatService {
   /// nama lawan bicara, pratinjau pesan terakhir, dan jumlah belum dibaca.
   static Future<List<ChatConversation>> listConversations({
     required bool forAdmin,
+    bool forCustomer = false,
   }) async {
     final uid = _uid;
     if (uid == null) throw Exception('Anda belum login.');
@@ -407,6 +408,19 @@ class ChatService {
               'id, kind, customer_id, partner_id, booking_id, created_at, last_message_at',
             )
             .inFilter('kind', const ['support', 'support_partner'])
+            .order('last_message_at', ascending: false, nullsFirst: false)
+            .order('created_at', ascending: false),
+      );
+    } else if (forCustomer) {
+      // Pelanggan: percakapan mitra miliknya (customer_id = saya).
+      convRows = List<Map<String, dynamic>>.from(
+        await _db
+            .from('conversations')
+            .select(
+              'id, kind, customer_id, partner_id, booking_id, created_at, last_message_at',
+            )
+            .eq('kind', 'partner')
+            .eq('customer_id', uid)
             .order('last_message_at', ascending: false, nullsFirst: false)
             .order('created_at', ascending: false),
       );
@@ -429,8 +443,15 @@ class ChatService {
     // Lawan bicara di kedua daftar ini selalu konsumen: admin membalas
     // konsumen, mitra membalas konsumen. (Nama usaha mitra hanya dipakai
     // sebagai judul thread di sisi konsumen, lihat fetchConversation.)
+    // Lawan bicara: pelanggan melihat mitra; mitra/admin melihat
+    // pelanggan.
     final customerIds = convRows
-        .map((r) => r['customer_id'] as String)
+        .map(
+          (r) => forCustomer
+              ? (r['partner_id'] as String? ?? '')
+              : r['customer_id'] as String,
+        )
+        .where((id) => id.isNotEmpty)
         .toSet()
         .toList();
 
@@ -444,7 +465,8 @@ class ChatService {
       for (final row in userRows as List) {
         final map = row as Map<String, dynamic>;
         users[map['id'] as String] =
-            (map['full_name'] as String?) ?? 'Pelanggan';
+            (map['full_name'] as String?) ??
+            (forCustomer ? 'Mitra' : 'Pelanggan');
         avatars[map['id'] as String] = map['avatar_url'] as String?;
       }
     }
@@ -481,7 +503,9 @@ class ChatService {
       final convId = row['id'] as String;
       final customerId = row['customer_id'] as String;
       final partnerId = row['partner_id'] as String?;
-      final title = users[customerId] ?? 'Pelanggan';
+      final title = forCustomer
+          ? (users[partnerId] ?? 'Mitra')
+          : (users[customerId] ?? 'Pelanggan');
       return ChatConversation(
         id: convId,
         kind: row['kind'] as String,
@@ -493,7 +517,7 @@ class ChatService {
         title: title,
         lastMessageBody: lastBody[convId],
         unreadCount: unread[convId] ?? 0,
-        avatarPath: avatars[customerId],
+        avatarPath: forCustomer ? avatars[partnerId] : avatars[customerId],
       );
     }).toList();
   }

@@ -115,6 +115,9 @@ class SurveyReminder {
     try {
       await _init();
       await _plugin.cancel(notificationIdForOrder(orderId));
-    } catch (_) {}
+    } catch (_) {
+      // Pengingat lokal best-effort: gagal jadwal/batal tidak
+      // boleh mengganggu alur pesanan.
+    }
   }
 }

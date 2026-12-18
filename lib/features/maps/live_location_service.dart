@@ -193,9 +193,13 @@ class LiveLocationService {
       } catch (_) {}
     }
 
-    channel = _sb
-        .channel('live-location-$bookingId')
-        .onPostgresChanges(
+    // Channel + polling hanya mulai saat stream benar-benar
+    // didengarkan (build 68): membuat stream saja tidak boleh
+    // membuka langganan Realtime/timer yang tidak pernah dibatalkan.
+    controller.onListen = () {
+      channel = _sb
+          .channel('live-location-$bookingId')
+          .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: _table,
@@ -210,17 +214,17 @@ class LiveLocationService {
             try {
               controller.add(LiveLocation.fromJson(record));
             } catch (_) {}
-          },
-        )
-        .subscribe();
-
-    fetch();
-    poll = Timer.periodic(const Duration(seconds: 20), (_) => fetch());
+            },
+          )
+          .subscribe();
+      fetch();
+      poll = Timer.periodic(const Duration(seconds: 20), (_) => fetch());
+    };
     controller.onCancel = () {
       closed = true;
       poll?.cancel();
       if (channel != null) {
-        _sb.removeChannel(channel);
+        _sb.removeChannel(channel!);
       }
     };
     return controller.stream;

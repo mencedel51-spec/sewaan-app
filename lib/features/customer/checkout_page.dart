@@ -38,6 +38,7 @@ class CheckoutPage extends StatefulWidget {
     this.serviceRepository,
     this.bookingRepository,
     this.addressRepository,
+    this.phoneChecker,
     super.key,
   });
 
@@ -45,6 +46,10 @@ class CheckoutPage extends StatefulWidget {
   final ServiceRepository? serviceRepository;
   final BookingRepository? bookingRepository;
   final AddressRepository? addressRepository;
+
+  /// Override gerbang nomor HP (hanya untuk test widget, sama
+  /// seperti override repository di atas).
+  final Future<bool> Function()? phoneChecker;
 
   @override
   State<CheckoutPage> createState() => _CheckoutPageState();
@@ -71,6 +76,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
   TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
   String _paymentMethod = 'cash';
   int _quantity = 1;
+
+  /// Biaya layanan dari platform_settings (kunci yang sama dengan
+  /// yang dibaca server saat membuat pesanan, T-03). null = belum
+  /// termuat / gagal dimuat — jangan tampilkan Rp0 karangan.
+  int? _serviceFee;
   bool _submitting = false;
   List<SavedAddress> _savedAddresses = <SavedAddress>[];
   SavedAddress? _selectedSavedAddress;
@@ -100,6 +110,24 @@ class _CheckoutPageState extends State<CheckoutPage> {
     _addresses = widget.addressRepository ?? AddressRepository();
     _future = _load();
     _loadSavedAddresses();
+    _loadServiceFee();
+  }
+
+  Future<void> _loadServiceFee() async {
+    try {
+      final row = await SewaanSupabase.client
+          .from('platform_settings')
+          .select('value')
+          .eq('key', 'service_fee_default')
+          .maybeSingle();
+      if (!mounted) return;
+      setState(
+        () => _serviceFee = int.tryParse('${row?['value']}') ?? 0,
+      );
+    } catch (_) {
+      // Tetap null: tampilan jujur bahwa biaya belum termuat,
+      // total akhir tetap mengikuti server.
+    }
   }
 
   Future<PartnerService> _load() async {
@@ -116,6 +144,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   void dispose() {
     _addressController.dispose();
     _notesController.dispose();
+    _recipientController.dispose();
     _landmarkController.dispose();
     super.dispose();
   }
@@ -123,7 +152,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
   DateTime get _scheduledAt =>
       DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
 
-  String get _dateLabel => '${_date.day}/${_date.month}/${_date.year}';
+  static const _hari = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+  static const _bulan = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  String get _dateLabel =>
+      '${_hari[_date.weekday - 1]}, ${_date.day} '
+      '${_bulan[_date.month - 1]} ${_date.year}';
   String get _timeLabel =>
       '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
 
@@ -190,11 +245,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 60)),
     );
+    if (!mounted) return;
     if (picked != null) setState(() => _date = picked);
   }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: _time);
+    if (!mounted) return;
     if (picked != null) setState(() => _time = picked);
   }
 
@@ -218,6 +275,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
       );
       return;
     }
+    // Nomor HP pelanggan wajib (K-03): mitra/admin harus bisa
+    // menghubungi soal pesanan ini.
+    if (!await (widget.phoneChecker?.call() ?? _ensurePhone())) return;
+    if (!mounted) return;
     setState(() => _submitting = true);
     // Foto depan rumah (Phase 21): unggah dulu supaya URL-nya bisa
     // tersimpan bersama pesanan. Bila unggah gagal, batalkan submit
@@ -297,12 +358,67 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
   }
 
+  /// true bila nomor HP pelanggan sudah terisi (atau baru diisi
+  /// lewat dialog dan tersimpan). Pesanan tidak dibuat sebelum ini.
+  Future<bool> _ensurePhone() async {
+    final userId = SewaanSupabase.userId;
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masuk dulu untuk membuat pesanan.')),
+      );
+      return false;
+    }
+    String? phone;
+    try {
+      final row = await SewaanSupabase.client
+          .from('users')
+          .select('phone')
+          .eq('id', userId)
+          .maybeSingle();
+      phone = row?['phone'] as String?;
+    } catch (_) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tidak bisa memeriksa nomor HP. Periksa internet Anda, lalu coba lagi.',
+          ),
+        ),
+      );
+      return false;
+    }
+    if (phone != null && phone.trim().isNotEmpty) return true;
+    if (!mounted) return false;
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (_) => const _PhoneDialog(),
+    );
+    if (entered == null || !mounted) return false;
+    try {
+      await SewaanSupabase.client
+          .from('users')
+          .update({'phone': entered})
+          .eq('id', userId);
+    } catch (_) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Nomor HP belum bisa disimpan. Periksa internet Anda, lalu coba lagi.',
+          ),
+        ),
+      );
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _pickHousePhoto() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       imageQuality: 80,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() => _housePhoto = picked);
   }
 
@@ -476,8 +592,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         if (saved.landmark != null &&
                             saved.landmark!.trim().isNotEmpty)
                           'Patokan: ${saved.landmark!.trim()}',
-                        if (saved.hasPin)
-                          'Pin: ${saved.lat}, ${saved.lng}',
+                        if (saved.hasPin) 'Pin sudah ditandai \u2713',
                       ].join('\n'),
                     ),
                     isThreeLine: true,
@@ -683,10 +798,18 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 if (_forOther)
                   TextFormField(
                     controller: _recipientController,
+                    maxLength: 200,
                     decoration: const InputDecoration(
                       labelText: 'Nama, alamat, nomor HP penerima',
                       border: OutlineInputBorder(),
                     ),
+                    validator: (value) {
+                      if (_forOther &&
+                          (value == null || value.trim().isEmpty)) {
+                        return 'Isi nama, alamat, dan nomor HP penerima.';
+                      }
+                      return null;
+                    },
                   ),
                 SwitchListTile(
                   title: const Text('Pesanan rutin tiap minggu'),
@@ -716,15 +839,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Jadwal: pilih tanggal dan jam mulai besok di '
-                  'catatan bila belum memilih; pengingat otomatis '
-                  'malam sebelumnya dan 1 jam sebelumnya.',
-                ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _notesController,
+                  maxLength: 500,
                   decoration: const InputDecoration(
                     labelText: 'Catatan untuk mitra (opsional)',
                     border: OutlineInputBorder(),
@@ -760,7 +878,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             ),
                             IconButton(
                               icon: const Icon(Icons.add),
-                              onPressed: () => setState(() => _quantity++),
+                              onPressed: _quantity < 100
+                                  ? () => setState(() => _quantity++)
+                                  : null,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -815,7 +935,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text('Biaya layanan'),
-                            Text(formatRupiah(0)),
+                            Text(
+                              _serviceFee == null
+                                  ? 'Memuat\u2026'
+                                  : formatRupiah(_serviceFee!),
+                            ),
                           ],
                         ),
                         const Divider(),
@@ -827,7 +951,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                               style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              formatRupiah(offer.price * _quantity),
+                              _serviceFee == null
+                                  ? '${formatRupiah(offer.price * _quantity)} + biaya layanan'
+                                  : formatRupiah(
+                                      offer.price * _quantity + _serviceFee!,
+                                    ),
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -835,9 +963,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Harga sudah termasuk semuanya — tidak ada biaya tambahan.',
-                          style: TextStyle(fontSize: 12),
+                        Text(
+                          _serviceFee == null
+                              ? 'Biaya layanan belum bisa dimuat. Total akhir mengikuti rincian pesanan setelah dibuat.'
+                              : _serviceFee == 0
+                              ? 'Harga sudah termasuk semuanya — tidak ada biaya tambahan.'
+                              : 'Total sudah termasuk biaya layanan di atas.',
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ],
                     ),
@@ -847,6 +979,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 const Padding(
                   padding: EdgeInsets.only(bottom: 12),
                   child: const GuaranteeBanner(),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'Pesan dan bayar lewat SEWAAN supaya bergaransi 7 hari. '
+                    'Transaksi di luar aplikasi tidak bergaransi dan '
+                    'tidak bisa dibantu admin.',
+                  ),
                 ),
 
                 FilledButton(
@@ -864,6 +1004,78 @@ class _CheckoutPageState extends State<CheckoutPage> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Dialog isi nomor HP wajib sebelum pesanan dibuat (K-03).
+/// Mengembalikan nomor ternormalisasi +62 yang valid, atau null
+/// bila dibatalkan. Controller dimiliki dialog ini dan di-dispose
+/// bersamanya.
+class _PhoneDialog extends StatefulWidget {
+  const _PhoneDialog();
+
+  @override
+  State<_PhoneDialog> createState() => _PhoneDialogState();
+}
+
+class _PhoneDialogState extends State<_PhoneDialog> {
+  final _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    var value = _controller.text.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (value.startsWith('0')) value = '+62${value.substring(1)}';
+    if (value.startsWith('62')) value = '+$value';
+    if (!RegExp(r'^\+62[0-9]{8,13}$').hasMatch(value)) {
+      setState(
+        () => _error =
+            'Nomor belum benar. Contoh: 081234567890.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nomor HP/WhatsApp wajib'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Mitra dan admin perlu nomor Anda untuk menghubungi '
+            'soal pesanan ini. Tidak ditampilkan bebas ke publik.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            keyboardType: TextInputType.phone,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Nomor HP/WhatsApp',
+              hintText: '08xxxxxxxxxx',
+              errorText: _error,
+            ),
+            onSubmitted: (_) => _save(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Simpan')),
+      ],
     );
   }
 }

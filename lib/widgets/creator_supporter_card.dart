@@ -44,8 +44,8 @@ class CreatorSupporterCard extends StatelessWidget {
               ),
               TextButton(
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  // Target sentuh minimum 48dp.
+                  minimumSize: const Size(48, 48),
                 ),
                 onPressed: () => launchUrl(
                   Uri.parse('https://www.tiktok.com/@indrabastian15'),

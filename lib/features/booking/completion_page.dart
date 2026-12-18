@@ -47,9 +47,18 @@ bool completionReady({
     (hasCustomerSignature || refusalReason.trim().isNotEmpty);
 
 class CompletionPage extends StatefulWidget {
-  const CompletionPage({required this.bookingId, super.key});
+  const CompletionPage({
+    required this.bookingId,
+    this.attachOnly = false,
+    super.key,
+  });
 
   final String bookingId;
+
+  /// Mode lampirkan-saja (build 68): pesanan sudah `completed`,
+  /// bukti dilampirkan tanpa mentransisi status lagi (migrasi 0073
+  /// mengizinkan attach untuk pesanan completed).
+  final bool attachOnly;
 
   @override
   State<CompletionPage> createState() => _CompletionPageState();
@@ -102,7 +111,7 @@ class _CompletionPageState extends State<CompletionPage> {
         ),
       ),
     );
-    if (source == null) return;
+    if (source == null || !mounted || _busy) return;
     final picked = await ImagePicker().pickImage(
       source: source,
       maxWidth: 1280,
@@ -145,6 +154,7 @@ class _CompletionPageState extends State<CompletionPage> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       final beforePath = await _uploadPhoto('sebelum', _before!);
@@ -167,6 +177,14 @@ class _CompletionPageState extends State<CompletionPage> {
           'p_signature_refusal_reason': _refused ? _refusal.text.trim() : null,
         },
       );
+      if (widget.attachOnly) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bukti penyelesaian tersimpan.')),
+        );
+        Navigator.of(context).pop(true);
+        return;
+      }
       final r = await _repo.transitionBooking(
         bookingId: widget.bookingId,
         toStatus: 'completed',
@@ -174,8 +192,15 @@ class _CompletionPageState extends State<CompletionPage> {
       );
       if (!mounted) return;
       if (r is Fail<void>) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(r.message)));
+        // Bukti SUDAH tersimpan; yang gagal hanya perubahan status.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Bukti tersimpan, tetapi status pesanan belum berubah: '
+              '${r.message}',
+            ),
+          ),
+        );
         return;
       }
       Navigator.of(context).pop(true);
@@ -236,7 +261,13 @@ class _CompletionPageState extends State<CompletionPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Selesaikan Pesanan')),
+      appBar: AppBar(
+        title: Text(
+          widget.attachOnly
+              ? 'Lampirkan Bukti Penyelesaian'
+              : 'Selesaikan Pesanan',
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -263,18 +294,22 @@ class _CompletionPageState extends State<CompletionPage> {
           if (!_refused)
             SignaturePad(
               key: _customerSig,
+              enabled: !_busy,
               onChanged: (signed) => setState(() => _customerSigned = signed),
             ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _refused,
-            onChanged: (v) => setState(() => _refused = v ?? false),
+            onChanged: _busy
+                ? null
+                : (v) => setState(() => _refused = v ?? false),
             title: const Text('Pelanggan tidak bersedia tanda tangan'),
             subtitle: const Text('Pesanan ditandai untuk ditinjau admin.'),
           ),
           if (_refused)
             TextField(
               controller: _refusal,
+              enabled: !_busy,
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Alasan pelanggan tidak bersedia (wajib)',
@@ -290,12 +325,19 @@ class _CompletionPageState extends State<CompletionPage> {
           const SizedBox(height: 8),
           SignaturePad(
             key: _partnerSig,
+            enabled: !_busy,
             onChanged: (signed) => setState(() => _partnerSigned = signed),
           ),
           const SizedBox(height: 24),
           FilledButton(
             onPressed: (_ready && !_busy) ? _submit : null,
-            child: Text(_busy ? 'Menyimpan...' : 'Selesai — Kirim Bukti'),
+            child: Text(
+              _busy
+                  ? 'Menyimpan...'
+                  : widget.attachOnly
+                      ? 'Simpan Bukti Penyelesaian'
+                      : 'Selesai — Kirim Bukti',
+            ),
           ),
           if (!_ready) ...[
             const SizedBox(height: 8),
@@ -314,9 +356,17 @@ class _CompletionPageState extends State<CompletionPage> {
 /// jari -> PNG. Latar putih + tinta charcoal di kedua mode tema
 /// supaya tanda tangan selalu terbaca.
 class SignaturePad extends StatefulWidget {
-  const SignaturePad({required this.onChanged, super.key});
+  const SignaturePad({
+    required this.onChanged,
+    this.enabled = true,
+    super.key,
+  });
 
   final ValueChanged<bool> onChanged;
+
+  /// false saat unggahan berjalan: papan dikunci supaya tanda
+  /// tangan tidak berubah di tengah proses simpan.
+  final bool enabled;
 
   @override
   State<SignaturePad> createState() => _SignaturePadState();
@@ -357,13 +407,18 @@ class _SignaturePadState extends State<SignaturePad> {
               border: Border.all(color: SewaanColors.charcoalSoft),
             ),
             child: GestureDetector(
-              onPanStart: (d) => setState(() {
-                _strokes.add([d.localPosition]);
-              }),
-              onPanUpdate: (d) => setState(() {
-                _strokes.last.add(d.localPosition);
-                widget.onChanged(isSigned);
-              }),
+              onPanStart: widget.enabled
+                  ? (d) => setState(() {
+                      _strokes.add([d.localPosition]);
+                    })
+                  : null,
+              onPanUpdate: widget.enabled
+                  ? (d) => setState(() {
+                      if (_strokes.isEmpty) return;
+                      _strokes.last.add(d.localPosition);
+                      widget.onChanged(isSigned);
+                    })
+                  : null,
               child: CustomPaint(
                 painter: _SignaturePainter(_strokes),
                 size: const Size(double.infinity, 160),
@@ -374,7 +429,7 @@ class _SignaturePadState extends State<SignaturePad> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
-            onPressed: _strokes.isEmpty ? null : _clear,
+            onPressed: (_strokes.isEmpty || !widget.enabled) ? null : _clear,
             icon: const Icon(Icons.refresh),
             label: const Text('Ulangi tanda tangan'),
           ),

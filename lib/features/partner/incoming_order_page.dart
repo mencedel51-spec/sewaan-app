@@ -37,12 +37,14 @@ import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../core/order_alert_cycle.dart';
 import '../../core/partner_order_notifier.dart';
+import '../../core/date_format.dart';
+import '../../core/errors.dart';
 import '../../core/result.dart';
-import '../../core/supabase_client.dart';
 import '../../data/models/booking.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../../widgets/customer_info_card.dart';
 import '../maps/live_location_service.dart';
+import 'accept_gate_check.dart';
 import 'partner_booking_detail_page.dart';
 import 'partner_today_schedule.dart';
 import 'reject_reason.dart';
@@ -62,6 +64,9 @@ class IncomingOrderData {
     this.landmark,
     required this.totalLabel,
     this.distanceLabel,
+    this.scheduleLabel,
+    this.paymentLabel,
+    this.quantityLabel,
   });
 
   final String bookingId;
@@ -75,6 +80,12 @@ class IncomingOrderData {
   /// Label jarak garis lurus, mis. "0,8 km" / "850 m".
   /// null = tidak diketahui (chip jarak disembunyikan).
   final String? distanceLabel;
+
+  /// Jadwal, cara bayar, jumlah — supaya mitra bisa memutuskan
+  /// Terima/Tolak tanpa membuka Detail dulu (build 68).
+  final String? scheduleLabel;
+  final String? paymentLabel;
+  final String? quantityLabel;
 
   /// Alamat yang ditampilkan di chip: alamat + patokan bila ada.
   String get addressLabel {
@@ -216,6 +227,42 @@ class IncomingOrderCard extends StatelessWidget {
                     height: 1.1,
                   ),
                 ),
+                const SizedBox(height: 6),
+                Text(
+                  'Kode pesanan: ${data.code}',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 13,
+                  ),
+                ),
+                if (data.scheduleLabel != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Jadwal: ${data.scheduleLabel}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (data.paymentLabel != null ||
+                    data.quantityLabel != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if (data.paymentLabel != null)
+                        'Bayar: ${data.paymentLabel}',
+                      if (data.quantityLabel != null)
+                        'Jumlah: ${data.quantityLabel}',
+                    ].join('  •  '),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Wrap(
                   spacing: 8,
@@ -248,12 +295,17 @@ class IncomingOrderCard extends StatelessWidget {
                       size: 26,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      countdownLabel(remainingSeconds),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
+                    Flexible(
+                      child: Text(
+                        remainingSeconds > 0
+                            ? countdownLabel(remainingSeconds)
+                            : 'Waktu bunyi selesai — pesanan tetap '
+                                'menunggu keputusanmu.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: remainingSeconds > 0 ? 24 : 16,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                   ],
@@ -352,7 +404,7 @@ class IncomingOrderCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         TextButton(
-          onPressed: onOpenDetail,
+          onPressed: busy ? null : onOpenDetail,
           child: const Text('Lihat detail lengkap'),
         ),
       ],
@@ -431,6 +483,7 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
   DateTime _cycleStartedAt = DateTime.now();
   int _remaining = alertCycleSeconds;
   String? _busyAction;
+  bool _checkingStatus = false;
 
   @override
   void initState() {
@@ -545,6 +598,9 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
         landmark: booking.landmark,
         totalLabel: formatRupiah(booking.totalPrice),
         distanceLabel: distanceLabel,
+        scheduleLabel: formatJadwalIndonesia(booking.scheduledAt),
+        paymentLabel: labelMetodeBayar(booking.paymentMethod),
+        quantityLabel: '${booking.quantity}',
       ),
       completedCount: countResult.isOk ? countResult.value : null,
       infoFailed: !countResult.isOk,
@@ -552,6 +608,16 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
   }
 
   Future<void> _checkStillPending() async {
+    if (!mounted || _checkingStatus || _busyAction != null) return;
+    _checkingStatus = true;
+    try {
+      await _checkStillPendingInner();
+    } finally {
+      _checkingStatus = false;
+    }
+  }
+
+  Future<void> _checkStillPendingInner() async {
     if (!mounted) return;
     final profile = await _repo.myProfile();
     if (!profile.isOk || profile.value == null) return;
@@ -569,38 +635,19 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
   }
 
   Future<void> _accept() async {
-    // Aturan Riki 17 Des 2026: mitra belum isi nomor HP atau
-    // rekening pencairan tidak bisa menerima pesanan.
-    try {
-      final uid = SewaanSupabase.userId ?? '';
-      final user = await SewaanSupabase.client
-          .from('users')
-          .select('phone')
-          .eq('id', uid)
-          .maybeSingle();
-      final payout = await SewaanSupabase.client
-          .from('partner_payout_accounts')
-          .select('account_number')
-          .limit(1);
-      final phone = (user?['phone'] as String?)?.trim() ?? '';
-      if (phone.isEmpty || (payout as List).isEmpty) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Belum bisa terima pesanan. Lengkapi dulu nomor '
-              'HP/WhatsApp dan nomor rekening pencairan di '
-              'Profil Mitra.',
-            ),
-          ),
-        );
-        await PartnerOrderNotifier.instance
-            .cancelNewOrder(widget.bookingId);
-        if (!mounted) return;
-        context.push('/partner/profil');
-        return;
-      }
-    } catch (_) {}
+    // Gerbang bersama fail-closed (build 68): HP + rekening wajib
+    // terisi; pemeriksaan gagal = tidak menerima.
+    final gateMessage = await checkPartnerAcceptGate();
+    if (!mounted) return;
+    if (gateMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(gateMessage)),
+      );
+      await PartnerOrderNotifier.instance.cancelNewOrder(widget.bookingId);
+      if (!mounted) return;
+      context.push('/partner/profil');
+      return;
+    }
     setState(() => _busyAction = 'accepted');
     final r = await _repo.transitionBooking(
       bookingId: widget.bookingId,
@@ -646,9 +693,11 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
       return;
     }
     await PartnerOrderNotifier.instance.cancelNewOrder(widget.bookingId);
+    final reassignMessage = await reassignAfterReject(widget.bookingId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Pesanan ditolak.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Pesanan ditolak. $reassignMessage')),
+    );
     context.pop();
   }
 
@@ -747,7 +796,7 @@ class _IncomingOrderPageState extends State<IncomingOrderPage> {
             const Icon(Icons.signal_wifi_off, size: 48),
             const SizedBox(height: 12),
             Text(
-              'Pesanan tidak bisa dimuat: $error',
+              'Pesanan tidak bisa dimuat. ${SewaanErrorMessages.from(error)}',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),

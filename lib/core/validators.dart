@@ -21,16 +21,31 @@ class SewaanValidators {
     return null;
   }
 
-  /// Nomor HP Indonesia: 08xxxxxxxxxx atau +62xxxxxxxxx.
-  static String? phone(String? value) {
-    if (value == null) return 'Tulis nomor HP Anda.';
+  /// Normalisasi nomor HP Indonesia ke format +62xxxxxxxxx yang
+  /// diterima database (constraint phone_format). Menerima
+  /// 08..., 62..., +62..., dengan spasi/strip/titik. Mengembalikan
+  /// null bila nomor tidak valid. SATU helper untuk semua jalur
+  /// (daftar, profil, checkout) agar nomor format 08 tidak hilang
+  /// diam-diam seperti riwayat build 54-65.
+  static String? normalizePhone(String? value) {
+    if (value == null) return null;
     final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
     final normalized = digits.startsWith('62')
         ? digits
         : digits.startsWith('0')
-            ? '62${digits.substring(1)}'
-            : digits;
-    if (!RegExp(r'^62[0-9]{8,13}$').hasMatch(normalized)) {
+        ? '62${digits.substring(1)}'
+        : digits;
+    if (!RegExp(r'^62[0-9]{8,13}$').hasMatch(normalized)) return null;
+    return '+$normalized';
+  }
+
+  /// Nomor HP Indonesia: 08xxxxxxxxxx atau +62xxxxxxxxx.
+  static String? phone(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Tulis nomor HP Anda.';
+    }
+    if (normalizePhone(value) == null) {
       return 'Tulis nomor HP yang benar, contoh: 081234567890.';
     }
     return null;

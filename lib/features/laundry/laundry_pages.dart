@@ -7,8 +7,8 @@ import '../../core/money.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
 import '../../data/repositories/kontrakan_repository.dart';
-import '../../data/repositories/service_repository.dart';
 import '../../widgets/partner_avatar.dart';
+import '../partner/accept_gate_check.dart';
 
 const laundryStatuses = <String, String>{
   'menunggu_kurir': 'Menunggu kurir jemput',
@@ -21,6 +21,25 @@ const laundryStatuses = <String, String>{
   'selesai': 'Selesai',
   'batal': 'Batal',
 };
+
+const laundrySlotLabels = <String, String>{
+  'pagi': 'Pagi 07.00-09.00',
+  'siang': 'Siang 10.00-12.00',
+  'sore': 'Sore 13.00-15.00',
+  'petang': 'Petang 16.00-18.00',
+};
+
+String formatTanggalIndonesia(DateTime date) {
+  const bulan = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli',
+    'Agustus', 'September', 'Oktober', 'November', 'Desember',
+  ];
+  const hari = [
+    'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu',
+  ];
+  return '${hari[date.weekday - 1]}, ${date.day} '
+      '${bulan[date.month - 1]} ${date.year}';
+}
 
 class LaundryRepository {
   final _client = SewaanSupabase.client;
@@ -40,6 +59,63 @@ class LaundryRepository {
     }
   }
 
+  /// Pesanan milik pelanggan yang masuk saja.
+  Future<Result<List<Map<String, dynamic>>>> myOrders() async {
+    final uid = SewaanSupabase.userId;
+    if (uid == null) return Result.fail('Silakan login dulu.');
+    try {
+      final rows = await _client
+          .from('laundry_orders')
+          .select()
+          .eq('customer_id', uid)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return Result.ok((rows as List).cast<Map<String, dynamic>>());
+    } catch (e) {
+      return Result.fail(SewaanErrorMessages.from(e));
+    }
+  }
+
+  /// Id partner_profiles mitra yang masuk (null bila bukan mitra).
+  Future<Result<String?>> myPartnerId() async {
+    final uid = SewaanSupabase.userId;
+    if (uid == null) return Result.fail('Silakan login dulu.');
+    try {
+      final row = await _client
+          .from('partner_profiles')
+          .select('id')
+          .eq('user_id', uid)
+          .maybeSingle();
+      return Result.ok(row?['id'] as String?);
+    } catch (e) {
+      return Result.fail(SewaanErrorMessages.from(e));
+    }
+  }
+
+  /// Pesanan yang memang tugas mitra ini (mitra laundry terpilih
+  /// atau kurir yang ditugaskan) plus pesanan menunggu kurir /
+  /// siap diantar tanpa kurir yang boleh diambil kurir.
+  Future<Result<List<Map<String, dynamic>>>> ordersForPartner(
+    String partnerId,
+  ) async {
+    try {
+      final rows = await _client
+          .from('laundry_orders')
+          .select()
+          .or(
+            'laundry_partner_id.eq.$partnerId,'
+            'courier_partner_id.eq.$partnerId,'
+            'and(status.eq.menunggu_kurir,courier_partner_id.is.null),'
+            'and(status.eq.siap_diantar,courier_partner_id.is.null)',
+          )
+          .order('created_at', ascending: false)
+          .limit(100);
+      return Result.ok((rows as List).cast<Map<String, dynamic>>());
+    } catch (e) {
+      return Result.fail(SewaanErrorMessages.from(e));
+    }
+  }
+
   Future<Result<void>> create({
     required String laundryPartnerId,
     required double estimatedWeightKg,
@@ -47,6 +123,7 @@ class LaundryRepository {
     required String pickupSlot,
     required String address,
     required int pricePerKg,
+    String? landmark,
   }) async {
     final uid = SewaanSupabase.userId;
     if (uid == null) return Result.fail('Silakan login dulu.');
@@ -60,6 +137,8 @@ class LaundryRepository {
         'pickup_slot': pickupSlot,
         'pickup_date': _pickupDate(pickupSlot),
         'address_snapshot': address,
+        if (landmark != null && landmark.trim().isNotEmpty)
+          'landmark': landmark.trim(),
         'price_per_kg': pricePerKg,
         'courier_fee': 0,
       });
@@ -69,15 +148,20 @@ class LaundryRepository {
     }
   }
 
-  String _pickupDate(String slot) {
-    final now = DateTime.now();
+  /// Tanggal jemput hasil hitungan slot (ditampilkan ke pelanggan
+  /// sebelum pesan supaya tidak menunggu di hari yang salah).
+  static DateTime pickupDateFor(String slot, [DateTime? at]) {
+    final now = at ?? DateTime.now();
     const startHour = {'pagi': 7, 'siang': 10, 'sore': 13, 'petang': 16};
     var date = DateTime(now.year, now.month, now.day);
     if (slot == 'pagi' || now.hour >= (startHour[slot] ?? 7)) {
       date = date.add(const Duration(days: 1));
     }
-    return date.toIso8601String().substring(0, 10);
+    return date;
   }
+
+  String _pickupDate(String slot) =>
+      pickupDateFor(slot).toIso8601String().substring(0, 10);
 
   Future<Result<void>> transition(
     String orderId,
@@ -149,18 +233,26 @@ class LaundryOrderCard extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                Chip(label: Text(laundryStatuses[status] ?? status)),
+                Chip(
+                    label: Text(
+                      laundryStatuses[status] ?? 'Status tidak dikenal',
+                    ),
+                  ),
               ],
             ),
             Text(
-              'Jemput ${order['pickup_slot']} • parfum ${order['perfume']} '
+              'Jemput ${_pickupLabel(order)} • parfum ${order['perfume']} '
               '• perkiraan ${order['estimated_weight_kg']} kg'
               '${order['actual_weight_kg'] == null ? '' : ' • asli ${order['actual_weight_kg']} kg'}',
             ),
-            Text('Alamat: ${order['address_snapshot']}'),
+            Text('Alamat penjemputan: ${order['address_snapshot']}'),
+            if (((order['landmark'] as String?) ?? '').trim().isNotEmpty)
+              Text('Patokan: ${(order['landmark'] as String).trim()}'),
             Text(
-              'Ongkos antar jemput ${formatRupiah((order['courier_fee'] as num?)?.toInt() ?? 0)} '
-              '(dibayar di muka) • laundry '
+              _courierFeeLabel(order),
+            ),
+            Text(
+              'Biaya laundry: '
               '${amount == null ? 'dihitung setelah ditimbang' : formatRupiah(amount.toInt())}',
             ),
             const Text(
@@ -183,6 +275,15 @@ class LaundryOrderCard extends StatelessWidget {
                       height: 160,
                       width: double.infinity,
                       fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(
+                        height: 160,
+                        child: Center(
+                          child: Text(
+                            'Foto tidak bisa dimuat. Cek koneksi lalu '
+                            'muat ulang.',
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -197,6 +298,24 @@ class LaundryOrderCard extends StatelessWidget {
   }
 }
 
+String _pickupLabel(Map<String, dynamic> order) {
+  final slot = laundrySlotLabels[order['pickup_slot']] ??
+      '${order['pickup_slot'] ?? '-'}';
+  final date = DateTime.tryParse('${order['pickup_date'] ?? ''}');
+  if (date == null) return slot;
+  return '${formatTanggalIndonesia(date)} • $slot';
+}
+
+String _courierFeeLabel(Map<String, dynamic> order) {
+  final fee = (order['courier_fee'] as num?)?.toInt() ?? 0;
+  if (fee <= 0) {
+    return 'Ongkos antar jemput: belum ada ongkos tercatat untuk '
+        'pesanan ini.';
+  }
+  return 'Ongkos antar jemput ${formatRupiah(fee)} dibayar tunai '
+      'saat penjemputan bila ada.';
+}
+
 /// Pelanggan: pilih mitra laundry + pesan + pesanan saya.
 class CustomerLaundryPage extends StatefulWidget {
   const CustomerLaundryPage({super.key});
@@ -209,6 +328,9 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
   final _repo = LaundryRepository();
   final _weight = TextEditingController(text: '3');
   final _address = TextEditingController();
+  final _landmark = TextEditingController();
+  bool _busy = false;
+  String? _confirmBusyId;
   String _perfume = 'Original';
   String _slot = 'pagi';
   String? _partnerId;
@@ -218,27 +340,50 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
   @override
   void initState() {
     super.initState();
-    _orders = _repo.orders();
+    _orders = _repo.myOrders();
   }
 
-  void _reload() => setState(() => _orders = _repo.orders());
+  @override
+  void dispose() {
+    _weight.dispose();
+    _address.dispose();
+    _landmark.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    if (mounted) setState(() => _orders = _repo.myOrders());
+  }
 
   Future<void> _create() async {
+    if (_busy) return;
     final weight = double.tryParse(_weight.text.replaceAll(',', '.'));
-    if (_partnerId == null || weight == null || weight < 2) {
+    if (_partnerId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih mitra laundry dulu.')),
+      );
+      return;
+    }
+    if (weight == null || !weight.isFinite || weight < 2 || weight > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pilih mitra laundry dan berat minimum 2 kg.'),
+          content: Text(
+            'Berat perkiraan harus angka antara 2 sampai 100 kg.',
+          ),
         ),
       );
       return;
     }
     if (_address.text.trim().length < 10) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tulis alamat lengkap.')),
+        const SnackBar(content: Text('Tulis alamat penjemputan lengkap.')),
       );
       return;
     }
+    // Gerbang nomor HP sebelum pesan (build 68).
+    if (!await ensureCustomerPhone(context)) return;
+    if (!mounted) return;
+    setState(() => _busy = true);
     final result = await _repo.create(
       laundryPartnerId: _partnerId!,
       estimatedWeightKg: weight,
@@ -246,8 +391,10 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
       pickupSlot: _slot,
       address: _address.text.trim(),
       pricePerKg: _pricePerKg,
+      landmark: _landmark.text,
     );
     if (!mounted) return;
+    setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -260,6 +407,46 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
     if (result is Ok<void>) _reload();
   }
 
+  Future<void> _confirmReceived(Map<String, dynamic> order) async {
+    if (_confirmBusyId != null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Konfirmasi pakaian diterima?'),
+        content: const Text(
+          'Pastikan pakaian bersih sudah Anda terima. Konfirmasi ini '
+          'menyelesaikan pesanan dan tidak bisa dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Belum'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, sudah diterima'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _confirmBusyId = order['id'] as String);
+    final r = await _repo.transition(
+      order['id'] as String,
+      'customer_confirm',
+    );
+    if (!mounted) return;
+    setState(() => _confirmBusyId = null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          r is Fail<void> ? r.message : 'Diterima. Terima kasih!',
+        ),
+      ),
+    );
+    if (r is Ok<void>) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -270,8 +457,8 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
           const Text(
             'Antar jemput, timbangan transparan berfoto, label anti '
             'tertukar, garansi 7 hari. Ongkos antar jemput dibayar '
-            'di muka; upah laundry setelah pakaian kembali bersih '
-            'dan Anda konfirmasi.',
+            'tunai saat penjemputan bila ada; biaya laundry setelah '
+            'pakaian kembali bersih dan Anda konfirmasi.',
           ),
           const SizedBox(height: 8),
           const Card(
@@ -290,13 +477,8 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
             ),
           ),
           const SizedBox(height: 12),
-          FutureBuilder(
-            future: ServiceRepository().partnerServicesForService(
-              'laundry',
-            ),
-            builder: (context, snapshot) => const SizedBox.shrink(),
-          ),
           _LaundryPartnerPicker(
+            selectedPartnerId: _partnerId,
             onSelected: (partnerId, price) => setState(() {
               _partnerId = partnerId;
               _pricePerKg = price;
@@ -357,17 +539,34 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
             ],
           ),
           const SizedBox(height: 12),
+          Text(
+            'Penjemputan: '
+            '${formatTanggalIndonesia(LaundryRepository.pickupDateFor(_slot))}'
+            ' • ${laundrySlotLabels[_slot]} WIB',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: _address,
             decoration: const InputDecoration(
-              labelText: 'Alamat pengerjaan',
+              labelText: 'Alamat penjemputan',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _landmark,
+            decoration: const InputDecoration(
+              labelText: 'Patokan (mis. dekat masjid / warung)',
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: _create,
-            child: const Text('Pesan Laundry Antar Jemput'),
+            onPressed: _busy ? null : _create,
+            child: Text(
+              _busy ? 'Membuat pesanan...' : 'Pesan Laundry Antar Jemput',
+            ),
           ),
           const SizedBox(height: 20),
           Text(
@@ -378,7 +577,27 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
           FutureBuilder<Result<List<Map<String, dynamic>>>>(
             future: _orders,
             builder: (context, snapshot) {
-              final orders = snapshot.data?.value ?? [];
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final result = snapshot.data;
+              if (result is Fail<List<Map<String, dynamic>>>) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Pesanan belum bisa dimuat. ${result.message}'),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _reload,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                );
+              }
+              final orders = result?.value ?? [];
               if (orders.isEmpty) {
                 return const Text('Belum ada pesanan laundry.');
               }
@@ -390,23 +609,9 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
                       actions: [
                         if (order['status'] == 'diantar_kembali')
                           FilledButton(
-                            onPressed: () async {
-                              final r = await _repo.transition(
-                                order['id'] as String,
-                                'customer_confirm',
-                              );
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    r is Fail<void>
-                                        ? r.message
-                                        : 'Diterima. Terima kasih!',
-                                  ),
-                                ),
-                              );
-                              _reload();
-                            },
+                            onPressed: _confirmBusyId == null
+                                ? () => _confirmReceived(order)
+                                : null,
                             child: const Text('Konfirmasi diterima'),
                           ),
                       ],
@@ -422,9 +627,13 @@ class _CustomerLaundryPageState extends State<CustomerLaundryPage> {
 }
 
 class _LaundryPartnerPicker extends StatefulWidget {
-  const _LaundryPartnerPicker({required this.onSelected});
+  const _LaundryPartnerPicker({
+    required this.onSelected,
+    this.selectedPartnerId,
+  });
 
   final void Function(String partnerId, int pricePerKg) onSelected;
+  final String? selectedPartnerId;
 
   @override
   State<_LaundryPartnerPicker> createState() =>
@@ -432,7 +641,9 @@ class _LaundryPartnerPicker extends StatefulWidget {
 }
 
 class _LaundryPartnerPickerState extends State<_LaundryPartnerPicker> {
-  late final Future<List<Map<String, dynamic>>> _future = () async {
+  late Future<List<Map<String, dynamic>>> _future = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
     final client = SewaanSupabase.client;
     final service = await client
         .from('services')
@@ -462,17 +673,33 @@ class _LaundryPartnerPickerState extends State<_LaundryPartnerPicker> {
       for (final o in offers)
         {...o, 'partner': byId[o['partner_id']]},
     ];
-  }();
+  }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snapshot) {
-        final offers = snapshot.data ?? [];
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const LinearProgressIndicator();
         }
+        if (snapshot.hasError) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Daftar mitra laundry belum bisa dimuat. '
+                '${SewaanErrorMessages.from(snapshot.error)}',
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => setState(() => _future = _load()),
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          );
+        }
+        final offers = snapshot.data ?? [];
         if (offers.isEmpty) {
           return const Text(
             'Belum ada mitra laundry terverifikasi. Mitra laundry '
@@ -489,6 +716,8 @@ class _LaundryPartnerPickerState extends State<_LaundryPartnerPicker> {
             for (final offer in offers)
               Card(
                 child: ListTile(
+                  selected:
+                      offer['partner_id'] == widget.selectedPartnerId,
                   leading: PartnerAvatar(
                     name:
                         (offer['partner'] as Map?)?['display_name']
@@ -504,9 +733,16 @@ class _LaundryPartnerPickerState extends State<_LaundryPartnerPicker> {
                         'Mitra laundry',
                   ),
                   subtitle: Text(
-                    '${formatRupiah((offer['price'] as num).toInt())}/kg',
+                    offer['partner_id'] == widget.selectedPartnerId
+                        ? 'Terpilih • '
+                              '${formatRupiah((offer['price'] as num).toInt())}/kg'
+                        : '${formatRupiah((offer['price'] as num).toInt())}/kg',
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: Icon(
+                    offer['partner_id'] == widget.selectedPartnerId
+                        ? Icons.check_circle
+                        : Icons.radio_button_unchecked,
+                  ),
                   onTap: () => widget.onSelected(
                     offer['partner_id'] as String,
                     (offer['price'] as num).toInt(),
@@ -520,7 +756,10 @@ class _LaundryPartnerPickerState extends State<_LaundryPartnerPicker> {
   }
 }
 
-/// Mitra: tugas laundry + kurir.
+/// Mitra: tugas laundry + kurir. Hanya pesanan yang memang tugas
+/// mitra ini yang tampil dengan tombol aksi (build 68), plus
+/// pesanan menunggu kurir / siap diantar tanpa kurir yang boleh
+/// diambil.
 class PartnerLaundryPage extends StatefulWidget {
   const PartnerLaundryPage({super.key});
 
@@ -531,41 +770,54 @@ class PartnerLaundryPage extends StatefulWidget {
 class _PartnerLaundryPageState extends State<PartnerLaundryPage> {
   final _repo = LaundryRepository();
   late Future<Result<List<Map<String, dynamic>>>> _orders;
+  String? _partnerId;
+  String? _busyOrderId;
 
   @override
   void initState() {
     super.initState();
-    _orders = _repo.orders();
+    _orders = _load();
   }
 
-  void _reload() => setState(() => _orders = _repo.orders());
-
-  Future<void> _act(
-    Map<String, dynamic> order,
-    String action, {
-    bool photo = false,
-    bool weight = false,
-    String? note,
-  }) async {
-    String? photoUrl;
-    if (photo) {
-      photoUrl = await _repo.pickAndUploadPhoto(context);
-      if (photoUrl == null) return;
+  Future<Result<List<Map<String, dynamic>>>> _load() async {
+    final me = await _repo.myPartnerId();
+    if (me is Fail<String?>) return Result.fail(me.message);
+    final partnerId = me.value;
+    if (partnerId == null) {
+      return Result.fail(
+        'Anda belum terdaftar sebagai mitra. Daftar dulu di '
+        'Beranda Mitra.',
+      );
     }
-    double? actual;
-    if (weight && mounted) {
-      final controller = TextEditingController();
-      actual = await showDialog<double>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
+    _partnerId = partnerId;
+    return _repo.ordersForPartner(partnerId);
+  }
+
+  Future<void> _reload() async {
+    final future = _load();
+    if (mounted) setState(() => _orders = future);
+    await future;
+  }
+
+  /// Dialog berat asli dengan validasi SEBELUM unggah foto:
+  /// angka valid, 0 < kg <= 100. Teks tak valid diberi pesan,
+  /// dialog tidak tertutup diam-diam.
+  Future<double?> _askWeight() async {
+    final controller = TextEditingController();
+    String? errorText;
+    final value = await showDialog<double>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
           title: const Text('Berat asli (kg)'),
           content: TextField(
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(
               decimal: true,
             ),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Sesuai foto timbangan digital',
+              errorText: errorText,
             ),
           ),
           actions: [
@@ -574,16 +826,136 @@ class _PartnerLaundryPageState extends State<PartnerLaundryPage> {
               child: const Text('Batal'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(
-                double.tryParse(controller.text.replaceAll(',', '.')),
-              ),
+              onPressed: () {
+                final parsed = double.tryParse(
+                  controller.text.trim().replaceAll(',', '.'),
+                );
+                if (parsed == null ||
+                    !parsed.isFinite ||
+                    parsed <= 0 ||
+                    parsed > 100) {
+                  setDialogState(() {
+                    errorText =
+                        'Tulis berat yang benar, lebih dari 0 sampai '
+                        '100 kg. Contoh: 3,5';
+                  });
+                  return;
+                }
+                Navigator.of(dialogContext).pop(parsed);
+              },
               child: const Text('Simpan'),
             ),
           ],
         ),
-      );
-      if (actual == null) return;
+      ),
+    );
+    controller.dispose();
+    return value;
+  }
+
+  /// Alasan darurat dipilih/diketik mitra sendiri (bukan hardcode),
+  /// dengan konfirmasi sebelum tercatat.
+  Future<String?> _askEmergencyReason() async {
+    const reasons = [
+      'Sakit',
+      'Motor rusak',
+      'Kecelakaan',
+      'Keluarga darurat',
+      'Lainnya',
+    ];
+    var selected = reasons.first;
+    final controller = TextEditingController();
+    String? errorText;
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Darurat — tidak bisa antar balik'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pilih alasan sebenarnya. Tugas antar balik akan '
+                  'ditawarkan ke kurir lain.',
+                ),
+                const SizedBox(height: 8),
+                RadioGroup<String>(
+                  groupValue: selected,
+                  onChanged: (v) =>
+                      setDialogState(() => selected = v ?? selected),
+                  child: Column(
+                    children: [
+                      for (final reason in reasons)
+                        RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(reason),
+                          value: reason,
+                        ),
+                    ],
+                  ),
+                ),
+                TextField(
+                  controller: controller,
+                  decoration: InputDecoration(
+                    labelText: selected == 'Lainnya'
+                        ? 'Tulis alasannya (wajib)'
+                        : 'Keterangan tambahan (opsional)',
+                    errorText: errorText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final note = controller.text.trim();
+                if (selected == 'Lainnya' && note.isEmpty) {
+                  setDialogState(() {
+                    errorText = 'Tulis alasan daruratnya.';
+                  });
+                  return;
+                }
+                Navigator.of(dialogContext).pop(
+                  note.isEmpty ? selected : '$selected — $note',
+                );
+              },
+              child: const Text('Ya, saya darurat'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    return value;
+  }
+
+  Future<void> _act(
+    Map<String, dynamic> order,
+    String action, {
+    bool photo = false,
+    bool weight = false,
+    String? note,
+  }) async {
+    if (_busyOrderId != null) return;
+    // Berat divalidasi dulu, baru foto diunggah.
+    double? actual;
+    if (weight) {
+      actual = await _askWeight();
+      if (actual == null || !mounted) return;
     }
+    String? photoUrl;
+    if (photo) {
+      photoUrl = await _repo.pickAndUploadPhoto(context);
+      if (photoUrl == null || !mounted) return;
+    }
+    setState(() => _busyOrderId = order['id'] as String);
     final result = await _repo.transition(
       order['id'] as String,
       action,
@@ -592,14 +964,76 @@ class _PartnerLaundryPageState extends State<PartnerLaundryPage> {
       note: note,
     );
     if (!mounted) return;
+    setState(() => _busyOrderId = null);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          result is Fail<void> ? result.message : 'Tercatat.',
-        ),
+        content: Text(result is Fail<void> ? result.message : 'Tercatat.'),
       ),
     );
-    _reload();
+    if (result is Ok<void>) await _reload();
+  }
+
+  Future<void> _emergency(Map<String, dynamic> order) async {
+    final reason = await _askEmergencyReason();
+    if (reason == null || !mounted) return;
+    await _act(order, 'reject_return', note: 'darurat: $reason');
+  }
+
+  List<Widget> _actionsFor(Map<String, dynamic> order) {
+    final partnerId = _partnerId;
+    if (partnerId == null) return const [];
+    final status = order['status'] as String?;
+    final isLaundry = order['laundry_partner_id'] == partnerId;
+    final isCourier = order['courier_partner_id'] == partnerId;
+    final noCourier = order['courier_partner_id'] == null;
+    final locked = _busyOrderId != null;
+    FilledButton filled(String label, VoidCallback onPressed) =>
+        FilledButton(onPressed: locked ? null : onPressed, child: Text(label));
+    return [
+      if (status == 'menunggu_kurir' && noCourier && !isLaundry)
+        filled('Ambil tugas kurir', () => _act(order, 'claim_courier')),
+      if (status == 'menunggu_kurir' && isCourier)
+        filled(
+          'Foto + tandai dijemput',
+          () => _act(order, 'picked_up', photo: true),
+        ),
+      if (status == 'dijemput' && isLaundry)
+        filled(
+          'Foto timbangan + berat',
+          () => _act(order, 'weighed', photo: true, weight: true),
+        ),
+      if (status == 'ditimbang' && isLaundry)
+        filled(
+          'Foto pakaian + dicuci',
+          () => _act(order, 'washing', photo: true),
+        ),
+      if (status == 'dicuci' && isLaundry)
+        filled('Disetrika', () => _act(order, 'ironing')),
+      if (status == 'disetrika' && isLaundry)
+        filled(
+          'Foto bersih berlabel + siap antar',
+          () => _act(order, 'ready', photo: true),
+        ),
+      if (status == 'siap_diantar' && noCourier && !isLaundry)
+        filled('Ambil antar balik', () => _act(order, 'claim_return')),
+      if (status == 'siap_diantar' && isCourier)
+        filled(
+          'Foto serah terima bersih',
+          () => _act(order, 'returned', photo: true),
+        ),
+      if (isCourier &&
+          const {
+            'dijemput',
+            'ditimbang',
+            'dicuci',
+            'disetrika',
+            'siap_diantar',
+          }.contains(status))
+        OutlinedButton(
+          onPressed: locked ? null : () => _emergency(order),
+          child: const Text('Darurat — tidak bisa antar balik'),
+        ),
+    ];
   }
 
   @override
@@ -609,11 +1043,11 @@ class _PartnerLaundryPageState extends State<PartnerLaundryPage> {
       body: FutureBuilder<Result<List<Map<String, dynamic>>>>(
         future: _orders,
         builder: (context, snapshot) {
-          final orders = snapshot.data?.value ?? [];
           return RefreshIndicator(
-            onRefresh: () async => _reload(),
+            onRefresh: _reload,
             child: ListView(
               padding: const EdgeInsets.all(16),
+              physics: const AlwaysScrollableScrollPhysics(),
               children: [
                 const Text(
                   'Kurir yang sama jemput + antar balik satu paket. '
@@ -640,79 +1074,37 @@ class _PartnerLaundryPageState extends State<PartnerLaundryPage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (orders.isEmpty)
-                  const Text('Belum ada pesanan laundry.'),
-                for (final order in orders)
-                  LaundryOrderCard(
-                    order: order,
-                    actions: [
-                      if (order['status'] == 'menunggu_kurir' &&
-                          order['courier_partner_id'] == null)
-                        FilledButton(
-                          onPressed: () => _act(order, 'claim_courier'),
-                          child: const Text('Ambil tugas kurir'),
-                        ),
-                      if (order['status'] == 'menunggu_kurir' &&
-                          order['courier_partner_id'] != null)
-                        FilledButton(
-                          onPressed: () =>
-                              _act(order, 'picked_up', photo: true),
-                          child: const Text('Foto + tandai dijemput'),
-                        ),
-                      if (order['status'] == 'dijemput')
-                        FilledButton(
-                          onPressed: () => _act(
-                            order,
-                            'weighed',
-                            photo: true,
-                            weight: true,
-                          ),
-                          child: const Text('Foto timbangan + berat'),
-                        ),
-                      if (order['status'] == 'ditimbang')
-                        FilledButton(
-                          onPressed: () =>
-                              _act(order, 'washing', photo: true),
-                          child: const Text('Foto pakaian + dicuci'),
-                        ),
-                      if (order['status'] == 'dicuci')
-                        FilledButton(
-                          onPressed: () => _act(order, 'ironing'),
-                          child: const Text('Disetrika'),
-                        ),
-                      if (order['status'] == 'disetrika')
-                        FilledButton(
-                          onPressed: () =>
-                              _act(order, 'ready', photo: true),
-                          child: const Text(
-                            'Foto bersih berlabel + siap antar',
-                          ),
-                        ),
-                      if (order['status'] == 'siap_diantar' &&
-                          order['courier_partner_id'] == null)
-                        FilledButton(
-                          onPressed: () => _act(order, 'claim_return'),
-                          child: const Text('Ambil antar balik'),
-                        ),
-                      if (order['status'] == 'siap_diantar' &&
-                          order['courier_partner_id'] != null)
-                        FilledButton(
-                          onPressed: () =>
-                              _act(order, 'returned', photo: true),
-                          child: const Text('Foto serah terima bersih'),
-                        ),
-                      if (order['courier_partner_id'] != null &&
-                          order['status'] != 'selesai')
-                        OutlinedButton(
-                          onPressed: () => _act(
-                            order,
-                            'reject_return',
-                            note: 'darurat: sakit/motor rusak',
-                          ),
-                          child: const Text('Darurat sakit/motor rusak'),
-                        ),
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (snapshot.data is Fail<List<Map<String, dynamic>>>)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pesanan laundry belum bisa dimuat. '
+                        '${(snapshot.data as Fail).message}',
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton(
+                        onPressed: _reload,
+                        child: const Text('Coba lagi'),
+                      ),
                     ],
-                  ),
+                  )
+                else if ((snapshot.data?.value ?? []).isEmpty)
+                  const Text(
+                    'Belum ada tugas laundry untuk Anda. Tugas yang '
+                    'menjadi tanggung jawab Anda akan muncul di sini.',
+                  )
+                else
+                  for (final order in snapshot.data!.value!)
+                    LaundryOrderCard(
+                      order: order,
+                      actions: _actionsFor(order),
+                    ),
               ],
             ),
           );
@@ -749,7 +1141,33 @@ class _AdminLaundryPageState extends State<AdminLaundryPage> {
       body: FutureBuilder<Result<List<Map<String, dynamic>>>>(
         future: _orders,
         builder: (context, snapshot) {
-          final orders = snapshot.data?.value ?? [];
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final result = snapshot.data;
+          if (result is Fail<List<Map<String, dynamic>>>) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Pesanan laundry belum bisa dimuat. '
+                      '${result.message}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _reload,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          final orders = result?.value ?? [];
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -766,7 +1184,7 @@ class _AdminLaundryPageState extends State<AdminLaundryPage> {
                             order['id'] as String,
                             'admin_pay_courier_pickup',
                           );
-                          _reload();
+                          if (mounted) _reload();
                         },
                         child: const Text('Cairkan upah jemput'),
                       ),
@@ -778,7 +1196,7 @@ class _AdminLaundryPageState extends State<AdminLaundryPage> {
                             order['id'] as String,
                             'admin_pay_courier_return',
                           );
-                          _reload();
+                          if (mounted) _reload();
                         },
                         child: const Text('Cairkan upah antar balik'),
                       ),
@@ -790,7 +1208,7 @@ class _AdminLaundryPageState extends State<AdminLaundryPage> {
                             order['id'] as String,
                             'admin_pay_laundry',
                           );
-                          _reload();
+                          if (mounted) _reload();
                         },
                         child: const Text('Cairkan upah laundry'),
                       ),

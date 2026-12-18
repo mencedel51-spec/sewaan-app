@@ -43,6 +43,7 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
   bool _uploadingPhoto = false;
   String? _partnerId;
   String? _error;
+  bool _loadFailed = false;
 
   bool get _isEdit => widget.listingId != null;
 
@@ -53,11 +54,19 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
   }
 
   Future<void> _init() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+        _error = null;
+      });
+    }
     final profile = await _partnerRepo.myProfile();
     if (!mounted) return;
     if (profile.isFail || profile.value == null) {
       setState(() {
         _loading = false;
+        _loadFailed = true;
         _error = profile.message ?? 'Profil mitra tidak ditemukan.';
       });
       return;
@@ -67,9 +76,13 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
       final listing = await _repo.getListing(widget.listingId!);
       if (!mounted) return;
       if (listing.isFail || listing.value == null) {
+        // Muat listing gagal: tampilkan error + coba lagi, JANGAN
+        // form kosong yang bisa disimpan menimpa listing.
         setState(() {
           _loading = false;
-          _error = listing.message;
+          _loadFailed = true;
+          _error = listing.message ??
+              'Listing belum bisa dimuat. Periksa koneksi Anda.';
         });
         return;
       }
@@ -101,9 +114,10 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
     }
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
+      maxWidth: 1280,
       imageQuality: 80,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       _uploadingPhoto = true;
       _error = null;
@@ -119,8 +133,19 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
   }
 
   Future<void> _save() async {
+    if (_saving || _loadFailed) return;
     if (!_formKey.currentState!.validate()) return;
-    final price = int.tryParse(_priceController.text.trim());
+    if (_photos.isEmpty) {
+      setState(
+        () => _error =
+            'Foto kontrakan wajib minimal 1. Tambahkan foto dulu '
+            'sebelum menyimpan.',
+      );
+      return;
+    }
+    final price = int.tryParse(
+      _priceController.text.trim().replaceAll(RegExp(r'[^0-9]'), ''),
+    );
     if (price == null || price <= 0) {
       setState(() => _error = 'Harga sewa harus angka lebih dari 0.');
       return;
@@ -169,7 +194,7 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
       ),
       body: _loading
           ? const SewaanLoading(message: 'Memuat...')
-          : _error != null && _partnerId == null
+          : _loadFailed
               ? SewaanErrorView(message: _error!, onRetry: _init)
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
@@ -213,7 +238,9 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
                           ),
                           keyboardType: TextInputType.number,
                           validator: (v) {
-                            final n = int.tryParse((v ?? '').trim());
+                            final n = int.tryParse(
+                              (v ?? '').replaceAll(RegExp(r'[^0-9]'), ''),
+                            );
                             if (n == null || n <= 0) {
                               return 'Isi harga sewa dengan angka lebih dari 0.';
                             }
@@ -267,7 +294,7 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Foto kontrakan (maksimal 6)',
+                          'Foto kontrakan (wajib minimal 1, maksimal 6)',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                         const Text(
@@ -329,7 +356,9 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
                           const SizedBox(height: 12),
                           Text(
                             _error!,
-                            style: const TextStyle(color: Colors.red),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ],
                         const SizedBox(height: 20),
@@ -344,8 +373,11 @@ class _KontrakanListingFormPageState extends State<KontrakanListingFormPage> {
                         const SizedBox(height: 8),
                         const Text(
                           'Listing hanya bisa dipasang mitra terverifikasi. '
-                          'Jangan menulis harga berbeda di luar aplikasi, dan '
-                          'jangan meminta pelanggan membayar tunai.',
+                          'Jangan menulis harga berbeda di luar aplikasi. '
+                          'Tunai hanya boleh diterima saat serah terima '
+                          'kunci setelah survei, tercatat aman di '
+                          'aplikasi; jangan meminta DP atau transfer '
+                          'sebelum survei.',
                           style: TextStyle(fontSize: 14),
                         ),
                       ],

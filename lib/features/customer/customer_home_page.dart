@@ -23,6 +23,7 @@ import '../../data/models/display_settings.dart';
 import '../../data/repositories/display_settings_repository.dart';
 import '../../widgets/home_display_banner.dart';
 import '../../core/customer_order_notifier.dart';
+import '../../core/supabase_client.dart';
 import '../../core/result.dart';
 import '../../data/repositories/booking_repository.dart';
 import '../notification/notification_bell.dart';
@@ -87,6 +88,10 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
   final _knownOrderStatuses = <String, String>{};
   bool _orderPollSeeded = false;
 
+  /// Kartu Lengkapi Nomor HP hanya tampil bila nomor memang
+  /// kosong (K-03); hilang begitu terisi.
+  bool _phoneMissing = false;
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +99,7 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
       if (mounted) maybeShowAppUpdateNotice(context, isPartner: false);
     });
     _loadDisplay();
+    _loadPhone();
     _startOrderUpdatePolling();
     _categories = CategoryRepository().mainCategories().then((r) {
       if (r.isFail) throw Exception(r.message);
@@ -160,6 +166,26 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
     await CustomerOrderNotifier.instance.deliverUnreadInbox();
   }
 
+  Future<void> _loadPhone() async {
+    final userId = SewaanSupabase.userId;
+    if (userId == null) return;
+    try {
+      final row = await SewaanSupabase.client
+          .from('users')
+          .select('phone')
+          .eq('id', userId)
+          .maybeSingle();
+      if (!mounted) return;
+      final phone = row?['phone'] as String?;
+      setState(
+        () => _phoneMissing = phone == null || phone.trim().isEmpty,
+      );
+    } catch (_) {
+      // Gagal memeriksa: jangan tampilkan kartu yang mungkin
+      // tidak perlu; gerbang nomor HP di checkout tetap menjaga.
+    }
+  }
+
   Future<void> _loadDisplay() async {
     final cached = await _displayRepo.loadCached();
     if (cached != null && mounted) {
@@ -203,7 +229,6 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
             const SizedBox(height: 8),
             HomeDisplayBanner(
               settings: _display,
-              onButtonPressed: () {},
             ),
             const SizedBox(height: 8),
             const CreatorSupporterCard(),
@@ -325,24 +350,35 @@ class _CustomerHomePageState extends ConsumerState<CustomerHomePage> {
               ],
             ),
             const SizedBox(height: 8),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.phone_android),
-                title: const Text('Lengkapi Nomor HP/WhatsApp'),
-                subtitle: const Text(
-                  'Nomor wajib agar mitra dan admin bisa '
-                  'menghubungi Anda soal pesanan. Tidak '
-                  'ditampilkan bebas ke publik.',
+            if (_phoneMissing) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.phone_android),
+                  title: const Text('Lengkapi Nomor HP/WhatsApp'),
+                  subtitle: const Text(
+                    'Nomor wajib agar mitra dan admin bisa '
+                    'menghubungi Anda soal pesanan. Tidak '
+                    'ditampilkan bebas ke publik.',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await context.push('/customer/profil');
+                    if (mounted) _loadPhone();
+                  },
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push('/customer/profil'),
               ),
-            ),
-            const SizedBox(height: 8),
+              const SizedBox(height: 8),
+            ],
             OutlinedButton.icon(
               onPressed: () => context.push('/customer/dompet'),
               icon: const Icon(Icons.account_balance_wallet),
               label: const Text('Dompet Saldo'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/customer/chat'),
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text('Chat Mitra'),
             ),
             const SizedBox(height: 8),
             OutlinedButton.icon(

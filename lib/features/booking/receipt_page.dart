@@ -23,6 +23,7 @@ String receiptText({
   required String serviceName,
   required bool isPaid,
   DateTime? paidAt,
+  bool paymentLoadFailed = false,
 }) {
   final tanggal = booking.completedAt ?? booking.scheduledAt;
   final lines = <String>[
@@ -40,7 +41,7 @@ String receiptText({
       'Biaya layanan : ${formatRupiah(booking.serviceFee)}',
     'TOTAL         : ${formatRupiah(booking.totalPrice)}',
     'Cara bayar    : ${labelMetodeBayar(booking.paymentMethod)}',
-    'Status        : ${isPaid ? 'LUNAS' : 'BELUM LUNAS'}'
+    'Status        : ${paymentLoadFailed ? 'BELUM BISA DIMUAT' : isPaid ? 'LUNAS' : 'BELUM LUNAS'}'
         '${isPaid && paidAt != null ? ' • ${formatJadwalIndonesia(paidAt)}' : ''}',
     '--------------------------------',
     'Garansi 7 hari: hasil kerja bermasalah? Laporkan lewat '
@@ -56,18 +57,24 @@ class ReceiptData {
     required this.serviceName,
     required this.isPaid,
     this.paidAt,
+
+    /// Query pembayaran gagal: status TIDAK boleh ditampilkan
+    /// sebagai BELUM LUNAS (S-09).
+    this.paymentLoadFailed = false,
   });
 
   final String partnerName;
   final String serviceName;
   final bool isPaid;
   final DateTime? paidAt;
+  final bool paymentLoadFailed;
 }
 
 Future<ReceiptData> loadReceiptData(Booking booking) async {
   var partnerName = 'Mitra SEWAAN';
   var serviceName = 'Layanan';
   var isPaid = false;
+  var paymentLoadFailed = false;
   DateTime? paidAt;
   final client = SewaanSupabase.client;
   try {
@@ -81,7 +88,9 @@ Future<ReceiptData> loadReceiptData(Booking booking) async {
     isPaid = payment?['status'] == 'paid';
     final rawPaidAt = payment?['paid_at'] as String?;
     paidAt = rawPaidAt == null ? null : DateTime.tryParse(rawPaidAt);
-  } catch (_) {}
+  } catch (_) {
+    paymentLoadFailed = true;
+  }
   try {
     final partner = await client
         .from('partner_profiles_public')
@@ -107,20 +116,41 @@ Future<ReceiptData> loadReceiptData(Booking booking) async {
     serviceName: serviceName,
     isPaid: isPaid,
     paidAt: paidAt,
+    paymentLoadFailed: paymentLoadFailed,
   );
 }
 
-class ReceiptPage extends StatelessWidget {
+class ReceiptPage extends StatefulWidget {
   const ReceiptPage({required this.booking, super.key});
 
   final Booking booking;
+
+  @override
+  State<ReceiptPage> createState() => _ReceiptPageState();
+}
+
+class _ReceiptPageState extends State<ReceiptPage> {
+  late Future<ReceiptData> _future;
+
+  Booking get booking => widget.booking;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = loadReceiptData(booking);
+  }
+
+  void _retry() {
+    final future = loadReceiptData(booking);
+    setState(() => _future = future);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Struk Digital')),
       body: FutureBuilder<ReceiptData>(
-        future: loadReceiptData(booking),
+        future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
@@ -138,6 +168,7 @@ class ReceiptPage extends StatelessWidget {
             serviceName: data.serviceName,
             isPaid: data.isPaid,
             paidAt: data.paidAt,
+            paymentLoadFailed: data.paymentLoadFailed,
           );
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -198,7 +229,9 @@ class ReceiptPage extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          data.isPaid
+                          data.paymentLoadFailed
+                              ? 'STATUS PEMBAYARAN BELUM BISA DIMUAT'
+                              : data.isPaid
                               ? 'LUNAS${data.paidAt != null ? ' • ${formatJadwalIndonesia(data.paidAt!)}' : ''}'
                               : 'BELUM LUNAS',
                           style: TextStyle(
@@ -242,6 +275,14 @@ class ReceiptPage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (data.paymentLoadFailed) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _retry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Muat Ulang Status Pembayaran'),
+                ),
+              ],
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: () async {

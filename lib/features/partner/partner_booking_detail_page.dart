@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme.dart';
 import '../../core/date_format.dart';
 import '../../core/money.dart';
+import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/booking.dart';
@@ -32,6 +33,7 @@ import '../booking/completion_page.dart';
 import '../booking/receipt_page.dart';
 import '../booking/order_help.dart';
 import '../chat/chat_service.dart';
+import 'accept_gate_check.dart';
 import 'partner_chat_button.dart';
 import 'reject_reason.dart';
 import '../maps/sewaan_map.dart';
@@ -160,27 +162,59 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
     });
   }
 
-  Future<void> _transition(String toStatus, {String? note}) async {
+  Future<void> _transition(
+    String toStatus, {
+    String? note,
+    String? partnerId,
+    bool wasPending = false,
+  }) async {
+    if (_busyAction != null) return;
     setState(() => _busyAction = toStatus);
+    // Gerbang bersama fail-closed sebelum Terima (build 68).
+    if (toStatus == 'accepted') {
+      final gateMessage = await checkPartnerAcceptGate(
+        partnerId: partnerId,
+      );
+      if (!mounted) return;
+      if (gateMessage != null) {
+        setState(() => _busyAction = null);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(gateMessage)));
+        return;
+      }
+    }
     final r = await _repo.transitionBooking(
       bookingId: widget.bookingId,
       toStatus: toStatus,
       note: transitionNote(toStatus: toStatus, reason: note),
     );
     if (!mounted) return;
-    setState(() => _busyAction = null);
     if (r is Fail<void>) {
+      setState(() => _busyAction = null);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(r.message)));
       return;
     }
+    // Notifikasi berhenti permanen setelah mitra memilih.
+    if (toStatus == 'accepted' ||
+        toStatus == 'rejected' ||
+        toStatus == 'cancelled') {
+      await PartnerOrderNotifier.instance.cancelNewOrder(widget.bookingId);
+    }
+    var extra = '';
+    if (wasPending && (toStatus == 'rejected' || toStatus == 'cancelled')) {
+      extra = ' ${await reassignAfterReject(widget.bookingId)}';
+    }
+    if (!mounted) return;
+    setState(() => _busyAction = null);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          toStatus == 'completed'
-              ? 'Udah rengse! Pesananmu selesai.'
-              : 'Status pesanan diubah menjadi '
-                    '${bookingStatusLabels[toStatus] ?? toStatus}',
+          (toStatus == 'completed'
+                  ? 'Pesanan selesai. Terima kasih!'
+                  : 'Status pesanan diubah menjadi '
+                        '${bookingStatusLabels[toStatus] ?? toStatus}') +
+              extra,
         ),
       ),
     );
@@ -225,8 +259,8 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
       fieldLabel: 'Keterangan tambahan (opsional)',
       hint: 'cth: ada pesanan lain di jam yang sama',
     );
-    if (reason == null) return;
-    await _transition('rejected', note: reason);
+    if (reason == null || !mounted) return;
+    await _transition('rejected', note: reason, wasPending: true);
   }
 
   /// Pembatalan beralasan (15 Des 2026): mitra boleh membatalkan
@@ -246,7 +280,7 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
       hint: 'cth: ada pesanan lain di jam yang sama',
       confirmLabel: 'Batalkan Pesanan',
     );
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
     await _transition('cancelled', note: reason);
   }
 
@@ -260,7 +294,23 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
     );
     if (done == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Udah rengse! Pesananmu selesai.')),
+        const SnackBar(content: Text('Pesanan selesai. Terima kasih!')),
+      );
+      _reload();
+    }
+  }
+
+  /// Lampirkan bukti untuk pesanan yang sudah selesai (build 68).
+  Future<void> _attachProof() async {
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            CompletionPage(bookingId: widget.bookingId, attachOnly: true),
+      ),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bukti penyelesaian tersimpan.')),
       );
       _reload();
     }
@@ -317,7 +367,8 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
 
   Widget _detailView(_Loaded loaded) {
     final booking = loaded.booking;
-    final color = SewaanColors.forBookingStatus(booking.status);
+    final color = SewaanColors.forBookingStatus(booking.status,
+        brightness: Theme.of(context).brightness);
     final destination = _navigationDestination(booking);
     // Phase 17 (gate Terima): pesanan QRIS/transfer belum diklaim
     // pelanggan tidak bisa diterima mitra. Tunai tidak kena gate.
@@ -387,8 +438,8 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
                     : 'Pelanggan belum mengklaim bayar.',
                 style: TextStyle(
                   color: loaded.paymentClaimedAt != null
-                      ? Colors.green.shade800
-                      : Colors.amber.shade900,
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -509,9 +560,12 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Ketuk foto untuk melihat lebih besar.',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ],
             // Pin lokasi rumah (Phase 15, migrasi 0021): peta kecil
@@ -614,13 +668,19 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
+                  color: Theme.of(context).colorScheme.secondaryContainer,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber.shade300),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
                 ),
-                child: const Text(
+                child: Text(
                   acceptBlockedMessage,
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -635,7 +695,10 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
                     FilledButton(
                       onPressed: acceptBlocked
                           ? null
-                          : () => _transition('accepted'),
+                          : () => _transition(
+                                'accepted',
+                                partnerId: booking.partnerId,
+                              ),
                       child: const Text('Terima'),
                     ),
                     OutlinedButton(
@@ -668,7 +731,12 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
                       onPressed: () => _complete(),
                       child: const Text('Selesai'),
                     ),
-                  if (booking.status == 'completed')
+                  if (booking.status == 'completed') ...[
+                    FilledButton.icon(
+                      onPressed: _attachProof,
+                      icon: const Icon(Icons.attach_file),
+                      label: const Text('Lampirkan Bukti Penyelesaian'),
+                    ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
@@ -678,6 +746,7 @@ class _PartnerBookingDetailPageState extends State<PartnerBookingDetailPage> {
                       icon: const Icon(Icons.receipt_long),
                       label: const Text('Lihat Struk'),
                     ),
+                  ],
                 ],
               ),
           ],

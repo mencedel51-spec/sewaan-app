@@ -44,6 +44,29 @@ class _KontrakanPaymentPageState extends State<KontrakanPaymentPage> {
   }
 
   Future<void> _markPaidQris() async {
+    if (_loading) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sudah bayar QRIS?'),
+        content: const Text(
+          'Pastikan Anda sudah membayar QRIS dengan nominal persis '
+          'harga sewa. Klaim ini akan diperiksa admin; uang ditahan '
+          'SEWAAN sampai serah terima kunci.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Belum'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Ya, saya sudah bayar'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
     setState(() {
       _loading = true;
       _error = null;

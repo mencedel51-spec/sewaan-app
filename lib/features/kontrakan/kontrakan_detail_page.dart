@@ -17,6 +17,7 @@ import '../../widgets/primary_button.dart';
 import 'kontrakan_fee.dart';
 import 'kontrakan_status.dart';
 import 'kontrakan_survey.dart';
+import '../partner/accept_gate_check.dart';
 import 'survey_schedule_section.dart';
 
 class KontrakanDetailPage extends StatefulWidget {
@@ -46,12 +47,16 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
     _future = _repo.getListing(widget.listingId);
   }
 
-  Future<void> _createOrder(KontrakanListing listing) async {
+  Future<void> _createOrder(KontrakanListing listing, String flow) async {
+    if (_busy) return;
+    // Gerbang nomor HP sebelum buat pesanan (build 68).
+    if (!await ensureCustomerPhone(context)) return;
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _error = null;
     });
-    final result = await _repo.createOrder(listing: listing, flow: _flow);
+    final result = await _repo.createOrder(listing: listing, flow: flow);
     if (!mounted) return;
     setState(() => _busy = false);
     if (result.isFail) {
@@ -62,7 +67,7 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
     // Usulan jadwal survei awal (Phase 37): simpan sesudah order
     // dibuat. Bila gagal (mis. migrasi 0035 belum di-push), pesanan
     // tetap jadi — usulan bisa dibuat dari kartu pesanan nanti.
-    if (_flow == 'survey' && _surveyProposal != null) {
+    if (flow == 'survey' && _surveyProposal != null) {
       final proposed = await _repo.proposeSurveySchedule(
         orderId: order.id,
         at: _surveyProposal!,
@@ -82,7 +87,7 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
     if (!mounted) return;
     // Alur 0037: survei gratis -> langsung ke pesanan saya (atur
     // jadwal + chat pemilik); bayar langsung -> halaman bayar.
-    if (_flow == 'survey') {
+    if (flow == 'survey') {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -137,6 +142,9 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
               subtitle: 'Mungkin listing sudah dihapus pemiliknya.',
             );
           }
+          // Listing tidak siap survei: alur survei tidak bisa
+          // dipilih, default bayar langsung (build 68).
+          final flow = listing.surveyReady ? _flow : 'direct';
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -198,12 +206,21 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               RadioGroup<String>(
-                groupValue: _flow,
-                onChanged: (v) => setState(() => _flow = v ?? 'survey'),
+                groupValue: flow,
+                onChanged: (v) {
+                  if (!listing.surveyReady) return;
+                  setState(() => _flow = v ?? 'survey');
+                },
                 child: Column(
                   children: [
                     RadioListTile<String>(
-                      title: const Text('Survei dulu — gratis'),
+                      enabled: listing.surveyReady,
+                      title: Text(
+                        listing.surveyReady
+                            ? 'Survei dulu — gratis'
+                            : 'Survei dulu — gratis (tidak tersedia '
+                                  'untuk kontrakan ini)',
+                      ),
                       subtitle: const Text(
                         'Datang melihat kontrakan dulu, TANPA bayar apa '
                         'pun. Kalau cocok, baru bayar: QRIS ditahan '
@@ -235,10 +252,10 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Alur: ${kontrakanFlowLabel(_flow)}',
+                'Alur: ${kontrakanFlowLabel(flow)}',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (_flow == 'survey') ...[
+              if (flow == 'survey') ...[
                 const SizedBox(height: 12),
                 const Text(
                   'Usulan jadwal survei',
@@ -266,12 +283,17 @@ class _KontrakanDetailPageState extends State<KontrakanDetailPage> {
               ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, style: const TextStyle(color: Colors.red)),
+                Text(
+                  _error!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
               ],
               const SizedBox(height: 16),
               PrimaryButton(
                 label: 'Sewa Kontrakan',
-                onPressed: () => _createOrder(listing),
+                onPressed: () => _createOrder(listing, flow),
                 isLoading: _busy,
                 icon: Icons.home,
               ),

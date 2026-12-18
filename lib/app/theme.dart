@@ -15,8 +15,14 @@ class SewaanColors {
   static const charcoalSoft = Color(0xFF3D5261);
   static const background = Color(0xFFF7F8F7);
   static const surface = Colors.white;
-  static const border = Color(0xFFE2E8E5);
+  // Border cukup terlihat di kedua mode (non-teks >= 3:1):
+  // terang 3,57:1 di putih; gelap 3,69:1 di surface gelap.
+  static const border = Color(0xFF7C8B83);
+  static const borderDark = Color(0xFF6B8799);
   static const danger = Color(0xFFC0392B);
+  // Danger mode gelap lebih terang: 5,22:1 di surface gelap
+  // (danger biasa hanya 2,57:1 di sana).
+  static const dangerDark = Color(0xFFEF7D72);
   static const warning = Color(0xFFB7791F);
   static const success = Color(0xFF006B4F);
 
@@ -28,17 +34,55 @@ class SewaanColors {
   static const onLightSoft = Color(0xFF3D5261);
   static const pendingOnLight = Color(0xFF7A4E0F);
 
-  // Status booking -> warna (SELALU disertai teks, jangan hanya warna).
-  static const statusPending = Color(0xFFB7791F);
+  // Status booking -> warna chip (SELALU disertai teks, jangan hanya
+  // warna). Chip = teks warna status di latar warna sama 12% di atas
+  // surface. Nilai per brightness dihitung lolos kontras >= 4,5:1 di
+  // kedua mode (audit fondasi 18 Des 2026: sebelumnya chip gelap
+  // 1,99-3,35:1). Pemanggil WAJIB meneruskan brightness tema:
+  //   final chip = SewaanColors.statusChipColors(
+  //     status, Theme.of(context).brightness);
+  //   Container(color: chip.background,
+  //     child: Text(label, style: TextStyle(color: chip.foreground)))
+  static const statusPending = Color(0xFF7A4E0F);
   static const statusAccepted = Color(0xFF006B4F);
-  static const statusOnTheWay = Color(0xFF2471A3);
-  static const statusInProgress = Color(0xFF2471A3);
+  static const statusOnTheWay = Color(0xFF1F6391);
+  static const statusInProgress = Color(0xFF1F6391);
   static const statusCompleted = Color(0xFF006B4F);
-  static const statusCancelled = Color(0xFF7B7B7B);
-  static const statusDisputed = Color(0xFFC0392B);
-  static const statusRejected = Color(0xFF7B7B7B);
+  static const statusCancelled = Color(0xFF5A5A5A);
+  static const statusDisputed = Color(0xFFA93226);
+  static const statusRejected = Color(0xFF5A5A5A);
 
-  static Color forBookingStatus(String status) {
+  static const statusPendingDark = Color(0xFFF2C14E);
+  static const statusAcceptedDark = Color(0xFF20BD91);
+  static const statusOnTheWayDark = Color(0xFF7FC4E8);
+  static const statusInProgressDark = Color(0xFF7FC4E8);
+  static const statusCompletedDark = Color(0xFF20BD91);
+  static const statusCancelledDark = Color(0xFFC9D1D6);
+  static const statusDisputedDark = Color(0xFFF1948A);
+  static const statusRejectedDark = Color(0xFFC9D1D6);
+  static const statusDefaultDark = Color(0xFFB9C8C0);
+
+  /// Warna teks chip status untuk [brightness] tema saat ini.
+  /// Default terang agar pemanggil lama tetap kompilasi — pemanggil
+  /// baru harus meneruskan `Theme.of(context).brightness`, kalau
+  /// tidak chip mode gelap kembali tidak terbaca.
+  static Color forBookingStatus(
+    String status, {
+    Brightness brightness = Brightness.light,
+  }) {
+    if (brightness == Brightness.dark) {
+      return switch (status) {
+        'pending' => statusPendingDark,
+        'accepted' => statusAcceptedDark,
+        'on_the_way' => statusOnTheWayDark,
+        'in_progress' => statusInProgressDark,
+        'completed' => statusCompletedDark,
+        'cancelled' => statusCancelledDark,
+        'disputed' => statusDisputedDark,
+        'rejected' => statusRejectedDark,
+        _ => statusDefaultDark,
+      };
+    }
     return switch (status) {
       'pending' => statusPending,
       'accepted' => statusAccepted,
@@ -50,6 +94,21 @@ class SewaanColors {
       'rejected' => statusRejected,
       _ => charcoalSoft,
     };
+  }
+
+  /// Pasangan warna chip status siap pakai: [foreground] teks dan
+  /// [background] latar (warna teks 12% — pola chip yang sudah
+  /// dipakai detail pesanan). Kontras pasangan ini >= 4,5:1 di
+  /// surface terang maupun gelap.
+  static ({Color foreground, Color background}) statusChipColors(
+    String status,
+    Brightness brightness,
+  ) {
+    final foreground = forBookingStatus(status, brightness: brightness);
+    return (
+      foreground: foreground,
+      background: foreground.withValues(alpha: 0.12),
+    );
   }
 }
 
@@ -102,9 +161,13 @@ class SewaanTheme {
       useMaterial3: true,
       colorScheme: const ColorScheme.light(
         primary: SewaanColors.emerald,
+        // Mint terang: teks di atasnya charcoal (6,17:1), bukan
+        // putih (2,40:1).
         secondary: SewaanColors.mint,
+        onSecondary: SewaanColors.charcoal,
         surface: SewaanColors.surface,
         error: SewaanColors.danger,
+        onError: Colors.white,
         onPrimary: Colors.white,
         onSurface: SewaanColors.charcoal,
       ),
@@ -218,8 +281,12 @@ class SewaanTheme {
       colorScheme: const ColorScheme.dark(
         primary: SewaanColors.mint,
         secondary: SewaanColors.mint,
+        onSecondary: Color(0xFF122019),
         surface: Color(0xFF1E2E38),
-        error: SewaanColors.danger,
+        // Error gelap memakai dangerDark agar terbaca di surface
+        // gelap; teks di atasnya charcoal.
+        error: SewaanColors.dangerDark,
+        onError: SewaanColors.charcoal,
         onPrimary: Color(0xFF122019),
         onSurface: Colors.white,
       ),
@@ -280,11 +347,11 @@ class SewaanTheme {
         floatingLabelStyle: const TextStyle(color: SewaanColors.mint),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: Color(0xFF2E4250)),
+          borderSide: const BorderSide(color: SewaanColors.borderDark),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
-          borderSide: const BorderSide(color: Color(0xFF2E4250)),
+          borderSide: const BorderSide(color: SewaanColors.borderDark),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.buttonRadius),
@@ -296,7 +363,7 @@ class SewaanTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SewaanSizes.cardRadius),
-          side: const BorderSide(color: Color(0xFF2E4250)),
+          side: const BorderSide(color: SewaanColors.borderDark),
         ),
       ),
     );

@@ -56,6 +56,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
   List<ChatMessage> _messages = const [];
   bool _loading = true;
   bool _sending = false;
+  bool _loadingMessages = false;
   String? _error;
 
   @override
@@ -83,10 +84,12 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       });
       await _loadMessages();
       _timer ??= Timer.periodic(_pollInterval, (_) => _loadMessages());
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error =
+            'Periksa internet Anda, lalu tekan Coba lagi. '
+            'Bila terus gagal, hubungi bantuan.';
       });
     } finally {
       if (mounted) {
@@ -99,7 +102,9 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
 
   Future<void> _loadMessages() async {
     final id = _conversationId;
-    if (id == null) return;
+    // Penjaga tumpang tindih polling (S-15).
+    if (id == null || _loadingMessages) return;
+    _loadingMessages = true;
     try {
       final messages =
         await ChatService.getMessages(id, myRole: widget.senderRole);
@@ -112,6 +117,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
     } catch (_) {
       // Polling gagal (mis. jaringan putus): biarkan pesan lama tampil,
       // percobaan berikutnya 10 detik lagi.
+    } finally {
+      _loadingMessages = false;
     }
   }
 
@@ -128,13 +135,20 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
         senderRole: widget.senderRole,
         body: text,
       );
-      _controller.clear();
+      // Hanya kosongkan bila isinya masih pesan yang barusan
+      // terkirim; ketikan berikutnya tidak boleh hilang (S-15).
+      if (_controller.text.trim() == text) _controller.clear();
       await _loadMessages();
       _scrollToBottom();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Pesan gagal dikirim: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pesan gagal dikirim. Periksa internet Anda, lalu coba lagi.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -354,10 +368,7 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            Text(
-              '$_error\n\nBila Anda pemilik aplikasi dan ini terjadi di APK baru, pastikan migrasi chat (0009_chat.sql) sudah diterapkan ke cloud lewat supabase/run-push-0009-chat.sh.',
-              textAlign: TextAlign.center,
-            ),
+            Text('$_error', textAlign: TextAlign.center),
             const SizedBox(height: 16),
             FilledButton(onPressed: _init, child: const Text('Coba lagi')),
           ],

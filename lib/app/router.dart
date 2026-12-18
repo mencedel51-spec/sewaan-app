@@ -10,6 +10,7 @@ import '../features/wallet_page.dart';
 // halaman admin TIDAK bisa dibuka pelanggan/mitra (Phase 4 mengisi logika).
 import '../features/customer/share_faq_page.dart';
 import '../features/laundry/laundry_pages.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -112,8 +113,9 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           // checkout dan daftar pesanan.
           GoRoute(
             path: 'kategori/:slug',
-            builder: (_, state) =>
-                ServiceListPage(categorySlug: Uri.decodeComponent(state.pathParameters['slug']!)),
+            builder: (_, state) => ServiceListPage(
+              categorySlug: Uri.decodeComponent(state.pathParameters['slug']!),
+            ),
           ),
           GoRoute(
             path: 'cari',
@@ -133,6 +135,11 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           // Chat in-app (Bantuan + mitra, 0009_chat.sql).
+          GoRoute(
+            path: 'chat',
+            builder: (_, _) =>
+                const ChatListPage(forAdmin: false, forCustomer: true),
+          ),
           GoRoute(
             path: 'chat/bantuan',
             builder: (_, _) =>
@@ -195,15 +202,13 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'kontrakan/bayar/:orderId',
-            builder: (_, state) => KontrakanPaymentPage(
-              orderId: state.pathParameters['orderId']!,
-            ),
+            builder: (_, state) =>
+                KontrakanPaymentPage(orderId: state.pathParameters['orderId']!),
           ),
           GoRoute(
             path: 'kontrakan/:id',
-            builder: (_, state) => KontrakanDetailPage(
-              listingId: state.pathParameters['id']!,
-            ),
+            builder: (_, state) =>
+                KontrakanDetailPage(listingId: state.pathParameters['id']!),
           ),
           GoRoute(
             path: 'profil',
@@ -213,10 +218,7 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             path: 'bagikan-bantuan',
             builder: (_, _) => const ShareFaqPage(),
           ),
-          GoRoute(
-            path: 'dompet',
-            builder: (_, _) => const WalletPage(),
-          ),
+          GoRoute(path: 'dompet', builder: (_, _) => const WalletPage()),
           GoRoute(
             path: 'pesanan/:id',
             builder: (_, state) =>
@@ -260,9 +262,8 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
           // Kartu hijau + hitung mundur + tombol besar TOLAK/TERIMA.
           GoRoute(
             path: 'pesanan-masuk/:id',
-            builder: (_, state) => IncomingOrderPage(
-              bookingId: state.pathParameters['id']!,
-            ),
+            builder: (_, state) =>
+                IncomingOrderPage(bookingId: state.pathParameters['id']!),
           ),
           // Chat Bantuan mitra (Phase 11, kind 'support_partner',
           // migrasi 0019). Rute ini HARUS di atas '/partner/chat':
@@ -378,10 +379,7 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const AdminDisplaySettingsPage(),
           ),
           // Sewa Kontrakan (Phase 16, admin): escrow + listing.
-          GoRoute(
-            path: 'laundry',
-            builder: (_, _) => const AdminLaundryPage(),
-          ),
+          GoRoute(path: 'laundry', builder: (_, _) => const AdminLaundryPage()),
           GoRoute(
             path: 'kontrakan',
             builder: (_, _) => const AdminKontrakanPage(),
@@ -411,10 +409,27 @@ final sewaanRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
     ],
-    errorBuilder: (_, state) => Scaffold(
+    errorBuilder: (context, state) => Scaffold(
       appBar: AppBar(title: const Text('SEWAAN')),
       body: Center(
-        child: const Text('Halaman tidak ditemukan. Kembali ke Beranda ya.'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Halaman tidak ditemukan.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                // Beranda sesuai flavor aplikasi ini.
+                onPressed: () => context.go(AppFlavorConfig.initialRoute),
+                child: const Text('Kembali ke Beranda'),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

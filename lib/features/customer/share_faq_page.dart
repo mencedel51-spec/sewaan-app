@@ -15,9 +15,14 @@ class _ShareFaqPageState extends State<ShareFaqPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Kalikan scaler sistem, jangan menimpanya (S-19): ukuran
+    // font aksesibilitas HP warga tetap dihormati.
+    final systemScaler = MediaQuery.textScalerOf(context);
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(
-        textScaler: TextScaler.linear(_large ? 1.4 : 1.0),
+        textScaler: _large
+            ? TextScaler.linear(systemScaler.scale(1) * 1.4)
+            : systemScaler,
       ),
       child: Scaffold(
       appBar: AppBar(title: const Text('Bagikan & Bantuan')),
@@ -91,7 +96,7 @@ class _ShareFaqPageState extends State<ShareFaqPage> {
               ListTile(
                 title: Text(
                   'Garansi 7 hari — kerjaan kurang beres? Diperbaiki '
-                  'gratis. Lapor lewat Pengaduan dan sertakan foto.',
+                  'gratis. Lapor lewat Pengaduan di aplikasi.',
                 ),
               ),
             ],

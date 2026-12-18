@@ -36,10 +36,8 @@ class Partner {
   final String acceptedCustomerGender;
   final String? avatarUrl;
 
-  /// Jam kerja JSON per hari (0062, tampil via view 0063).
-  /// null = belum diatur mitra.
-  final String? workHours;
-
+  // Jam kerja dihapus (keputusan Riki: Online saja yang mengatur
+  // kesiapan mitra) — field workHours tidak ada lagi di model.
   /// URL publik foto Galeri Hasil Kerja (0062 + view 0063).
   final List<String> galleryUrls;
 
@@ -58,7 +56,6 @@ class Partner {
     this.maxServiceRadiusKm,
     this.acceptedCustomerGender = 'all',
     this.avatarUrl,
-    this.workHours,
     this.galleryUrls = const [],
   });
 
@@ -84,7 +81,6 @@ class Partner {
     acceptedCustomerGender:
         json['accepted_customer_gender'] as String? ?? 'all',
     avatarUrl: json['avatar_url'] as String?,
-    workHours: json['work_hours'] as String?,
     galleryUrls:
         (json['gallery_urls'] as List?)
             ?.map((e) => e.toString())

@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/date_format.dart';
 import '../../core/result.dart';
 import '../chat/chat_service.dart';
 import '../../data/models/booking.dart';
@@ -18,6 +19,7 @@ import '../../data/repositories/partner_repository.dart';
 const List<(String, String)> _timelineSteps = [
   ('accepted', 'Diterima'),
   ('on_the_way', 'Berangkat'),
+  ('in_progress', 'Mulai kerja'),
   ('completed', 'Selesai'),
 ];
 
@@ -39,7 +41,7 @@ String? latestNoteForStatus(
   return note;
 }
 
-class BookingTimeline extends StatelessWidget {
+class BookingTimeline extends StatefulWidget {
   final String bookingId;
   final String currentStatus;
   const BookingTimeline({
@@ -49,9 +51,38 @@ class BookingTimeline extends StatelessWidget {
   });
 
   @override
+  State<BookingTimeline> createState() => _BookingTimelineState();
+}
+
+class _BookingTimelineState extends State<BookingTimeline> {
+  late Future<Result<List<Map<String, dynamic>>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = PartnerRepository().statusHistory(widget.bookingId);
+  }
+
+  @override
+  void didUpdateWidget(BookingTimeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bookingId != widget.bookingId ||
+        oldWidget.currentStatus != widget.currentStatus) {
+      _future = PartnerRepository().statusHistory(widget.bookingId);
+    }
+  }
+
+  void _retry() {
+    setState(() {
+      _future = PartnerRepository().statusHistory(widget.bookingId);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentStatus = widget.currentStatus;
     return FutureBuilder<Result<List<Map<String, dynamic>>>>(
-      future: PartnerRepository().statusHistory(bookingId),
+      future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const Padding(
@@ -60,6 +91,29 @@ class BookingTimeline extends StatelessWidget {
           );
         }
         final result = snap.data;
+        if (result is Fail<List<Map<String, dynamic>>>) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Status pesanan',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Riwayat status belum bisa dimuat. ${result.message}',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: _retry,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          );
+        }
         final history = result is Ok<List<Map<String, dynamic>>>
             ? result.value
             : <Map<String, dynamic>>[];
@@ -74,11 +128,6 @@ class BookingTimeline extends StatelessWidget {
                 currentStatus == 'rejected')
             ? latestNoteForStatus(history, currentStatus)
             : null;
-        if (currentStatus == 'completed') reached['completed'] ??= null;
-        if (currentStatus == 'on_the_way' || currentStatus == 'in_progress') {
-          reached['on_the_way'] ??= null;
-        }
-        if (currentStatus != 'pending') reached['accepted'] ??= null;
         final order = [
           'pending',
           'accepted',
@@ -87,6 +136,16 @@ class BookingTimeline extends StatelessWidget {
           'completed',
         ];
         final currentIndex = order.indexOf(currentStatus);
+        // Inferensi langkah hanya untuk status berjalan normal.
+        // Pesanan ditolak/dibatalkan/sengketa TIDAK ditandai
+        // "Diterima" kecuali riwayat benar-benar mencatatnya.
+        if (currentIndex > 0) {
+          for (final step in _timelineSteps) {
+            if (order.indexOf(step.$1) <= currentIndex) {
+              reached[step.$1] ??= null;
+            }
+          }
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -113,7 +172,7 @@ class BookingTimeline extends StatelessWidget {
                   currentStatus == 'cancelled'
                       ? 'Pesanan dibatalkan.'
                       : 'Pesanan ditolak mitra.',
-                  style: const TextStyle(color: Colors.red),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
             if (endNote != null)
@@ -121,23 +180,28 @@ class BookingTimeline extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'Alasan: $endNote',
-                  style: const TextStyle(color: Colors.red),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
             if (currentStatus == 'disputed')
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   'Pesanan ini sedang dalam sengketa (pengaduan).',
-                  style: TextStyle(color: Colors.orange),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             if (history.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'Riwayat status belum tercatat (pesanan masih baru / riwayat belum ada di cloud).',
-                  style: TextStyle(color: Colors.grey),
+                  'Riwayat status belum tercatat untuk pesanan ini.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
           ],
@@ -161,10 +225,16 @@ class BookingTimeline extends StatelessWidget {
           children: [
             Icon(
               done ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: done ? Colors.green : Colors.grey,
+              color: done
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             if (!last)
-              Container(width: 2, height: 24, color: Colors.grey.shade300),
+              Container(
+                width: 2,
+                height: 24,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
           ],
         ),
         const SizedBox(width: 12),
@@ -182,8 +252,11 @@ class BookingTimeline extends StatelessWidget {
                 ),
                 if (time != null)
                   Text(
-                    time,
-                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                    formatJadwalDariIso(time),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                 const SizedBox(height: 12),
               ],
@@ -228,7 +301,11 @@ class BookingActions extends StatelessWidget {
             } catch (e) {
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Chat mitra belum bisa dibuka: $e')),
+                const SnackBar(
+                  content: Text(
+                    'Chat mitra belum bisa dibuka. Coba lagi ya.',
+                  ),
+                ),
               );
             }
           },

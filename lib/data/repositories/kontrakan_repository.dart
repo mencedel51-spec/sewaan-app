@@ -40,9 +40,7 @@ class KontrakanRepository {
           .limit(100);
       return Ok(
         (rows as List)
-            .map(
-              (r) => KontrakanListing.fromJson(r as Map<String, dynamic>),
-            )
+            .map((r) => KontrakanListing.fromJson(r as Map<String, dynamic>))
             .toList(),
       );
     } catch (e) {
@@ -65,9 +63,7 @@ class KontrakanRepository {
   }
 
   /// Listing milik satu mitra (aktif + nonaktif).
-  Future<Result<List<KontrakanListing>>> myListings(
-    String partnerId,
-  ) async {
+  Future<Result<List<KontrakanListing>>> myListings(String partnerId) async {
     try {
       final rows = await SewaanSupabase.client
           .from('kontrakan_listings')
@@ -76,9 +72,7 @@ class KontrakanRepository {
           .order('created_at', ascending: false);
       return Ok(
         (rows as List)
-            .map(
-              (r) => KontrakanListing.fromJson(r as Map<String, dynamic>),
-            )
+            .map((r) => KontrakanListing.fromJson(r as Map<String, dynamic>))
             .toList(),
       );
     } catch (e) {
@@ -160,8 +154,7 @@ class KontrakanRepository {
       final safeExt = ['jpg', 'jpeg', 'png', 'webp'].contains(ext)
           ? ext
           : 'jpg';
-      final path =
-          '$uid/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
+      final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.$safeExt';
       await SewaanSupabase.client.storage
           .from(_listingsBucket)
           .upload(path, file);
@@ -206,9 +199,7 @@ class KontrakanRepository {
             // Alur 0037: survei gratis langsung menunggu survei;
             // langsung menunggu bayar. Server (trigger 0037)
             // memaksa nilai yang sama apa pun yang dikirim klien.
-            'status': flow == 'survey'
-                ? 'menunggu_survei'
-                : 'menunggu_bayar',
+            'status': flow == 'survey' ? 'menunggu_survei' : 'menunggu_bayar',
           })
           .select()
           .single();
@@ -254,9 +245,7 @@ class KontrakanRepository {
   }
 
   /// Order untuk listing milik satu mitra (semua status).
-  Future<Result<List<KontrakanOrder>>> ordersForOwner(
-    String partnerId,
-  ) async {
+  Future<Result<List<KontrakanOrder>>> ordersForOwner(String partnerId) async {
     try {
       final listings = await SewaanSupabase.client
           .from('kontrakan_listings')
@@ -310,9 +299,7 @@ class KontrakanRepository {
           .limit(200);
       return Ok(
         (rows as List)
-            .map(
-              (r) => KontrakanListing.fromJson(r as Map<String, dynamic>),
-            )
+            .map((r) => KontrakanListing.fromJson(r as Map<String, dynamic>))
             .toList(),
       );
     } catch (e) {
@@ -346,15 +333,16 @@ class KontrakanRepository {
   }
 
   /// Nama penyewa (untuk admin: siapa yang menerima refund).
-  Future<Result<Map<String, String>>> renterNames(
-    List<String> userIds,
-  ) async {
+  /// Nama ada di users.full_name; customer_profiles tidak punya
+  /// kolom nama. RPC booked_customer_names (0040) mengizinkan
+  /// admin membaca nama id mana pun, mitra hanya pelanggannya.
+  Future<Result<Map<String, String>>> renterNames(List<String> userIds) async {
     if (userIds.isEmpty) return Result.ok(<String, String>{});
     try {
-      final rows = await SewaanSupabase.client
-          .from('customer_profiles')
-          .select('user_id, full_name')
-          .inFilter('user_id', userIds);
+      final rows = await SewaanSupabase.client.rpc(
+        'booked_customer_names',
+        params: {'p_customer_ids': userIds},
+      );
       final names = <String, String>{};
       for (final row in rows as List<dynamic>) {
         final map = row as Map<String, dynamic>;
@@ -366,7 +354,7 @@ class KontrakanRepository {
       }
       return Result.ok(names);
     } catch (e) {
-      return Result.fail('Nama penyewa tidak bisa dimuat: $e');
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 
@@ -439,9 +427,7 @@ class KontrakanRepository {
   }
 
   /// Setujui usulan jadwal survei dari pihak lain (migrasi 0035).
-  Future<Result<void>> approveSurveySchedule({
-    required String orderId,
-  }) async {
+  Future<Result<void>> approveSurveySchedule({required String orderId}) async {
     try {
       if (_uid == null) return const Fail('Anda harus masuk dulu.');
       await SewaanSupabase.client.rpc(

@@ -14,6 +14,7 @@ import '../../core/money.dart';
 import '../../core/partner_radius.dart';
 import '../../core/partner_sort.dart';
 import '../../core/result.dart';
+import '../../core/supabase_client.dart';
 import '../../core/sewa_label.dart';
 import '../../data/models/partner.dart';
 import '../../data/models/service.dart';
@@ -140,10 +141,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
         _distanceError = e.message;
         _distanceBusy = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _distanceError = 'Tidak dapat mengambil lokasi Anda: $e';
+        _distanceError =
+            'Tidak dapat mengambil lokasi Anda. Periksa GPS lalu coba lagi.';
         _distanceBusy = false;
       });
     }
@@ -162,9 +164,32 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
     final gender = service.genderMatchRequired
         ? (await GenderRepository().myGender()).value
         : null;
+    // Mitra yang disembunyikan pelanggan tidak ditampilkan (T-06).
+    var hiddenPartnerIds = const <String>{};
+    final uid = SewaanSupabase.userId;
+    if (uid != null) {
+      try {
+        final rows = await SewaanSupabase.client
+            .from('customer_hidden_partners')
+            .select('partner_id')
+            .eq('customer_id', uid);
+        hiddenPartnerIds = {
+          for (final row in rows as List)
+            (row as Map<String, dynamic>)['partner_id'] as String,
+        };
+      } catch (_) {
+        // Gagal memuat daftar sembunyi tidak boleh mengosongkan
+        // daftar mitra; penawaran tetap tampil.
+      }
+    }
     switch (offersResult) {
       case Ok(:final value):
-        return _Loaded(service: service, offers: value, myGender: gender);
+        return _Loaded(
+          service: service,
+          offers: value,
+          myGender: gender,
+          hiddenPartnerIds: hiddenPartnerIds,
+        );
       case Fail(:final message):
         throw Exception(message);
     }
@@ -182,7 +207,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           }
           if (snapshot.hasError || !snapshot.hasData) {
             return SewaanErrorView(
-              message: 'Ilok ga ada internet, cek dulu aya.',
+              message:
+                  'Tidak bisa memuat layanan. Periksa internet Anda, lalu coba lagi.',
               onRetry: () {
                 final future = _load();
                 setState(() {
@@ -198,8 +224,11 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
           // yang tampil (Phase 33).
           // 0044: Urut/Pijit hanya menampilkan mitra yang
           // menerima gender pelanggan ini.
+          final notHidden = loaded.offers
+              .where((o) => !loaded.hiddenPartnerIds.contains(o.partnerId))
+              .toList();
           final genderFiltered = service.genderMatchRequired
-              ? loaded.offers
+              ? notHidden
                     .where(
                       (o) => genderMatches(
                         customerGender: loaded.myGender,
@@ -207,7 +236,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                       ),
                     )
                     .toList()
-              : loaded.offers;
+              : notHidden;
           final radiusFiltered = filterOffersByRadius(
             genderFiltered,
             distancesKm: _distances,
@@ -271,14 +300,17 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.red.shade50,
+                    color: Theme.of(context).colorScheme.errorContainer,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.red.shade300),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                   child: Text(
                     _distanceError!,
                     style: TextStyle(
-                      color: Colors.red.shade900,
+                      color:
+                          Theme.of(context).colorScheme.onErrorContainer,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -314,7 +346,12 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const MyGenderSection(),
+                MyGenderSection(
+                  onSaved: () {
+                    final future = _load();
+                    setState(() => _future = future);
+                  },
+                ),
                 const SizedBox(height: 12),
               ],
               if (loaded.offers.isEmpty)
@@ -322,6 +359,19 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                   icon: Icons.person_off_outlined,
                   title: 'Belum ada mitra',
                   subtitle: 'Belum ada mitra yang menawarkan layanan ini. Coba lagi nanti.',
+                )
+              else if (sorted.isEmpty)
+                SewaanEmptyState(
+                  icon: Icons.person_off_outlined,
+                  title: 'Mitra tidak tampil',
+                  subtitle: notHidden.isEmpty
+                      ? 'Mitra untuk layanan ini sedang Anda sembunyikan.'
+                      : service.genderMatchRequired &&
+                            loaded.myGender == null
+                      ? 'Isi jenis kelamin Anda di atas supaya mitra yang cocok tampil.'
+                      : genderFiltered.isEmpty
+                      ? 'Belum ada mitra yang menerima jenis kelamin Anda untuk layanan ini.'
+                      : 'Mitra yang ada berada di luar radius layanannya dari lokasi Anda.',
                 )
               else ...[
                 const Text('Geser untuk melihat mitra lain →'),
@@ -360,10 +410,16 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
 }
 
 class _Loaded {
-  const _Loaded({required this.service, required this.offers, this.myGender});
+  const _Loaded({
+    required this.service,
+    required this.offers,
+    this.myGender,
+    this.hiddenPartnerIds = const {},
+  });
   final Service service;
   final List<PartnerService> offers;
   final String? myGender;
+  final Set<String> hiddenPartnerIds;
 }
 
 class _OfferCard extends StatelessWidget {
@@ -408,11 +464,13 @@ class _OfferCard extends StatelessWidget {
                       children: [
                         Text(
                           name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Text(
                           '${partner == null
-                              ? 'Mitra terverifikasi'
+                              ? 'Data mitra belum lengkap'
                               : partner.verificationStatus == 'verified'
                               ? 'Mitra terverifikasi'
                               : 'Mitra'} \u00b7 \u2605 ${partner?.ratingAvg.toStringAsFixed(1) ?? '-'} (${partner?.ratingCount ?? 0} ulasan) \u00b7 ${partner?.totalJobs ?? 0} pekerjaan',
@@ -422,10 +480,14 @@ class _OfferCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Text(
-                    formatRupiah(offer.price),
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                  Flexible(
+                    child: Text(
+                      formatRupiah(offer.price),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),

@@ -33,7 +33,8 @@ String? panduanAsset(String serviceName, {required bool mitra}) {
     key = 'jahit';
   }
   if (key == null) return null;
-  if (key == 'art' && !mitra) return 'assets/panduan/bersih-rumah-pelanggan.jpg';
+  if (key == 'art' && !mitra)
+    return 'assets/panduan/bersih-rumah-pelanggan.jpg';
   return 'assets/panduan/$key-$side.jpg';
 }
 
@@ -64,26 +65,32 @@ class PanduanLayanan extends StatelessWidget {
             if (asset != null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset(asset, fit: BoxFit.contain),
+                child: Image.asset(
+                  asset,
+                  fit: BoxFit.contain,
+                  // Aset panduan hilang: tampilkan teks panduan,
+                  // bukan ikon error bawaan Flutter.
+                  errorBuilder: (_, _, _) => Text(_panduanTeks),
+                ),
               )
             else
-              Text(
-                mitra
-                    ? 'Terima pesanan maks 15 menit, chat pelanggan '
-                        'sebelum berangkat, foto sebelum dan sesudah '
-                        'kerja, harga sesuai kesepakatan aplikasi. '
-                        'Garansi 7 hari — kerjaan kurang beres? '
-                        'Diperbaiki gratis.'
-                    : 'Pilih mitra, isi alamat dan jadwal, chat '
-                        'mitra di aplikasi. Bayar tunai setelah '
-                        'selesai atau QRIS. Harga sudah termasuk '
-                        'peralatan dan bahan standar. Garansi 7 '
-                        'hari — kerjaan kurang beres? Diperbaiki '
-                        'gratis.',
-              ),
+              Text(_panduanTeks),
           ],
         ),
       ),
     );
   }
+
+  String get _panduanTeks => mitra
+      ? 'Terima pesanan maks 15 menit, chat pelanggan '
+            'sebelum berangkat, foto sebelum dan sesudah '
+            'kerja, harga sesuai kesepakatan aplikasi. '
+            'Garansi 7 hari — kerjaan kurang beres? '
+            'Diperbaiki gratis.'
+      : 'Pilih mitra, isi alamat dan jadwal, chat '
+            'mitra di aplikasi. Bayar tunai setelah '
+            'selesai atau QRIS. Harga sudah termasuk '
+            'peralatan dan bahan standar. Garansi 7 '
+            'hari — kerjaan kurang beres? Diperbaiki '
+            'gratis.';
 }

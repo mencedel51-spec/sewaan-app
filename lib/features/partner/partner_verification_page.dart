@@ -4,7 +4,7 @@
 // selfie-with-KTP) to the private 'partner_docs' Storage bucket and the
 // partner_documents row is created with status 'pending'. The partner
 // then waits: verification_status stays 'pending' until an admin
-// approves it in the SEWAAN app (Admin Dashboard → "Verifikasi Mitra").
+// approves it in the SEWAAN app.
 // The partner cannot self-approve.
 
 import 'dart:io';
@@ -14,7 +14,9 @@ import '../../app/theme.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/errors.dart';
 import '../../core/result.dart';
+import 'accept_gate_check.dart';
 import '../../core/supabase_client.dart';
 import '../../data/repositories/partner_repository.dart';
 
@@ -52,7 +54,11 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
   }
 
   Future<void> _upload(String partnerId, String docType) async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery);
+    final picked = await _picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1280,
+      imageQuality: 80,
+    );
     if (picked == null || !mounted) return;
     setState(() => _uploading = true);
     try {
@@ -73,23 +79,40 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
           .eq('partner_id', partnerId)
           .eq('doc_type', docType)
           .maybeSingle();
+      final List<dynamic> changed;
       if (existing == null) {
-        await client.from('partner_documents').insert({
+        changed = await client.from('partner_documents').insert({
           'partner_id': partnerId,
           'doc_type': docType,
           'storage_path': 'partner_docs/$storagePath',
           'status': 'pending',
-        });
+        }).select('id');
       } else {
-        await client
+        changed = await client
             .from('partner_documents')
             .update({
               'storage_path': 'partner_docs/$storagePath',
               'status': 'pending',
             })
-            .eq('id', existing['id']);
+            .eq('id', existing['id'])
+            .select('id');
       }
       if (!mounted) return;
+      if (changed.isEmpty) {
+        // Foto terunggah tapi catatan dokumen tidak berubah:
+        // jangan klaim sukses penuh.
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Foto terunggah, tetapi catatan dokumen belum '
+              'berubah sehingga status belum berubah. Coba unggah '
+              'lagi atau hubungi admin lewat Pesan dari Admin.',
+            ),
+          ),
+        );
+        _reload(partnerId);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Dokumen diunggah. Status: menunggu verifikasi.'),
@@ -99,7 +122,11 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unggah gagal: $e')),
+        SnackBar(
+          content: Text(
+            'Unggah gagal. ${SewaanErrorMessages.from(e)}',
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -117,7 +144,26 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
           }
           final result = snap.data;
           if (result is Fail<Map<String, dynamic>?>) {
-            return Center(child: Text(result.message));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Profil belum bisa dimuat. ${result.message}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          setState(() => _profile = _repo.myProfile()),
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
           if (profile == null) {
@@ -154,15 +200,14 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
                   ),
                   title: Text(
 
-                    'Status verifikasi: $status',
+                    'Status verifikasi: ${verificationStatusLabel(status)}',
 
                     style: const TextStyle(color: SewaanColors.onLight, fontWeight: FontWeight.w700),
 
                   ),
                   subtitle: const Text(
-                    'Unggah KTP Anda. Status menjadi "menunggu verifikasi" '
-        'sampai admin menyetujuinya. Persetujuan dilakukan admin '
-        'di aplikasi SEWAAN (Admin Dashboard → "Verifikasi Mitra").',
+                    'Unggah KTP Anda. Status menjadi "menunggu '
+        'verifikasi" sampai admin menyetujuinya.',
         style: const TextStyle(color: SewaanColors.onLightSoft),
                   ),
                 ),
@@ -177,6 +222,22 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   final docsResult = docSnap.data;
+                  if (docsResult is Fail<List<Map<String, dynamic>>>) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dokumen belum bisa dimuat. '
+                          '${docsResult.message}',
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () => _reload(partnerId),
+                          child: const Text('Coba lagi'),
+                        ),
+                      ],
+                    );
+                  }
                   final docs = (docsResult as Ok<List<Map<String, dynamic>>>?)
                           ?.value ??
                       [];
@@ -192,7 +253,7 @@ class _PartnerVerificationPageState extends State<PartnerVerificationPage> {
                             title: Text(entry.value),
                             subtitle: Text(
                               byType.containsKey(entry.key)
-                                  ? 'Status: ${byType[entry.key]!['status'] ?? '-'}'
+                                  ? 'Status: ${verificationStatusLabel(byType[entry.key]!['status'] as String?)}'
                                       '${byType[entry.key]!['review_note'] != null ? ' - ${byType[entry.key]!['review_note']}' : ''}'
                                   : 'Belum diunggah',
                             ),

@@ -17,11 +17,13 @@ import '../maps/partner_live_sharing_tile.dart';
 
 import '../../core/date_format.dart';
 import '../../core/money.dart';
+import '../../core/partner_order_notifier.dart';
 import '../../core/result.dart';
 import '../../data/repositories/partner_repository.dart';
 import '../booking/accept_gate.dart';
 import '../booking/completion_page.dart';
 import '../booking/order_help.dart';
+import 'accept_gate_check.dart';
 import 'reject_reason.dart';
 
 const Map<String, String> bookingStatusLabels = {
@@ -97,9 +99,13 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   }
 
   Future<void> _load(String partnerId) async {
-    setState(() {
-      _orders = _loadAndClaims(partnerId);
-    });
+    final future = _loadAndClaims(partnerId);
+    if (mounted) {
+      setState(() {
+        _orders = future;
+      });
+    }
+    await future;
   }
 
   Future<void> _transition(
@@ -107,32 +113,62 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
     String toStatus, {
     String? note,
   }) async {
+    if (_busyId != null) return;
     setState(() => _busyId = booking['id'] as String);
+    // Gerbang bersama fail-closed sebelum Terima (build 68).
+    if (toStatus == 'accepted') {
+      final gateMessage = await checkPartnerAcceptGate(
+        partnerId: booking['partner_id'] as String?,
+      );
+      if (!mounted) return;
+      if (gateMessage != null) {
+        setState(() => _busyId = null);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(gateMessage)));
+        return;
+      }
+    }
+    final wasPending = booking['status'] == 'pending';
     final r = await _repo.transitionBooking(
       bookingId: booking['id'] as String,
       toStatus: toStatus,
       note: transitionNote(toStatus: toStatus, reason: note),
     );
     if (!mounted) return;
-    setState(() => _busyId = null);
     if (r is Fail<void>) {
+      setState(() => _busyId = null);
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(r.message)));
       return;
     }
+    // Notifikasi berhenti permanen setelah mitra memilih.
+    if (toStatus == 'accepted' ||
+        toStatus == 'rejected' ||
+        toStatus == 'cancelled') {
+      await PartnerOrderNotifier.instance
+          .cancelNewOrder(booking['id'] as String);
+    }
+    var extra = '';
+    if (wasPending && (toStatus == 'rejected' || toStatus == 'cancelled')) {
+      extra = ' ${await reassignAfterReject(booking['id'] as String)}';
+    }
+    if (!mounted) return;
+    setState(() => _busyId = null);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          toStatus == 'completed'
-              ? 'Udah rengse! Pesananmu selesai.'
-              : 'Pesanan ${booking['booking_code']} -> '
-                    '${bookingStatusLabels[toStatus] ?? toStatus}',
+          (toStatus == 'completed'
+                  ? 'Pesanan selesai. Terima kasih!'
+                  : 'Pesanan ${booking['booking_code']} -> '
+                        '${bookingStatusLabels[toStatus] ?? toStatus}') +
+              extra,
         ),
       ),
     );
     final profile = await _repo.myProfile();
+    if (!mounted) return;
     if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
-      _load(profile.value!['id'] as String);
+      await _load(profile.value!['id'] as String);
     }
   }
 
@@ -149,7 +185,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
       fieldLabel: 'Keterangan tambahan (opsional)',
       hint: 'cth: ada pesanan lain di jam yang sama',
     );
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
     await _transition(booking, 'rejected', note: reason);
   }
 
@@ -169,7 +205,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
       hint: 'cth: ada pesanan lain di jam yang sama',
       confirmLabel: 'Batalkan Pesanan',
     );
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
     await _transition(booking, 'cancelled', note: reason);
   }
 
@@ -182,12 +218,30 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
     );
     if (done == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Udah rengse! Pesananmu selesai.')),
+        const SnackBar(content: Text('Pesanan selesai. Terima kasih!')),
       );
       final profile = await _repo.myProfile();
+      if (!mounted) return;
       if (profile is Ok<Map<String, dynamic>?> && profile.value != null) {
-        _load(profile.value!['id'] as String);
+        await _load(profile.value!['id'] as String);
       }
+    }
+  }
+
+  /// Lampirkan bukti untuk pesanan yang sudah selesai (build 68).
+  Future<void> _attachProof(Map<String, dynamic> booking) async {
+    final done = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CompletionPage(
+          bookingId: booking['id'] as String,
+          attachOnly: true,
+        ),
+      ),
+    );
+    if (done == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bukti penyelesaian tersimpan.')),
+      );
     }
   }
 
@@ -203,7 +257,23 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
           }
           final result = snap.data;
           if (result is Fail<Map<String, dynamic>?>) {
-            return Center(child: Text(result.message));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(result.message, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          setState(() => _profile = _repo.myProfile()),
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
           if (profile == null) {
@@ -229,7 +299,16 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   }
 
   Widget _ordersView(String partnerId, bool isOnline) {
-    const filters = ['semua', 'pending', 'accepted', 'on_the_way', 'completed'];
+    const filters = [
+      'semua',
+      'pending',
+      'accepted',
+      'on_the_way',
+      'in_progress',
+      'completed',
+      'rejected',
+      'cancelled',
+    ];
     return Column(
       children: [
         SingleChildScrollView(
@@ -260,7 +339,25 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
               }
               final result = snap.data;
               if (result is Fail<List<Map<String, dynamic>>>) {
-                return Center(child: Text(result.message));
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Pesanan belum bisa dimuat. ${result.message}',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () => _load(partnerId),
+                          child: const Text('Coba lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
               }
               var rows =
                   (result as Ok<List<Map<String, dynamic>>>?)?.value ?? [];
@@ -268,15 +365,37 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                 rows = rows.where((b) => b['status'] == _filter).toList();
               }
               if (rows.isEmpty) {
-                return const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Belum ada pesanan di sini. Pesanan dari aplikasi '
-                      'pelanggan SEWAAN akan muncul di sini begitu ada '
-                      'pelanggan yang memesan layanan Anda.',
-                      textAlign: TextAlign.center,
-                    ),
+                final label = _filter == 'semua'
+                    ? null
+                    : bookingStatusLabels[_filter] ?? _filter;
+                return RefreshIndicator(
+                  onRefresh: () => _load(partnerId),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [
+                            Text(
+                              label == null
+                                  ? 'Belum ada pesanan di sini. Pesanan '
+                                        'dari aplikasi pelanggan SEWAAN '
+                                        'akan muncul di sini begitu ada '
+                                        'pelanggan yang memesan layanan '
+                                        'Anda.'
+                                  : 'Belum ada pesanan $label.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: () => _load(partnerId),
+                              child: const Text('Muat ulang'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 );
               }
@@ -298,6 +417,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
   Widget _card(Map<String, dynamic> b, String partnerId, bool isOnline) {
     final status = (b['status'] as String?) ?? 'pending';
     final busy = _busyId == b['id'];
+    final locked = _busyId != null;
     // Phase 17 (gate Terima): pesanan QRIS/transfer belum diklaim
     // pelanggan tidak bisa diterima mitra. Bila tidak ada baris
     // pembayaran yang tercatat, UI tidak memblokir — database tetap
@@ -344,7 +464,7 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'Alasan: ${_cancelReasons[b['id']]}',
-                  style: const TextStyle(color: Colors.red),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
             // Phase 17: penjelasan gate Terima.
@@ -375,8 +495,9 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                   spacing: 8,
                   children: [
                     OutlinedButton(
-                      onPressed: () =>
-                          context.push('/partner/pesanan/${b['id']}'),
+                      onPressed: locked
+                          ? null
+                          : () => context.push('/partner/pesanan/${b['id']}'),
                       child: const Text('Detail'),
                     ),
                     // Tombol Butuh Bantuan (Phase 11): satu ketukan
@@ -384,47 +505,54 @@ class _PartnerOrdersPageState extends State<PartnerOrdersPage> {
                     // AKTIF; pesanan selesai/batal memakai Pengaduan.
                     if (shouldShowHelpButton(status))
                       OutlinedButton.icon(
-                        onPressed: () =>
-                            context.push(helpChatRouteFor(isPartner: true)),
+                        onPressed: locked
+                            ? null
+                            : () => context
+                                .push(helpChatRouteFor(isPartner: true)),
                         icon: const Icon(Icons.support_agent),
                         label: const Text('Butuh Bantuan'),
                       ),
                     if (status == 'pending') ...[
                       FilledButton(
-                        onPressed: acceptBlocked
+                        onPressed: acceptBlocked || locked
                             ? null
                             : () => _transition(b, 'accepted'),
                         child: const Text('Terima'),
                       ),
                       OutlinedButton(
-                        onPressed: () => _reject(b),
+                        onPressed: locked ? null : () => _reject(b),
                         child: const Text('Tolak'),
                       ),
                     ],
                     if (status == 'accepted') ...[
                       FilledButton(
-                        onPressed: () => _transition(b, 'on_the_way'),
+                        onPressed: locked ? null : () => _transition(b, 'on_the_way'),
                         child: const Text('Berangkat'),
                       ),
                       OutlinedButton(
-                        onPressed: () => _cancel(b),
+                        onPressed: locked ? null : () => _cancel(b),
                         child: const Text('Batalkan'),
                       ),
                     ],
                     if (status == 'on_the_way') ...[
                       FilledButton(
-                        onPressed: () => _transition(b, 'in_progress'),
+                        onPressed: locked ? null : () => _transition(b, 'in_progress'),
                         child: const Text('Mulai kerja'),
                       ),
                       OutlinedButton(
-                        onPressed: () => _cancel(b),
+                        onPressed: locked ? null : () => _cancel(b),
                         child: const Text('Batalkan'),
                       ),
                     ],
                     if (status == 'in_progress')
                       FilledButton(
-                        onPressed: () => _complete(b),
+                        onPressed: locked ? null : () => _complete(b),
                         child: const Text('Selesai'),
+                      ),
+                    if (status == 'completed')
+                      OutlinedButton(
+                        onPressed: locked ? null : () => _attachProof(b),
+                        child: const Text('Lampirkan Bukti Penyelesaian'),
                       ),
                   ],
                 ),

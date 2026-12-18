@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../app/theme.dart';
+import '../../core/errors.dart';
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
 import '../../data/repositories/partner_repository.dart';
@@ -88,13 +89,13 @@ class _PartnerGallerySectionState extends State<PartnerGallerySection> {
         ),
       ),
     );
-    if (source == null) return;
+    if (source == null || !mounted) return;
     final picked = await ImagePicker().pickImage(
       source: source,
       maxWidth: 1280,
       imageQuality: 85,
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     final uid = SewaanSupabase.userId;
     if (uid == null) return;
     setState(() => _busy = true);
@@ -119,7 +120,14 @@ class _PartnerGallerySectionState extends State<PartnerGallerySection> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Foto gagal diunggah: $e')));
+            .showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Foto gagal diunggah. '
+                  '${SewaanErrorMessages.from(e)}',
+                ),
+              ),
+            );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -146,7 +154,7 @@ class _PartnerGallerySectionState extends State<PartnerGallerySection> {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
       // Hapus file dari bucket bila URL-nya milik bucket ini.

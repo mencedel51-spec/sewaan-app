@@ -1,10 +1,7 @@
 // SEWAAN - Partner rating card (used on partner & service detail pages).
 //
-// Shows the partner's reviews (reviews table) and a WhatsApp button to
-// the partner (Rp0 chat - no in-app chat is built). The number comes
-// from the partner's user profile (users.phone); when there is no
-// number, the button honestly says so and opens nothing. Numbers are
-// never invented.
+// Shows the partner's reviews (reviews table) and an in-app
+// "Chat Mitra" button (chat_thread_page).
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -172,10 +169,14 @@ class _PartnerRatingCardState extends State<PartnerRatingCard> {
                       );
                   if (!context.mounted) return;
                   context.push('/customer/chat/mitra/$conversationId');
-                } catch (e) {
+                } catch (_) {
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Chat mitra belum bisa dibuka: $e')),
+                    const SnackBar(
+                      content: Text(
+                        'Chat mitra belum bisa dibuka. Periksa internet Anda, lalu coba lagi.',
+                      ),
+                    ),
                   );
                 }
               },

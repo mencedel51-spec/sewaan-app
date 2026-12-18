@@ -2,7 +2,7 @@
 //
 // Alur final 11 Des 2026 (0037+0038): survei dulu GRATIS; setelah
 // cocok bayar dua jalur — QRIS ditahan SEWAAN, atau tunai langsung
-// ke pemilik saat serah terima kunci disaksikan online. Tidak ada
+// ke pemilik saat serah terima kunci tercatat aman di aplikasi. Tidak ada
 // tunai ke admin (operasi online). Pemilik terverifikasi KTP.
 
 import 'package:flutter/material.dart';
@@ -63,7 +63,7 @@ class KontrakanGuideCustomerPage extends StatelessWidget {
                 'bukan ditambahkan ke harga yang Anda bayar. Deal batal '
                 'sebelum kunci serah terima = refund penuh.\n\n'
                 '2. Tunai langsung ke pemilik saat serah terima kunci, '
-                'disaksikan online — hanya setelah survei, tukar uang '
+                'tercatat aman di aplikasi — hanya setelah survei, tukar uang '
                 'dan kunci bersamaan, lalu Anda menekan "Saya sudah bayar '
                 'tunai ke pemilik", pemilik menekan "Saya sudah terima '
                 'uang dan serahkan kunci", dan foto bukti diunggah. '

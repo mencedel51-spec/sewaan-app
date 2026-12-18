@@ -1,7 +1,7 @@
 name: sewaan
 description: "SEWAAN — Satu aplikasi, semua kebutuhan. Marketplace jasa on-demand Indonesia (Android + Web)."
 publish_to: "none"
-version: 0.3.0+67
+version: 0.3.0+68
 
 environment:
   sdk: ^3.14.0
@@ -19,9 +19,6 @@ dependencies:
   # --- State & routing ---
   flutter_riverpod: ^2.6.1
   go_router: ^15.0.0
-
-  # --- Penyimpanan aman (token, bukan secret) ---
-  flutter_secure_storage: ^9.2.4
 
   # --- Peta Rp0: OpenStreetMap + flutter_map (Zero Budget) ---
   # Google Maps BELUM AKTIF (butuh akun billing) — JANGAN tambahkan

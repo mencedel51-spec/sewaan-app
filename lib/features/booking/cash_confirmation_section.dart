@@ -49,8 +49,10 @@ class CashConfirmationRepository {
           customerConfirmedAt: parse(row['cash_customer_confirmed_at']),
         ),
       );
-    } catch (e) {
-      return Result.fail('Status pembayaran belum bisa dimuat: $e');
+    } catch (_) {
+      return Result.fail(
+        'Status pembayaran belum bisa dimuat. Periksa internet Anda, lalu coba lagi.',
+      );
     }
   }
 
@@ -61,8 +63,10 @@ class CashConfirmationRepository {
         params: {'p_booking_id': bookingId},
       );
       return Result.ok(null);
-    } catch (e) {
-      return Result.fail('Konfirmasi gagal: $e');
+    } catch (_) {
+      return Result.fail(
+        'Konfirmasi gagal. Periksa internet Anda, lalu coba lagi.',
+      );
     }
   }
 }
@@ -116,6 +120,8 @@ class CashConfirmationSection extends StatefulWidget {
 class _CashConfirmationSectionState extends State<CashConfirmationSection> {
   final _repo = CashConfirmationRepository();
   CashPaymentState? _state;
+  bool _loading = true;
+  String? _loadError;
   bool _busy = false;
 
   @override
@@ -125,12 +131,44 @@ class _CashConfirmationSectionState extends State<CashConfirmationSection> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     final result = await _repo.stateFor(widget.bookingId);
     if (!mounted) return;
-    setState(() => _state = result.value);
+    setState(() {
+      _loading = false;
+      _state = result.value;
+      _loadError = result is Fail<CashPaymentState?> ? result.message : null;
+    });
   }
 
   Future<void> _confirm() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Konfirmasi pembayaran tunai'),
+        content: Text(
+          widget.isPartner
+              ? 'Anda menyatakan uang tunai sudah Anda terima. '
+                    'Konfirmasi ini tidak bisa dibatalkan.'
+              : 'Anda menyatakan sudah membayar tunai ke mitra. '
+                    'Konfirmasi ini tidak bisa dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Ya, Konfirmasi'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     final result = await _repo.confirm(widget.bookingId);
     if (!mounted) return;
@@ -149,8 +187,48 @@ class _CashConfirmationSectionState extends State<CashConfirmationSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 10),
+              Expanded(child: Text('Memuat status pembayaran tunai\u2026')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_loadError != null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Expanded(child: Text(_loadError!)),
+              TextButton(onPressed: _load, child: const Text('Coba Lagi')),
+            ],
+          ),
+        ),
+      );
+    }
     final state = _state;
-    if (state == null) return const SizedBox.shrink();
+    if (state == null) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'Belum ada catatan pembayaran tunai untuk pesanan ini.',
+          ),
+        ),
+      );
+    }
     final mine = widget.isPartner
         ? state.partnerConfirmedAt
         : state.customerConfirmedAt;

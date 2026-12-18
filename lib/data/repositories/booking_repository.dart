@@ -61,8 +61,9 @@ class BookingRepository {
   /// platform_settings commission_rate_percent / service_fee_default)
   /// — pemanggil tidak pernah memasok nominal. Total mengikuti
   /// check di migrasi 0001: total = service_price + service_fee,
-  /// partner = total - commission, dengan commission sebesar
-  /// commission_rate_percent dari service_price (awal 0%, keputusan
+  /// partner = total - commission, dengan commission =
+  /// round((service_price + service_fee) * rate / 100) sesuai
+  /// guard server (awal 0%, keputusan
   /// Phase 3 K-6, masih menunggu konfirmasi pemilik). Check di
   /// database adalah verifikasi akhir atas hitungan ini.
   ///
@@ -72,6 +73,10 @@ class BookingRepository {
   /// pemilik). Sampai migrasi itu di-push, insert gagal dengan pesan
   /// "database belum siap". Status pesanan TIDAK pernah diubah
   /// langsung di sini — hanya lewat transition-booking (lihat di atas).
+  /// CATATAN: booking + pembayaran belum satu transaksi server.
+  /// Bila baris pembayaran gagal, pesanan tetap ada dan pesan ke
+  /// pelanggan menyatakannya jujur (jangan buat pesanan baru).
+  /// RPC transaksi penuh di luar cakupan build 68.
   /// One booking of the signed-in customer, by id.
   Future<Result<Booking>> getBookingById(String bookingId) async {
     try {
@@ -129,15 +134,16 @@ class BookingRepository {
           'kemudian coba buat pesanan lagi.',
         );
       }
-      const supportedMethods = [
-        'cash',
-        'bank_transfer',
-        'qris',
-        'virtual_account',
-        'e_wallet',
-      ];
+      // Hanya metode yang benar-benar dibuatkan baris pembayaran:
+      // tunai, transfer manual, QRIS statis (keputusan terkunci).
+      // VA/e-wallet/unknown ditolak EKSPLISIT di sini — dulu lolos
+      // tanpa baris pembayaran dan meninggalkan pesanan yatim.
+      const supportedMethods = ['cash', 'bank_transfer', 'qris'];
       if (!supportedMethods.contains(paymentMethod)) {
-        return Result.fail('Metode pembayaran tidak dikenal.');
+        return Result.fail(
+          'Metode pembayaran ini belum tersedia. Pilih tunai, '
+          'transfer, atau QRIS.',
+        );
       }
 
       // 1. Harga + mitra dari server (bukan dari pemanggil).
@@ -177,7 +183,11 @@ class BookingRepository {
       final commissionRate = setting('commission_rate_percent', 0);
       final serviceFee = setting('service_fee_default', 0);
       final totalPrice = servicePrice + serviceFee;
-      final commissionAmount = servicePrice * commissionRate ~/ 100;
+      // Rumus server (guard_bookings_price_insert): komisi dari
+      // service_price + fee, dibulatkan — bukan truncation dari
+      // service_price saja. service_price = harga satuan * quantity.
+      final commissionAmount =
+          ((servicePrice + serviceFee) * commissionRate / 100).round();
       final partnerAmount = totalPrice - commissionAmount;
 
       // 3. INSERT booking (status awal 'pending'; kode diisi trigger).
@@ -228,8 +238,11 @@ class BookingRepository {
         );
         if (payment.isFail) {
           return Result.fail(
-            'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
-            'tunai gagal dibuat: ${payment.message}',
+            'Pesanan ${booking.bookingCode} sudah dibuat, tetapi '
+            'catatan pembayaran tunai gagal dibuat. Jangan '
+            'buat pesanan baru — buka pesanan ini di Pesanan Saya '
+            'dan hubungi bantuan bila pembayaran tidak muncul. '
+            '(${payment.message})',
           );
         }
       } else if (paymentMethod == 'bank_transfer') {
@@ -239,8 +252,11 @@ class BookingRepository {
         );
         if (payment.isFail) {
           return Result.fail(
-            'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
-            'transfer gagal dibuat: ${payment.message}',
+            'Pesanan ${booking.bookingCode} sudah dibuat, tetapi '
+            'catatan pembayaran transfer gagal dibuat. Jangan '
+            'buat pesanan baru — buka pesanan ini di Pesanan Saya '
+            'dan hubungi bantuan bila pembayaran tidak muncul. '
+            '(${payment.message})',
           );
         }
       } else if (paymentMethod == 'qris') {
@@ -250,14 +266,17 @@ class BookingRepository {
         );
         if (payment.isFail) {
           return Result.fail(
-            'Pesanan ${booking.bookingCode} dibuat, tetapi pembayaran '
-            'QRIS gagal dibuat: ${payment.message}',
+            'Pesanan ${booking.bookingCode} sudah dibuat, tetapi '
+            'catatan pembayaran QRIS gagal dibuat. Jangan '
+            'buat pesanan baru — buka pesanan ini di Pesanan Saya '
+            'dan hubungi bantuan bila pembayaran tidak muncul. '
+            '(${payment.message})',
           );
         }
       }
       return Result.ok(booking);
     } catch (e) {
-      return Result.fail(e.toString());
+      return Result.fail(SewaanErrorMessages.from(e));
     }
   }
 

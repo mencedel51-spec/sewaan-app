@@ -25,6 +25,7 @@ class _KontrakanMyListingsPageState extends State<KontrakanMyListingsPage> {
   final _repo = KontrakanRepository();
   final _partnerRepo = PartnerRepository();
   late Future<_Loaded> _future;
+  final Set<String> _busyIds = {};
 
   @override
   void initState() {
@@ -47,14 +48,19 @@ class _KontrakanMyListingsPageState extends State<KontrakanMyListingsPage> {
   }
 
   Future<void> _reload() async {
-    setState(() => _future = _load());
+    final future = _load();
+    if (mounted) setState(() => _future = future);
+    await future;
   }
 
   Future<void> _toggleActive(_Loaded loaded, KontrakanListing listing) async {
+    if (_busyIds.contains(listing.id)) return;
+    setState(() => _busyIds.add(listing.id));
     final result = await _repo.updateListing(listing.id, {
       'is_active': !listing.isActive,
     });
     if (!mounted) return;
+    setState(() => _busyIds.remove(listing.id));
     if (result.isFail) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(result.message ?? 'Gagal.')));
@@ -84,9 +90,13 @@ class _KontrakanMyListingsPageState extends State<KontrakanMyListingsPage> {
         ],
       ),
     );
-    if (confirm != true || !mounted) return;
+    if (confirm != true || !mounted || _busyIds.contains(listing.id)) {
+      return;
+    }
+    setState(() => _busyIds.add(listing.id));
     final result = await _repo.deleteListing(listing.id);
     if (!mounted) return;
+    setState(() => _busyIds.remove(listing.id));
     if (result.isFail) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(result.message ?? 'Gagal.')));
@@ -116,7 +126,7 @@ class _KontrakanMyListingsPageState extends State<KontrakanMyListingsPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           await context.push('/partner/kontrakan/baru');
-          _reload();
+          if (mounted) await _reload();
         },
         icon: const Icon(Icons.add),
         label: const Text('Tambah Listing'),
@@ -130,23 +140,44 @@ class _KontrakanMyListingsPageState extends State<KontrakanMyListingsPage> {
               return const SewaanLoading(message: 'Memuat listing...');
             }
             if (snapshot.hasError) {
-              return SewaanErrorView(
-                message: snapshot.error.toString(),
-                onRetry: _reload,
+              final raw = snapshot.error.toString();
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: [
+                  SizedBox(
+                    height: 420,
+                    child: SewaanErrorView(
+                      message: raw.startsWith('Exception: ')
+                          ? raw.substring('Exception: '.length)
+                          : 'Listing belum bisa dimuat. Coba lagi ya.',
+                      onRetry: _reload,
+                    ),
+                  ),
+                ],
               );
             }
             final loaded = snapshot.data;
             if (loaded == null || loaded.listings.isEmpty) {
-              return const SewaanEmptyState(
-                icon: Icons.home,
-                title: 'Belum ada listing kontrakan',
-                subtitle:
-                    'Ketuk "Tambah Listing" untuk memasang kontrakan: foto, '
-                    'deskripsi lengkap, harga, dan status siap disurvei. '
-                    'Baca panduan mitra dulu bila belum yakin.',
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                children: const [
+                  SizedBox(
+                    height: 420,
+                    child: SewaanEmptyState(
+                      icon: Icons.home,
+                      title: 'Belum ada listing kontrakan',
+                      subtitle:
+                          'Ketuk "Tambah Listing" untuk memasang '
+                          'kontrakan: foto, deskripsi lengkap, harga, '
+                          'dan status siap disurvei. Baca panduan '
+                          'mitra dulu bila belum yakin.',
+                    ),
+                  ),
+                ],
               );
             }
             return ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               itemCount: loaded.listings.length,
               itemBuilder: (context, index) {
@@ -174,11 +205,12 @@ class _KontrakanMyListingsPageState extends State<KontrakanMyListingsPage> {
                       '${listing.surveyReady ? "Siap disurvei" : "Tanpa survei"}',
                     ),
                     trailing: PopupMenuButton<String>(
-                      onSelected: (value) {
+                      enabled: !_busyIds.contains(listing.id),
+                      onSelected: (value) async {
                         if (value == 'edit') {
-                          context
-                              .push('/partner/kontrakan/${listing.id}/edit')
-                              .then((_) => _reload());
+                          await context
+                              .push('/partner/kontrakan/${listing.id}/edit');
+                          if (mounted) await _reload();
                         } else if (value == 'toggle') {
                           _toggleActive(loaded, listing);
                         } else if (value == 'delete') {

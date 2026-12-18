@@ -4,6 +4,19 @@
 class SewaanErrorMessages {
   static String from(dynamic error) {
     final text = error.toString();
+    // Sesi berakhir / token tidak berlaku: arahkan masuk ulang,
+    // jangan pesan generik yang membuat warga mencoba berulang.
+    if (text.contains('JWT expired') ||
+        text.contains('jwt expired') ||
+        text.contains('Invalid Refresh Token') ||
+        text.contains('Refresh Token Not Found') ||
+        text.contains('refresh_token_not_found') ||
+        text.contains('session_not_found') ||
+        text.contains('Auth session missing') ||
+        text.contains('PGRST301')) {
+      return 'Sesi Anda sudah berakhir. Silakan keluar lalu masuk '
+          'lagi untuk melanjutkan.';
+    }
     if (text.contains('transisi ilegal') || text.contains('TRANSISI_ILEGAL')) {
       return 'Aksi ini tidak bisa dilakukan untuk pesanan ini. '
           'Muat ulang halaman untuk melihat status terbaru.';
@@ -25,17 +38,19 @@ class SewaanErrorMessages {
     if (text.contains('PGRST205') ||
         text.contains('Could not find the table') ||
         text.contains('does not exist')) {
-      return 'Database belum siap: tabel yang dibutuhkan belum ada di Supabase Cloud. Migrasi masih menunggu persetujuan pemilik.';
+      // Detail teknis (tabel/migrasi) hanya untuk log/admin,
+      // tidak ditampilkan ke warga.
+      return 'Layanan sedang diperbaiki. Coba lagi sebentar lagi; '
+          'bila terus gagal, hubungi bantuan.';
     }
-    // 42501 (Phase 16/17): GRANT tabel belum diberikan — mis. halaman
-    // "Kontrakan Saya" 11 Des 00:55 WIB. Jangan sembunyikan di balik
-    // pesan generik: sebut penyebab + apa yang harus dilakukan.
+    // Izin akses server belum beres (42501 dsb): warga cukup tahu
+    // layanannya sedang diperbaiki; kode teknis tidak ditampilkan.
     if (text.contains('42501') ||
         text.contains('permission denied for table') ||
-        text.contains('insufficient_privilege')) {
-      return 'Izin database belum diberikan (42501): tabel ini belum bisa '
-          'diakses dari aplikasi. Perbaikan sudah disiapkan — minta admin '
-          'mendorong migrasi terbaru, lalu coba lagi.';
+        text.contains('insufficient_privilege') ||
+        text.contains('row-level security')) {
+      return 'Layanan sedang diperbaiki. Coba lagi sebentar lagi; '
+          'bila terus gagal, hubungi bantuan.';
     }
     if (text.contains('23503') ||
         text.contains('violates foreign key') ||
@@ -58,9 +73,10 @@ class SewaanErrorMessages {
     final messageMatch = RegExp(r'message: ([^,}]+)').firstMatch(text);
     final serverMessage = messageMatch?.group(1)?.trim();
     if (serverMessage != null &&
-        RegExp(r'^(Hanya|Foto|Status|Berat|Tugas|Upah|Pakaian|Pesanan|'
-                r'Jenis|Mitra|Kurir|Aksi)')
-            .hasMatch(serverMessage)) {
+        RegExp(
+          r'^(Hanya|Foto|Status|Berat|Tugas|Upah|Pakaian|Pesanan|'
+          r'Jenis|Mitra|Kurir|Aksi)',
+        ).hasMatch(serverMessage)) {
       return serverMessage;
     }
     if (text.contains('SIMULASI')) {

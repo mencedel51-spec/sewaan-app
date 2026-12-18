@@ -42,7 +42,7 @@ class AdminDashboardPage extends ConsumerWidget {
       (
         'Pembayaran',
         Icons.payments,
-        'Konfirmasi transfer manual + rekonsiliasi.',
+        'Konfirmasi QRIS + rekonsiliasi tunai.',
       ),
       ('Pengaduan', Icons.report_problem, 'Tangani pengaduan dan sengketa.'),
       (
@@ -134,7 +134,6 @@ class AdminDashboardPage extends ConsumerWidget {
                           EmergencyAlertRepository().countActiveAlerts(),
                         )
                       : const Icon(Icons.chevron_right),
-              // TODO Phase 7: navigasi ke tiap modul admin.
               onTap: () {
                 if (item.$1 == 'Atur Urutan Kategori') {
                   context.push('/admin/kategori-urutan');

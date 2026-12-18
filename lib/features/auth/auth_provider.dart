@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase_client.dart';
+import '../../core/validators.dart';
 import '../../data/models/user_profile.dart';
 
 class AuthState {
@@ -67,17 +68,17 @@ Future<void> _insertProfileBestEffort({
 }
 
 AuthState _stateFor(User? user, UserProfile? profile) {
-  // Peran di app metadata dicerminkan oleh Edge Function admin-set-role
-  // dan didahulukan: baris users yang dibuat sendiri oleh aplikasi
-  // selalu 'customer' (RLS users_insert_own + trigger guard_users_insert
-  // melarang insert peran lain), jadi peran admin/partner hanya hidup
-  // di app metadata. Untuk pelanggan biasa app metadata kosong dan
-  // dipakai peran dari profil. Tanpa ini, admin yang profilnya baru
-  // diperbaiki akan kehilangan akses /admin (peran jadi 'customer').
+  // SATU sumber peran: users.role — sama dengan yang diperiksa
+  // server (is_admin()). appMetadata['role'] hanya cadangan bila
+  // baris users belum ada (profil belum termuat/terbuat); metadata
+  // lama tidak boleh menimpa peran di database, supaya UI dan
+  // server tidak berbeda pendapat soal siapa admin.
   final metaRole = user?.appMetadata['role'] as String?;
   return AuthState(
     isLoggedIn: user != null,
-    role: metaRole != null && metaRole.isNotEmpty ? metaRole : profile?.role,
+    role:
+        profile?.role ??
+        (metaRole != null && metaRole.isNotEmpty ? metaRole : null),
     profile: profile,
   );
 }
@@ -159,12 +160,16 @@ class AuthService {
     required String password,
     String? phone,
   }) async {
+    // Nomor HP dinormalisasi 08 -> +62 SEBELUM metadata + upsert:
+    // database hanya menerima +62, nomor mentah 08 ditolak
+    // constraint dan hilang diam-diam (akar masalah build 54-65).
+    final normalizedPhone = SewaanValidators.normalizePhone(phone);
     final response = await SewaanSupabase.client.auth.signUp(
       email: email.trim(),
       password: password,
       data: {
         'full_name': fullName.trim(),
-        if (phone != null && phone.isNotEmpty) 'phone': phone.trim(),
+        if (normalizedPhone != null) 'phone': normalizedPhone,
       },
     );
     final user = response.user;
@@ -173,7 +178,7 @@ class AuthService {
     await _insertProfileBestEffort(
       userId: user.id,
       fullName: fullName.trim(),
-      phone: phone?.trim(),
+      phone: normalizedPhone,
     );
     final profile = await _loadProfile(user.id);
     // Bila konfirmasi email aktif, session == null dan pengguna belum

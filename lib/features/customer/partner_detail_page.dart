@@ -97,7 +97,7 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
               const SizedBox(height: 4),
               Text(
                 '${partner == null
-                    ? 'Mitra terverifikasi'
+                    ? 'Data mitra belum lengkap'
                     : partner.verificationStatus == 'verified'
                     ? 'Mitra terverifikasi'
                     : 'Mitra'} \u00b7 \u2605 ${partner?.ratingAvg.toStringAsFixed(1) ?? '-'} (${partner?.ratingCount ?? 0} ulasan) \u00b7 ${partner?.totalJobs ?? 0} pekerjaan selesai',
@@ -114,6 +114,9 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
               if (partner?.bio != null && partner!.bio!.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(partner.bio!),
+              ],
+              if (partner != null) ...[
+                const SizedBox(height: 12),
                 PartnerRatingCard(
                   partnerId: partner.profileId,
                   partnerUserId: partner.userId,
@@ -182,16 +185,22 @@ class _PartnerDetailPageState extends State<PartnerDetailPage> {
                           overflow: TextOverflow.ellipsis,
                         )
                       : null,
-                  trailing: Text(
-                    formatRupiah(offer.price),
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                  trailing: SizedBox(
+                    width: 110,
+                    child: Text(
+                      formatRupiah(offer.price),
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
               FilledButton(
-                onPressed: offer.isAvailable
+                onPressed: offer.isAvailable && partner != null
                     ? () => context.push('/customer/checkout/${offer.id}')
                     : null,
                 child: Text(
@@ -231,10 +240,47 @@ class _FavoriteHideButtons extends StatefulWidget {
 class _FavoriteHideButtonsState extends State<_FavoriteHideButtons> {
   bool _fav = false;
   bool _hidden = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInitial();
+  }
+
+  /// Muat keadaan awal favorit/sembunyi (T-06) supaya tombol
+  /// menunjukkan keadaan sebenarnya, bukan selalu "Jadikan Favorit".
+  Future<void> _loadInitial() async {
+    final uid = SewaanSupabase.userId;
+    if (uid == null) return;
+    try {
+      final fav = await SewaanSupabase.client
+          .from('customer_favorite_partners')
+          .select('partner_id')
+          .eq('customer_id', uid)
+          .eq('partner_id', widget.partnerId)
+          .maybeSingle();
+      final hidden = await SewaanSupabase.client
+          .from('customer_hidden_partners')
+          .select('partner_id')
+          .eq('customer_id', uid)
+          .eq('partner_id', widget.partnerId)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _fav = fav != null;
+        _hidden = hidden != null;
+      });
+    } catch (_) {
+      // Gagal memuat: tombol tetap bisa dicoba; kegagalan simpan
+      // dilaporkan jujur di _toggle.
+    }
+  }
 
   Future<void> _toggle(String table, bool current, String label) async {
     final uid = SewaanSupabase.userId;
-    if (uid == null) return;
+    if (uid == null || _busy) return;
+    setState(() => _busy = true);
     try {
       if (current) {
         await SewaanSupabase.client
@@ -262,6 +308,8 @@ class _FavoriteHideButtonsState extends State<_FavoriteHideButtons> {
           content: Text('Belum bisa disimpan. Coba lagi sebentar lagi.'),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -273,7 +321,9 @@ class _FavoriteHideButtonsState extends State<_FavoriteHideButtons> {
           child: OutlinedButton.icon(
             icon: Icon(_fav ? Icons.favorite : Icons.favorite_border),
             label: Text(_fav ? 'Mitra Favorit' : 'Jadikan Favorit'),
-            onPressed: () => _toggle(
+            onPressed: _busy
+                ? null
+                : () => _toggle(
               'customer_favorite_partners',
               _fav,
               _fav ? 'Dihapus dari favorit.' : 'Mitra favorit tersimpan.',
@@ -285,7 +335,9 @@ class _FavoriteHideButtonsState extends State<_FavoriteHideButtons> {
           child: OutlinedButton.icon(
             icon: const Icon(Icons.visibility_off),
             label: Text(_hidden ? 'Tampilkan Lagi' : 'Sembunyikan Mitra'),
-            onPressed: () => _toggle(
+            onPressed: _busy
+                ? null
+                : () => _toggle(
               'customer_hidden_partners',
               _hidden,
               _hidden

@@ -4,7 +4,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sewaan/core/work_hours.dart';
 import 'package:sewaan/data/models/booking.dart';
 import 'package:sewaan/data/models/partner.dart';
 import 'package:sewaan/features/booking/completion_page.dart';
@@ -13,66 +12,6 @@ import 'package:sewaan/features/partner/partner_gallery_section.dart';
 import 'package:sewaan/features/partner/reject_reason.dart';
 
 void main() {
-  group('Jam kerja mitra', () {
-    test('encode/parse bolak-balik', () {
-      final days = defaultWorkHours();
-      final parsed = parseWorkHours(encodeWorkHours(days));
-      expect(parsed, days);
-    });
-
-    test('JSON rusak -> null (belum diatur)', () {
-      expect(parseWorkHours(null), isNull);
-      expect(parseWorkHours(''), isNull);
-      expect(parseWorkHours('bukan json'), isNull);
-      expect(parseWorkHours('{"mon":[17,8]}'), isNull);
-    });
-
-    test('ringkasan menggabungkan hari berurutan sama', () {
-      expect(
-        workHoursSummary(defaultWorkHours()),
-        'Senin–Sabtu 08.00–17.00 • Minggu libur',
-      );
-    });
-
-    test('di dalam/di luar jam kerja + hari libur', () {
-      final days = defaultWorkHours();
-      // Senin 14 Des 2026 10.00 lokal.
-      expect(isWithinWorkHours(days, DateTime(2026, 12, 14, 10)), isTrue);
-      expect(isWithinWorkHours(days, DateTime(2026, 12, 14, 19)), isFalse);
-      // Minggu 13 Des 2026 libur.
-      expect(isWithinWorkHours(days, DateTime(2026, 12, 13, 10)), isFalse);
-      expect(isWithinWorkHours(null, DateTime(2026, 12, 13, 10)), isTrue);
-    });
-
-    test('bentrok terbukti: irisan <2 jam atau luar jam kerja', () {
-      final jadwal = DateTime(2026, 12, 14, 10);
-      expect(
-        conflictProven(
-          scheduledAt: jadwal,
-          otherActiveSchedules: [DateTime(2026, 12, 14, 11)],
-          workHours: defaultWorkHours(),
-        ),
-        isTrue,
-      );
-      expect(
-        conflictProven(
-          scheduledAt: jadwal,
-          otherActiveSchedules: [DateTime(2026, 12, 14, 13)],
-          workHours: defaultWorkHours(),
-        ),
-        isFalse,
-      );
-      expect(
-        conflictProven(
-          scheduledAt: DateTime(2026, 12, 13, 10), // Minggu libur
-          otherActiveSchedules: const [],
-          workHours: defaultWorkHours(),
-        ),
-        isTrue,
-      );
-    });
-  });
-
   group('Pembatalan beralasan', () {
     test('pilihan terkunci persis', () {
       expect(partnerCancelReasons, [
@@ -104,10 +43,7 @@ void main() {
         transitionNote(toStatus: 'cancelled', reason: 'Jadwal bentrok'),
         'Jadwal bentrok',
       );
-      expect(
-        () => transitionNote(toStatus: 'cancelled'),
-        throwsArgumentError,
-      );
+      expect(() => transitionNote(toStatus: 'cancelled'), throwsArgumentError);
     });
   });
 
@@ -187,41 +123,38 @@ void main() {
       );
     });
 
-    test('model Partner membaca work_hours + gallery_urls', () {
+    test('model Partner membaca gallery_urls', () {
       final p = Partner.fromJson({
         'id': 'p1',
         'display_name': 'Kang Urut',
-        'work_hours': '{"mon":[8,17]}',
         'gallery_urls': ['https://x/1.jpg', ''],
       });
-      expect(p.workHours, '{"mon":[8,17]}');
       expect(p.galleryUrls, ['https://x/1.jpg']);
       final kosong = Partner.fromJson({'id': 'p2', 'display_name': 'A'});
       expect(kosong.galleryUrls, isEmpty);
-      expect(kosong.workHours, isNull);
     });
   });
 
   group('Struk digital', () {
     Booking booking() => Booking(
-          id: 'b1',
-          bookingCode: 'SWN-20261215-0001',
-          customerId: 'c1',
-          partnerId: 'p1',
-          partnerServiceId: 's1',
-          addressSnapshot: 'Kampung Sewan',
-          scheduledAt: DateTime(2026, 12, 15, 9),
-          status: 'completed',
-          servicePrice: 100000,
-          serviceFee: 2000,
-          totalPrice: 102000,
-          commissionAmount: 0,
-          partnerAmount: 102000,
-          quantity: 1,
-          paymentMethod: 'cash',
-          createdAt: DateTime(2026, 12, 15, 8),
-          completedAt: DateTime(2026, 12, 15, 11),
-        );
+      id: 'b1',
+      bookingCode: 'SWN-20261215-0001',
+      customerId: 'c1',
+      partnerId: 'p1',
+      partnerServiceId: 's1',
+      addressSnapshot: 'Kampung Sewan',
+      scheduledAt: DateTime(2026, 12, 15, 9),
+      status: 'completed',
+      servicePrice: 100000,
+      serviceFee: 2000,
+      totalPrice: 102000,
+      commissionAmount: 0,
+      partnerAmount: 102000,
+      quantity: 1,
+      paymentMethod: 'cash',
+      createdAt: DateTime(2026, 12, 15, 8),
+      completedAt: DateTime(2026, 12, 15, 11),
+    );
 
     test('isi struk lengkap + LUNAS + garansi', () {
       final text = receiptText(
@@ -254,9 +187,8 @@ void main() {
   });
 
   group('Migrasi 0063 terkunci', () {
-    final sql = File(
-      'supabase/migrations/0063_lima_tugas_ronde3.sql',
-    ).readAsStringSync();
+    final sql = File('supabase/migrations/0063_lima_tugas_ronde3.sql')
+        .readAsStringSync();
 
     test('view menambah work_hours + gallery_urls di akhir', () {
       expect(sql, contains('work_hours,\n  gallery_urls'));

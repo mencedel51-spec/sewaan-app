@@ -28,6 +28,7 @@ class PartnerTodaySchedulePage extends StatefulWidget {
 class _PartnerTodaySchedulePageState extends State<PartnerTodaySchedulePage> {
   final _repo = PartnerRepository();
   bool _loading = true;
+  bool _loadInFlight = false;
   String? _error;
   List<Map<String, dynamic>> _today = <Map<String, dynamic>>[];
   Map<String, String> _serviceNames = <String, String>{};
@@ -40,6 +41,17 @@ class _PartnerTodaySchedulePageState extends State<PartnerTodaySchedulePage> {
   }
 
   Future<void> _load() async {
+    if (_loadInFlight) return;
+    _loadInFlight = true;
+    if (mounted) setState(() => _loading = true);
+    try {
+      await _loadInner();
+    } finally {
+      _loadInFlight = false;
+    }
+  }
+
+  Future<void> _loadInner() async {
     final profileResult = await _repo.myProfile();
     if (!mounted) return;
     if (!profileResult.isOk || profileResult.value == null) {

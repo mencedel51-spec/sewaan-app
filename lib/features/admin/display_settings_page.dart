@@ -253,7 +253,7 @@ class _AdminDisplaySettingsPageState
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                HomeDisplayBanner(settings: _draft(), onButtonPressed: () {}),
+                HomeDisplayBanner(settings: _draft()),
                 if (_draft().hasAnnouncement) ...[
                   const SizedBox(height: 8),
                   AnnouncementBar(text: _draft().announcement!),

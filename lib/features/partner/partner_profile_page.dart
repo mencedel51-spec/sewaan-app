@@ -10,7 +10,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
+import '../../core/errors.dart';
 import '../../data/repositories/partner_repository.dart';
+import 'accept_gate_check.dart';
 import '../customer/gender_sections.dart';
 import 'partner_gallery_section.dart';
 import 'partner_photo_section.dart';
@@ -36,6 +38,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
   double? _radius;
   String _acceptedGender = 'all';
   bool _loaded = false;
+  bool _savingProfile = false;
 
   @override
   void initState() {
@@ -62,7 +65,26 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
           }
           final result = snap.data;
           if (result is Fail<Map<String, dynamic>?>) {
-            return Center(child: Text(result.message));
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Profil belum bisa dimuat. ${result.message}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () =>
+                          setState(() => _profile = _repo.myProfile()),
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final profile = (result as Ok<Map<String, dynamic>?>?)?.value;
           if (profile == null) {
@@ -83,7 +105,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
           }
           final status =
               (profile['verification_status'] as String?) ?? 'pending';
-          final rating = (profile['rating_avg'] as num?)?.toDouble() ?? 0;
+          final rating = (profile['rating_avg'] as num?)?.toDouble();
           final jobs = (profile['total_jobs'] as num?)?.toInt() ?? 0;
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -93,7 +115,8 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                   leading: const Icon(Icons.person),
                   title: Text((profile['display_name'] as String?) ?? '-'),
                   subtitle: Text(
-                    'Status: $status  -  Rating ${rating.toStringAsFixed(1)}'
+                    'Status: ${verificationStatusLabel(status)}  -  '
+                    '${rating == null ? 'Rating belum ada' : 'Rating ${rating.toStringAsFixed(1)}'}'
                     '  -  $jobs pekerjaan',
                   ),
                 ),
@@ -150,23 +173,46 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
               ),
               const SizedBox(height: 12),
               FilledButton(
-                onPressed: () async {
-                  final r = await _repo.updateProfile(profile['id'] as String, {
-                    'display_name': _name.text.trim(),
-                    'bio': _bio.text.trim().isEmpty ? null : _bio.text.trim(),
-                    'max_service_radius_km': _radius,
-                    'accepted_customer_gender': _acceptedGender,
-                  });
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        r is Fail<void> ? r.message : 'Profil disimpan.',
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Simpan profil'),
+                onPressed: _savingProfile
+                    ? null
+                    : () async {
+                        if (_name.text.trim().isEmpty) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Nama tampilan tidak boleh kosong.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        setState(() => _savingProfile = true);
+                        final r = await _repo.updateProfile(
+                          profile['id'] as String,
+                          {
+                            'display_name': _name.text.trim(),
+                            'bio': _bio.text.trim().isEmpty
+                                ? null
+                                : _bio.text.trim(),
+                            'max_service_radius_km': _radius,
+                            'accepted_customer_gender': _acceptedGender,
+                          },
+                        );
+                        if (!mounted) return;
+                        setState(() => _savingProfile = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              r is Fail<void>
+                                  ? r.message
+                                  : 'Profil disimpan.',
+                            ),
+                          ),
+                        );
+                      },
+                child: Text(
+                  _savingProfile ? 'Menyimpan...' : 'Simpan profil',
+                ),
               ),
             ],
           );
@@ -185,39 +231,123 @@ class _PhoneInlineSection extends StatefulWidget {
 class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
   final _ctrl = TextEditingController();
   bool _loaded = false;
+  bool _loadFailed = false;
+  bool _saving = false;
   String? _msg;
+
   @override
   void initState() {
     super.initState();
     _load();
   }
-  Future<void> _load() async {
-    final row = await SewaanSupabase.client.from('users').select('phone').eq('id', SewaanSupabase.userId ?? '').maybeSingle();
-    if (!mounted) return;
-    setState(() { _ctrl.text = (row?['phone'] as String?) ?? ''; _loaded = true; });
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
   }
-  Future<void> _save() async {
-    var v = _ctrl.text.trim().replaceAll(RegExp(r'[^0-9+]'), '');
-    if (v.startsWith('0')) v = '+62${v.substring(1)}';
-    if (v.startsWith('62')) v = '+$v';
-    if (v.isEmpty) { setState(() => _msg = 'Isi nomor HP dulu.'); return; }
+
+  Future<void> _load() async {
     try {
-      final saved = await SewaanSupabase.client.from('users').update({'phone': v}).eq('id', SewaanSupabase.userId ?? '').select('phone').maybeSingle();
+      final row = await SewaanSupabase.client
+          .from('users')
+          .select('phone')
+          .eq('id', SewaanSupabase.userId ?? '')
+          .maybeSingle();
       if (!mounted) return;
-      setState(() => _msg = saved == null ? 'Gagal menyimpan. Coba lagi.' : 'Nomor HP tersimpan: ${saved['phone']}');
+      setState(() {
+        _ctrl.text = (row?['phone'] as String?) ?? '';
+        _loaded = true;
+        _loadFailed = false;
+      });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _msg = 'Gagal menyimpan nomor HP. Periksa nomornya lalu coba lagi.');
+      setState(() {
+        _loaded = false;
+        _loadFailed = true;
+        _msg =
+            'Nomor HP belum bisa dimuat. '
+            '${SewaanErrorMessages.from(e)}';
+      });
     }
   }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    // Validasi + normalisasi 08... -> +62... sebelum simpan.
+    final normalized = normalizeIndonesianPhone(_ctrl.text.trim());
+    if (normalized == null) {
+      setState(
+        () => _msg =
+            'Tulis nomor HP yang benar, contoh: 081234567890.',
+      );
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _msg = null;
+    });
+    try {
+      final saved = await SewaanSupabase.client
+          .from('users')
+          .update({'phone': normalized})
+          .eq('id', SewaanSupabase.userId ?? '')
+          .select('phone')
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        if (saved != null) _ctrl.text = saved['phone'] as String;
+        _msg = saved == null
+            ? 'Nomor HP belum tersimpan. Coba lagi.'
+            : 'Nomor HP tersimpan: ${saved['phone']}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _msg =
+            'Gagal menyimpan nomor HP. '
+            '${SewaanErrorMessages.from(e)}';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(controller: _ctrl, keyboardType: TextInputType.phone,
-        decoration: const InputDecoration(labelText: 'Nomor HP/WhatsApp', hintText: '08xxxxxxxxxx', border: OutlineInputBorder())),
-      const SizedBox(height: 8),
-      FilledButton.icon(onPressed: _loaded ? _save : null, icon: const Icon(Icons.phone_android), label: const Text('Simpan Nomor HP/WhatsApp')),
-      if (_msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg!)),
-    ]);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _ctrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'Nomor HP/WhatsApp',
+            hintText: '08xxxxxxxxxx',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (_loadFailed)
+          OutlinedButton.icon(
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Muat ulang nomor HP'),
+          )
+        else
+          FilledButton.icon(
+            onPressed: (_loaded && !_saving) ? _save : null,
+            icon: const Icon(Icons.phone_android),
+            label: Text(
+              _saving ? 'Menyimpan...' : 'Simpan Nomor HP/WhatsApp',
+            ),
+          ),
+        if (_msg != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_msg!),
+          ),
+      ],
+    );
   }
 }

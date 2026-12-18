@@ -3,9 +3,12 @@
 // Logika sign-in penuh di Phase 4 (AuthService.signIn).
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../core/supabase_client.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../core/errors.dart';
 import '../../core/validators.dart';
 import '../../widgets/primary_button.dart';
@@ -39,10 +42,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _error = null;
     });
     try {
-      await ref.read(authServiceProvider).signIn(
-            email: _email.text.trim(),
-            password: _password.text,
-          );
+      await ref
+          .read(authServiceProvider)
+          .signIn(email: _email.text.trim(), password: _password.text);
     } catch (e) {
       setState(() => _error = SewaanErrorMessages.from(e));
     } finally {
@@ -112,14 +114,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 const SizedBox(height: 32),
                 const SewaanLogo(size: 140, showTagline: true),
                 const SizedBox(height: 32),
-                const Text('Masuk ke SEWAAN', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Masuk ke SEWAAN',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 8),
                 const Text('Masukkan email dan kata sandi Anda.'),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email', hintText: 'nama@email.com'),
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    hintText: 'nama@email.com',
+                  ),
                   validator: SewaanValidators.email,
                 ),
                 const SizedBox(height: 16),
@@ -137,10 +145,17 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       color: const Color(0xFFFDECEA),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(_error!, style: const TextStyle(color: Color(0xFFC0392B))),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: Color(0xFFC0392B)),
+                    ),
                   ),
                 const SizedBox(height: 16),
-                PrimaryButton(label: 'Masuk', onPressed: _submit, isLoading: _loading),
+                PrimaryButton(
+                  label: 'Masuk',
+                  onPressed: _submit,
+                  isLoading: _loading,
+                ),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => context.go('/auth/register'),
@@ -163,22 +178,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       );
                       return;
                     }
+                    // Jujur soal hasil, tanpa membocorkan apakah
+                    // email terdaftar: sukses = pesan generik;
+                    // rate-limit/error = pesan tunggu/coba lagi,
+                    // BUKAN pesan sukses palsu.
+                    var message =
+                        'Bila email terdaftar, tautan verifikasi '
+                        'dikirim ulang. Cek Kotak Masuk, Spam, dan '
+                        'Promosi. Pastikan email tidak salah ketik.';
                     try {
                       await SewaanSupabase.client.auth.resend(
                         type: OtpType.signup,
                         email: email,
                       );
-                    } catch (_) {}
+                    } catch (e) {
+                      final text = e.toString().toLowerCase();
+                      message =
+                          (text.contains('rate limit') ||
+                              text.contains('too many') ||
+                              text.contains('429') ||
+                              text.contains('over_email_send_rate_limit'))
+                          ? 'Terlalu sering meminta tautan. '
+                                'Tunggu beberapa menit, lalu '
+                                'coba lagi.'
+                          : 'Tautan belum bisa dikirim. '
+                                'Periksa koneksi internet, lalu '
+                                'coba lagi.';
+                    }
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Bila email terdaftar, tautan verifikasi '
-                          'dikirim ulang. Cek Kotak Masuk, Spam, dan '
-                          'Promosi. Pastikan email tidak salah ketik.',
-                        ),
-                      ),
-                    );
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(message)));
                   },
                   child: const Text('Kirim Ulang Email Verifikasi'),
                 ),
