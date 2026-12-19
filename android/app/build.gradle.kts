@@ -44,7 +44,7 @@ android {
         }
         create("partner") {
             dimension = "app"
-            applicationIdSuffix = ".mitra"
+            applicationId = "id.sewaan.mitra"
             manifestPlaceholders["appName"] = "SEWAAN MITRA"
         }
     }
