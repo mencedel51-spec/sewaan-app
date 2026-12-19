@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.sewaan"
+    namespace = "id.sewaan.app"
     // Dipin eksplisit = nilai efektif Flutter 3.50.2 saat ini
     // (FlutterExtension.kt: compile 36, min 24, target 36) agar
     // perilaku izin/notifikasi tidak berubah diam-diam saat
@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.sewaan"
+        applicationId = "id.sewaan.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
@@ -39,7 +39,7 @@ android {
     productFlavors {
         create("consumer") {
             dimension = "app"
-            applicationId = "com.example.sewaan"
+            applicationId = "id.sewaan.app"
             manifestPlaceholders["appName"] = "SEWAAN"
         }
         create("partner") {
