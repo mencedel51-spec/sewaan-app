@@ -113,13 +113,10 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
     final bookingRows = await client
         .from('bookings')
         .select('id, partner_id, status');
-    final reviewRows = await client
-        .from('reviews')
-        .select('partner_id, rating')
-        .isFilter('deleted_at', null);
-    final complaintRows = await client
-        .from('complaints')
-        .select('booking_id, status');
+    List<dynamic> reviewRows;
+    try { reviewRows = await client.from('reviews').select('partner_id, rating'); } catch (_) { reviewRows = []; }
+    List<dynamic> complaintRows;
+    try { complaintRows = await client.from('complaints').select('booking_id, status'); } catch (_) { complaintRows = []; }
     final bookingPartner = <String, String>{};
     final completed = <String, int>{};
     for (final row in bookingRows as List) {
