@@ -131,7 +131,7 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
     }
     final reviewCount = <String, int>{};
     final ratingSum = <String, int>{};
-    for (final row in reviewRows as List) {
+    for (final row in reviewRows) {
       final map = row as Map<String, dynamic>;
       final partnerId = map['partner_id'] as String?;
       final rating = map['rating'] as num?;
@@ -141,7 +141,7 @@ class _PartnerApprovalPageState extends ConsumerState<PartnerApprovalPage> {
     }
     final complaintsTotal = <String, int>{};
     final complaintsOpen = <String, int>{};
-    for (final row in complaintRows as List) {
+    for (final row in complaintRows) {
       final map = row as Map<String, dynamic>;
       final partnerId = bookingPartner[map['booking_id'] as String?];
       if (partnerId == null) continue;
