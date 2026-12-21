@@ -232,7 +232,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     .where(
                       (o) => genderMatches(
                         customerGender: loaded.myGender,
-                        accepted: o.partner?.acceptedCustomerGender,
+                        partnerGender: o.partner?.partnerGender,
                       ),
                     )
                     .toList()
@@ -338,7 +338,8 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                     padding: EdgeInsets.all(12),
                     child: Text(
                       'Demi kenyamanan dan keamanan bersama, '
-                      'mitra Urut/Pijit menerima pelanggan '
+                      'sistem SEWAAN mencocokkan mitra dan '
+                      'pelanggan Urut/Pijit secara otomatis '
                       'sesuai jenis kelamin. Isi dulu jenis '
                       'kelamin Anda di bawah ini supaya daftar '
                       'mitra yang cocok tampil.',
@@ -370,7 +371,7 @@ class _ServiceDetailPageState extends State<ServiceDetailPage> {
                             loaded.myGender == null
                       ? 'Isi jenis kelamin Anda di atas supaya mitra yang cocok tampil.'
                       : genderFiltered.isEmpty
-                      ? 'Belum ada mitra yang menerima jenis kelamin Anda untuk layanan ini.'
+                      ? 'Belum ada mitra berjenis kelamin sama dengan Anda untuk layanan ini.'
                       : 'Mitra yang ada berada di luar radius layanannya dari lokasi Anda.',
                 )
               else ...[
@@ -491,17 +492,13 @@ class _OfferCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (acceptedGenderLabel(
-                    partner?.acceptedCustomerGender,
-                  ) !=
+              if (partnerGenderLabel(partner?.partnerGender) !=
                   null) ...[
                 const SizedBox(height: 8),
                 Chip(
                   avatar: const Icon(Icons.verified_user, size: 18),
                   label: Text(
-                    acceptedGenderLabel(
-                      partner?.acceptedCustomerGender,
-                    )!,
+                    partnerGenderLabel(partner?.partnerGender)!,
                   ),
                 ),
               ],

@@ -36,7 +36,6 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
   /// saat pertama dimuat; sebelum migrasi 0030 kolom belum ada ->
   /// null -> "Tanpa batas".
   double? _radius;
-  String _acceptedGender = 'all';
   bool _loaded = false;
   bool _savingProfile = false;
 
@@ -100,8 +99,6 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
             _name.text = (profile['display_name'] as String?) ?? '';
             _bio.text = (profile['bio'] as String?) ?? '';
             _radius = (profile['max_service_radius_km'] as num?)?.toDouble();
-            _acceptedGender =
-                profile['accepted_customer_gender'] as String? ?? 'all';
           }
           final status =
               (profile['verification_status'] as String?) ?? 'pending';
@@ -152,14 +149,11 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                 },
               ),
               const SizedBox(height: 12),
-              AcceptedGenderControl(
-                value: _acceptedGender,
-                onChanged: (selected) {
-                  setState(() {
-                    _acceptedGender = selected;
-                  });
-                },
-              ),
+              // Pencocokan Urut/Pijit otomatis (21 Des 2026):
+              // mitra cukup mengisi jenis kelaminnya sendiri,
+              // sistem yang mempertemukan dengan pelanggan
+              // berjenis kelamin sama.
+              const MyGenderSection(),
               const SizedBox(height: 12),
               // Galeri Hasil Kerja (15 Des 2026): foto kerja nyata
               // yang dilihat pelanggan di Detail Mitra.
@@ -195,7 +189,6 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
                                 ? null
                                 : _bio.text.trim(),
                             'max_service_radius_km': _radius,
-                            'accepted_customer_gender': _acceptedGender,
                           },
                         );
                         if (!mounted) return;

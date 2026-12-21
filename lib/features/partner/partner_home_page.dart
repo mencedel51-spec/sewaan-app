@@ -114,10 +114,17 @@ class _PartnerHomePageState extends ConsumerState<PartnerHomePage>
     _loadNotificationStatus();
     _profile = _repo.myProfile();
     _complete = _isProfileComplete();
-    _orders = _repo.myBookings('__none__');
+    // JANGAN query dengan ID karangan ('__none__' bukan uuid:
+    // server menolak 22P02 dan statistik selalu gagal dimuat,
+    // temuan Riki 21 Des 2026). Tunggu profil, lalu muat pesanan
+    // mitra itu; selama menunggu tampil '...' (bukan 0 palsu).
+    _orders = Completer<Result<List<Map<String, dynamic>>>>().future;
     _profile.then((result) {
       if (!mounted) return;
       if (result is Ok<Map<String, dynamic>?> && result.value != null) {
+        setState(() {
+          _orders = _repo.myBookings(result.value!['id'] as String);
+        });
         _startPolling(result.value!['id'] as String);
         _loadActiveAlert(result.value!['id'] as String);
       }

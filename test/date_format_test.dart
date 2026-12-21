@@ -128,25 +128,31 @@ void main() {
       );
     });
 
-    test('pencocokan gender urut', () {
+    test('pencocokan gender urut otomatis', () {
+      // Sistem mencocokkan gender mitra = pelanggan (21 Des 2026);
+      // mitra tidak memilih menerima gender apa.
       expect(
-        genderMatches(customerGender: 'female', accepted: 'female'),
+        genderMatches(customerGender: 'female', partnerGender: 'female'),
         isTrue,
       );
       expect(
-        genderMatches(customerGender: 'male', accepted: 'female'),
+        genderMatches(customerGender: 'male', partnerGender: 'female'),
         isFalse,
       );
       expect(
-        genderMatches(customerGender: 'male', accepted: 'all'),
+        genderMatches(customerGender: 'male', partnerGender: 'male'),
         isTrue,
       );
       expect(
-        genderMatches(customerGender: null, accepted: 'female'),
+        genderMatches(customerGender: null, partnerGender: 'female'),
         isFalse,
       );
-      expect(acceptedGenderLabel('female'), 'Khusus pelanggan perempuan');
-      expect(acceptedGenderLabel('all'), isNull);
+      expect(
+        genderMatches(customerGender: 'female', partnerGender: null),
+        isFalse,
+      );
+      expect(partnerGenderLabel('female'), 'Mitra perempuan');
+      expect(partnerGenderLabel(null), isNull);
     });
 
     test('zona waktu Indonesia', () {

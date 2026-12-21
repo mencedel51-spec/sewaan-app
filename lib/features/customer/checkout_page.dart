@@ -13,6 +13,7 @@ import '../../core/supabase_client.dart';
 import '../../data/models/saved_address.dart';
 import '../../data/repositories/address_repository.dart';
 import '../../core/sewa_label.dart';
+import '../../core/work_mode.dart';
 import '../../data/models/service.dart';
 import '../../data/repositories/booking_repository.dart';
 import '../../data/repositories/service_repository.dart';
@@ -855,11 +856,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    for (final mode in const [
-                      'Di rumah pelanggan',
-                      'Di rumah mitra/guru',
-                      'Online (Zoom/Meet)',
-                    ])
+                    // Mode per layanan (21 Des 2026): Online hanya
+                    // pendidikan; Urut/Pijit tanpa Online/guru.
+                    for (final mode in workModesForService(
+                      slug: offer.service?.slug,
+                      name: offer.service?.name,
+                    ))
                       ChoiceChip(
                         label: Text(mode),
                         selected: _workMode == mode,

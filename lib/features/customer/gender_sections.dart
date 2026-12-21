@@ -1,5 +1,6 @@
-// SEWAAN — Pilihan gender (0044): jenis kelamin pelanggan di
-// Profil + pilihan mitra menerima pelanggan Urut/Pijit.
+// SEWAAN — Jenis kelamin sendiri (pelanggan & mitra) untuk
+// pencocokan otomatis Urut/Pijit (21 Des 2026). Pilihan mitra
+// "menerima pelanggan ..." DIHAPUS atas perintah Riki.
 import 'package:flutter/material.dart';
 
 import '../../core/gender_match.dart';
@@ -65,8 +66,9 @@ class _MyGenderSectionState extends State<MyGenderSection> {
             ),
             const SizedBox(height: 4),
             const Text(
-              'Hanya untuk pencocokan Urut/Pijit demi kenyamanan '
-              'dan keamanan bersama. Tidak ditampilkan ke publik.',
+              'Sistem SEWAAN mencocokkan mitra dan pelanggan '
+              'Urut/Pijit secara otomatis sesuai jenis kelamin, '
+              'demi kenyamanan dan keamanan bersama.',
             ),
             const SizedBox(height: 8),
             SegmentedButton<String>(
@@ -85,47 +87,6 @@ class _MyGenderSectionState extends State<MyGenderSection> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Pilihan mitra: menerima pelanggan Urut/Pijit.
-class AcceptedGenderControl extends StatelessWidget {
-  const AcceptedGenderControl({
-    required this.value,
-    required this.onChanged,
-    super.key,
-  });
-
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Menerima pelanggan Urut/Pijit',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Demi kenyamanan dan keamanan bersama. Pelanggan yang '
-          'tidak sesuai tidak melihat penawaran Urut/Pijit Anda '
-          'dan server menolak pesanannya.',
-        ),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'male', label: Text('Laki-laki saja')),
-            ButtonSegment(value: 'female', label: Text('Perempuan saja')),
-            ButtonSegment(value: 'all', label: Text('Semua')),
-          ],
-          selected: {value},
-          onSelectionChanged: (selection) => onChanged(selection.first),
-        ),
-      ],
     );
   }
 }

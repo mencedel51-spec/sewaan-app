@@ -31,9 +31,9 @@ class Partner {
   /// Dibaca dari view partner_profiles_public (migrasi 0030).
   final double? maxServiceRadiusKm;
 
-  /// 0044: pilihan mitra menerima pelanggan Urut/Pijit
-  /// ('all'/'male'/'female').
-  final String acceptedCustomerGender;
+  /// Jenis kelamin mitra ('male'/'female'/null) dari view publik
+  /// (migrasi 0078) — hanya untuk pencocokan otomatis Urut/Pijit.
+  final String? partnerGender;
   final String? avatarUrl;
 
   // Jam kerja dihapus (keputusan Riki: Online saja yang mengatur
@@ -54,7 +54,7 @@ class Partner {
     this.latPublic,
     this.lngPublic,
     this.maxServiceRadiusKm,
-    this.acceptedCustomerGender = 'all',
+    this.partnerGender,
     this.avatarUrl,
     this.galleryUrls = const [],
   });
@@ -78,8 +78,7 @@ class Partner {
     latPublic: (json['lat_public'] as num?)?.toDouble(),
     lngPublic: (json['lng_public'] as num?)?.toDouble(),
     maxServiceRadiusKm: (json['max_service_radius_km'] as num?)?.toDouble(),
-    acceptedCustomerGender:
-        json['accepted_customer_gender'] as String? ?? 'all',
+    partnerGender: json['partner_gender'] as String?,
     avatarUrl: json['avatar_url'] as String?,
     galleryUrls:
         (json['gallery_urls'] as List?)
