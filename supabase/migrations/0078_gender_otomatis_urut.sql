@@ -63,14 +63,18 @@ create trigger bookings_gender_match_guard
   before insert on public.bookings
   for each row execute function public.guard_booking_gender_match();
 
--- 2. View publik: accepted_customer_gender diganti partner_gender
--- di posisi kolom yang sama (create or replace view tidak boleh
--- mengubah nama/urutan kolom lama, jadi view dibuat ulang).
--- partner_gender hanya 'male'/'female'/null milik mitra
--- terverifikasi, dipakai aplikasi menyaring daftar mitra
--- Urut/Pijit secara otomatis.
-drop view if exists public.partner_profiles_public;
-create view public.partner_profiles_public
+-- 2. View publik: partner_gender ditambah di AKHIR view.
+-- View TIDAK boleh di-drop: policy partner_services_select dan
+-- bookings_insert bergantung padanya (percobaan pertama 21 Des
+-- 2026 gagal di cloud persis karena itu), dan create or replace
+-- view tidak boleh mengubah nama/urutan kolom lama. Jadi kolom
+-- accepted_customer_gender dipertahankan di posisi yang sama
+-- tetapi selalu 'all' (pilihan mitra tidak dipakai lagi), dan
+-- partner_gender ('male'/'female'/null milik mitra terverifikasi)
+-- ditambah sebagai kolom terakhir — pola yang sama seperti
+-- penambahan kolom view di 0044/0045/0063. Aplikasi build 75
+-- menyaring daftar mitra Urut/Pijit memakai partner_gender.
+create or replace view public.partner_profiles_public
   with (security_barrier = true) as
 select
   pp.id, pp.display_name, pp.bio, pp.verification_status, pp.is_online,
@@ -79,12 +83,13 @@ select
   round(pp.base_lng, 2) as lng_public,
   pp.created_at,
   pp.max_service_radius_km,
-  (select u.gender from public.users u
-   where u.id = pp.user_id) as partner_gender,
+  'all'::text as accepted_customer_gender,
   (select u.avatar_url from public.users u
    where u.id = pp.user_id) as avatar_url,
   pp.work_hours,
-  pp.gallery_urls
+  pp.gallery_urls,
+  (select u.gender from public.users u
+   where u.id = pp.user_id) as partner_gender
 from public.partner_profiles pp
 where pp.verification_status = 'verified';
 
