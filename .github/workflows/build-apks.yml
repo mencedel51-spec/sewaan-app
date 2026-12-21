@@ -19,6 +19,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Build 73-75 crash saat dibuka: namespace diganti ke
+      # id.sewaan.app tetapi MainActivity tetap com.example.sewaan,
+      # sehingga ".MainActivity" di manifest tidak ditemukan.
+      # Gagalkan build sebelum APK dibuat bila itu terulang.
+      - name: Periksa MainActivity cocok namespace
+        run: |
+          ns=$(sed -n 's/.*namespace = "\([^"]*\)".*/\1/p' android/app/build.gradle.kts | head -1)
+          path="android/app/src/main/kotlin/$(echo "$ns" | tr . /)/MainActivity.kt"
+          test -f "$path"
+          grep -qx "package $ns" "$path"
+          ! grep -rq "com.example" android/app/src
+          test -f android/app/src/partner/res/mipmap-xxxhdpi/ic_launcher.png
+          test -f android/app/src/consumer/res/mipmap-xxxhdpi/ic_launcher.png
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:

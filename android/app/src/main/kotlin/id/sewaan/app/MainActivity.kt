@@ -1,4 +1,4 @@
-package com.example.sewaan
+package id.sewaan.app
 
 // SEWAAN — MethodChannel "sewaan/dnd_access" (Phase 26) +
 // "sewaan/vibrate" (Phase 29).
