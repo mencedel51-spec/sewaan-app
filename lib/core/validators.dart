@@ -40,6 +40,15 @@ class SewaanValidators {
     return '+$normalized';
   }
 
+  /// Samarkan nomor HP untuk tampilan profil: hanya awalan negara
+  /// dan 4 digit terakhir yang terlihat, misalnya +62••••••1808.
+  static String maskPhone(String? value) {
+    final normalized = normalizePhone(value);
+    if (normalized == null) return '••••••••';
+    final last4 = normalized.substring(normalized.length - 4);
+    return '+62••••••$last4';
+  }
+
   /// Nomor HP Indonesia: 08xxxxxxxxxx atau +62xxxxxxxxx.
   static String? phone(String? value) {
     if (value == null || value.trim().isEmpty) {

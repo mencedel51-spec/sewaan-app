@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase_client.dart';
+import '../../core/validators.dart';
 import '../../data/models/user_profile.dart';
 import '../../widgets/partner_avatar.dart';
 import '../auth/auth_provider.dart';
@@ -31,6 +32,7 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
   bool _loadingProfile = true;
   bool _profileLoadFailed = false;
   bool _uploadingPhoto = false;
+  bool _showPhone = false;
 
   @override
   void initState() {
@@ -296,10 +298,32 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
                         ),
                         const SizedBox(height: 4),
                         Text(email),
-                        Text(
-                          (phone != null && phone.isNotEmpty)
-                              ? 'Nomor HP/WhatsApp: $phone'
-                              : 'Nomor HP/WhatsApp belum diisi',
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                (phone != null && phone.isNotEmpty)
+                                    ? 'Nomor HP/WhatsApp: '
+                                          '${_showPhone ? phone : SewaanValidators.maskPhone(phone)}'
+                                    : 'Nomor HP/WhatsApp belum diisi',
+                              ),
+                            ),
+                            if (phone != null && phone.isNotEmpty)
+                              IconButton(
+                                tooltip: _showPhone
+                                    ? 'Sembunyikan nomor'
+                                    : 'Lihat nomor',
+                                icon: Icon(
+                                  _showPhone
+                                      ? Icons.visibility_off
+                                      : Icons.visibility,
+                                ),
+                                onPressed: () => setState(
+                                  () => _showPhone = !_showPhone,
+                                ),
+                              ),
+                          ],
                         ),
                         const SizedBox(height: 8),
                         FilledButton.icon(
@@ -383,6 +407,7 @@ class _PhoneEditDialog extends StatefulWidget {
 class _PhoneEditDialogState extends State<_PhoneEditDialog> {
   late final _controller = TextEditingController(text: widget.initial);
   String? _error;
+  bool _showPhone = false;
 
   @override
   void dispose() {
@@ -411,10 +436,18 @@ class _PhoneEditDialogState extends State<_PhoneEditDialog> {
         controller: _controller,
         keyboardType: TextInputType.phone,
         autofocus: true,
+        obscureText: !_showPhone,
         decoration: InputDecoration(
           labelText: 'Nomor HP/WhatsApp',
           hintText: '08xxxxxxxxxx',
           errorText: _error,
+          suffixIcon: IconButton(
+            tooltip: _showPhone ? 'Sembunyikan nomor' : 'Lihat nomor',
+            icon: Icon(
+              _showPhone ? Icons.visibility_off : Icons.visibility,
+            ),
+            onPressed: () => setState(() => _showPhone = !_showPhone),
+          ),
         ),
         onSubmitted: (_) => _save(),
       ),

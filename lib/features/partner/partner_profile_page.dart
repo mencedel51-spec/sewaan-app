@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/result.dart';
 import '../../core/supabase_client.dart';
+import '../../core/validators.dart';
 import '../../core/errors.dart';
 import '../../data/repositories/partner_repository.dart';
 import 'accept_gate_check.dart';
@@ -237,6 +238,7 @@ class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
   bool _loaded = false;
   bool _loadFailed = false;
   bool _saving = false;
+  bool _showPhone = false;
   String? _msg;
 
   @override
@@ -304,7 +306,8 @@ class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
         if (saved != null) _ctrl.text = saved['phone'] as String;
         _msg = saved == null
             ? 'Nomor HP belum tersimpan. Coba lagi.'
-            : 'Nomor HP tersimpan: ${saved['phone']}';
+            : 'Nomor HP tersimpan: '
+                  '${SewaanValidators.maskPhone(saved['phone'] as String?)}';
       });
     } catch (e) {
       if (!mounted) return;
@@ -325,10 +328,21 @@ class _PhoneInlineSectionState extends State<_PhoneInlineSection> {
         TextField(
           controller: _ctrl,
           keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(
+          obscureText: !_showPhone,
+          decoration: InputDecoration(
             labelText: 'Nomor HP/WhatsApp',
             hintText: '08xxxxxxxxxx',
-            border: OutlineInputBorder(),
+            helperText:
+                'Nomor disembunyikan. Hanya admin yang dapat melihatnya; '
+                'pelanggan menghubungi lewat chat aplikasi.',
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              tooltip: _showPhone ? 'Sembunyikan nomor' : 'Lihat nomor',
+              icon: Icon(
+                _showPhone ? Icons.visibility_off : Icons.visibility,
+              ),
+              onPressed: () => setState(() => _showPhone = !_showPhone),
+            ),
           ),
         ),
         const SizedBox(height: 8),
