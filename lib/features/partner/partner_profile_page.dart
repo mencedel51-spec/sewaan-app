@@ -13,6 +13,7 @@ import '../../core/supabase_client.dart';
 import '../../core/errors.dart';
 import '../../data/repositories/partner_repository.dart';
 import 'accept_gate_check.dart';
+import '../../widgets/partner_avatar.dart';
 import '../customer/gender_sections.dart';
 import 'partner_gallery_section.dart';
 import 'partner_photo_section.dart';
@@ -38,6 +39,7 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
   double? _radius;
   bool _loaded = false;
   bool _savingProfile = false;
+  String? _avatarPath;
 
   @override
   void initState() {
@@ -109,7 +111,11 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
             children: [
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.person),
+                  leading: PartnerAvatar(
+                    name: (profile['display_name'] as String?) ?? 'Mitra',
+                    avatarPath: _avatarPath,
+                    radius: 24,
+                  ),
                   title: Text((profile['display_name'] as String?) ?? '-'),
                   subtitle: Text(
                     'Status: ${verificationStatusLabel(status)}  -  '
@@ -121,6 +127,11 @@ class _PartnerProfilePageState extends State<PartnerProfilePage> {
               const SizedBox(height: 12),
               PartnerPhotoSection(
                 displayName: (profile['display_name'] as String?) ?? 'Mitra',
+                onAvatarChanged: (path) {
+                  if (mounted && _avatarPath != path) {
+                    setState(() => _avatarPath = path);
+                  }
+                },
               ),
               const SizedBox(height: 12),
               _PhoneInlineSection(),

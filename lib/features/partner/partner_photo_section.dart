@@ -11,9 +11,14 @@ import '../../core/supabase_client.dart';
 import '../../widgets/partner_avatar.dart';
 
 class PartnerPhotoSection extends StatefulWidget {
-  const PartnerPhotoSection({required this.displayName, super.key});
+  const PartnerPhotoSection({
+    required this.displayName,
+    this.onAvatarChanged,
+    super.key,
+  });
 
   final String displayName;
+  final ValueChanged<String?>? onAvatarChanged;
 
   @override
   State<PartnerPhotoSection> createState() => _PartnerPhotoSectionState();
@@ -43,6 +48,7 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
       setState(() {
         _avatarPath = row?['avatar_url'] as String?;
         _loaded = true;
+        widget.onAvatarChanged?.call(_avatarPath);
       });
     } catch (_) {
       if (mounted) setState(() => _loaded = true);
@@ -58,8 +64,9 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
     final uid = SewaanSupabase.userId;
     if (picked == null || uid == null || !mounted) return;
     setState(() => _busy = true);
+    final oldPath = _avatarPath;
     try {
-      final path = '$uid/avatar.jpg';
+      final path = newAvatarPath(uid, DateTime.now());
       await SewaanSupabase.client.storage
           .from('avatars')
           .upload(
@@ -71,8 +78,19 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
           .from('users')
           .update({'avatar_url': path})
           .eq('id', uid);
+      if (oldPath != null && oldPath != path && !oldPath.startsWith('http')) {
+        try {
+          await SewaanSupabase.client.storage.from('avatars').remove([
+            oldPath,
+          ]);
+        } catch (_) {
+          // Foto baru sudah tersimpan; berkas lama boleh dibersihkan
+          // belakangan dan tidak boleh menggagalkan ganti foto.
+        }
+      }
       if (!mounted) return;
       setState(() => _avatarPath = path);
+      widget.onAvatarChanged?.call(path);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Foto profil diperbarui.')),
       );
@@ -101,6 +119,7 @@ class _PartnerPhotoSectionState extends State<PartnerPhotoSection> {
           .eq('id', uid);
       if (!mounted) return;
       setState(() => _avatarPath = null);
+      widget.onAvatarChanged?.call(null);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Foto profil dihapus.')),
       );

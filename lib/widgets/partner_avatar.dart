@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../core/supabase_client.dart';
 
+/// Path baru setiap ganti foto. Path lama yang sama persis membuat
+/// URL publik tidak berubah, sehingga cache gambar HP/CDN tetap
+/// menampilkan foto lama walau berkas di server sudah diganti.
+String newAvatarPath(String userId, DateTime now) =>
+    '$userId/avatar-${now.millisecondsSinceEpoch}.jpg';
+
 String? avatarPublicUrl(String? path) {
   if (path == null || path.isEmpty) return null;
   if (path.startsWith('http')) return path;

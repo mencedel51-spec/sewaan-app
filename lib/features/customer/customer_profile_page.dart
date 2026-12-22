@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/supabase_client.dart';
 import '../../data/models/user_profile.dart';
+import '../../widgets/partner_avatar.dart';
 import '../auth/auth_provider.dart';
 
 /// Profil pelanggan SEWAAN.
@@ -84,8 +85,9 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
     setState(() {
       _uploadingPhoto = true;
     });
+    final oldPath = _profile?.avatarUrl;
     try {
-      final path = '${user.id}/avatar.jpg';
+      final path = newAvatarPath(user.id, DateTime.now());
       await SewaanSupabase.client.storage
           .from('avatars')
           .upload(
@@ -97,6 +99,16 @@ class _CustomerProfilePageState extends ConsumerState<CustomerProfilePage> {
           .from('users')
           .update({'avatar_url': path})
           .eq('id', user.id);
+      if (oldPath != null && oldPath != path && !oldPath.startsWith('http')) {
+        try {
+          await SewaanSupabase.client.storage.from('avatars').remove([
+            oldPath,
+          ]);
+        } catch (_) {
+          // Foto baru sudah tersimpan; jangan gagalkan hanya karena
+          // berkas lama belum terhapus.
+        }
+      }
       final profile = await _loadProfile();
       if (!mounted) return;
       setState(() {
