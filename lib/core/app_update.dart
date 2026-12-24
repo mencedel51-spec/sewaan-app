@@ -4,7 +4,7 @@
 // Server (platform_settings) menyimpan build terbaru per
 // aplikasi; aplikasi membandingkan dengan build dirinya saat
 // Beranda dibuka. Ada yang lebih baru -> dialog ramah warga +
-// tombol Unduh pembaruan (tautan stabil Release). Bisa ditutup,
+// tombol Unduh pembaruan (halaman Uptodown resmi). Bisa ditutup,
 // diingatkan lagi paling cepat besok. Wajib (mandatory): dialog
 // tidak bisa ditutup, tetap ada penjelasan jujur.
 import 'package:flutter/material.dart';
@@ -13,16 +13,18 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'supabase_client.dart';
 
-/// Build aplikasi ini. WAJIB naik bersama pubspec.yaml version
-/// (+N) setiap rilis, lalu admin menaikkan angka di server.
-const appBuildNumber = 76;
+/// Build aplikasi ini. WAJIB sama persis dengan pubspec.yaml
+/// version (+N) setiap rilis; test/app_build_number_test.dart
+/// menggagalkan build bila keduanya berbeda (cacat 24 Des 2026:
+/// pubspec +77 tetapi angka ini 76, warga ditagih pembaruan
+/// terus). Angka server hanya dinaikkan admin SETELAH APK baru
+/// terbit di Uptodown dan lolos uji HP.
+const appBuildNumber = 78;
 
-const consumerDownloadUrl =
-    'https://github.com/mencedel51-spec/sewaan-app/releases/'
-    'download/v0.1-sewaan/sewaan-konsumen.apk';
+/// Halaman unduh resmi warga (Uptodown), bukan tautan APK mentah.
+const consumerDownloadUrl = 'https://sewaan.en.uptodown.com/android';
 const partnerDownloadUrl =
-    'https://github.com/mencedel51-spec/sewaan-app/releases/'
-    'download/v0.1-sewaan/sewaan-mitra.apk';
+    'https://sewaan-mitra.en.uptodown.com/android';
 
 class AppUpdateInfo {
   const AppUpdateInfo({

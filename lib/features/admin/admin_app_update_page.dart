@@ -100,9 +100,10 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
         children: [
           Text(
             'Build aplikasi ini: $appBuildNumber. Naikkan angka di '
-            'bawah setelah APK baru terbit di Release; warga dengan '
-            'build lebih lama melihat pengingat "Ada pembaruan '
-            'SEWAAN" + tombol unduh tautan stabil.',
+            'bawah HANYA setelah APK baru terbit di Uptodown dan '
+            'lolos uji HP; warga dengan build lebih lama melihat '
+            'pengingat "Ada pembaruan SEWAAN" + tombol unduh ke '
+            'Uptodown.',
           ),
           const SizedBox(height: 16),
           TextField(
